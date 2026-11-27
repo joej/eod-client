@@ -63,6 +63,9 @@ public sealed record NifMesh
     /// by that mover's delta while its door opens.</summary>
     public int Mover { get; init; } = -1;
 
+    /// <summary>The camera-facing node it hangs under (an index into <see cref="NifModel.Billboards"/>), or -1.</summary>
+    public int Billboard { get; init; } = -1;
+
     /// <summary>Transparency from the shape's (or an ancestor's) <c>NiAlphaProperty</c>.</summary>
     public SurfaceAlpha Alpha { get; init; }
 
@@ -182,6 +185,9 @@ public sealed class NifModel
     public IReadOnlyList<NifDoor> Doors { get; init; } = [];
     public IReadOnlyList<NifMover> Movers { get; init; } = [];
 
+    /// <summary>Its camera-facing nodes (NiBillboardNode): each turns its subtree to the viewer as it's drawn.</summary>
+    public IReadOnlyList<NifBillboard> Billboards { get; init; } = [];
+
     /// <summary>Its animations outside doors (NifAnimation: anims for a world object, all for an effect).</summary>
     public IReadOnlyList<NifAnimation> Animations { get; init; } = [];
 
@@ -221,3 +227,11 @@ public sealed class NifModel
         return posed;
     }
 }
+
+/// <summary>
+/// A camera-facing node (NiBillboardNode): its subtree turns to face the viewer every frame. Mode (Gamebryo's
+/// BillboardMode): 0 always face the camera, 1 rotate about the up axis only, 2 rigid face camera, 3 always face the
+/// camera's position, 4 rigid face its position. 4.x files keep it in the node's flags (bits 5-6), 10.1 files after the
+/// children. RestWorld: the node's world transform at rest, NIF space, row vectors.
+/// </summary>
+public sealed record NifBillboard(string Name, int Mode, System.Numerics.Matrix4x4 RestWorld);

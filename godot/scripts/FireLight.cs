@@ -58,6 +58,32 @@ public static class FireLight
         return light;
     }
 
+    /// <summary>A sconce or lamp glow's light (Billboards.AddGlowLights): smaller and softer than a campfire's, about 3 m.</summary>
+    public static OmniLight3D Glow(Vector3 at)
+    {
+        var light = new OmniLight3D
+        {
+            Name = "GlowLight",
+            Position = at,
+            LightColor = new Color(1f, 0.72f, 0.42f),
+            OmniRange = 3,
+            OmniAttenuation = 0.5f,   // flat: it sits on the wall, and a steep falloff burned the stone white beside the flame
+            LightEnergy = GlowEnergy,
+            LightSpecular = 0,
+            ShadowEnabled = false,
+            DistanceFadeEnabled = true,
+            DistanceFadeBegin = 40,
+            DistanceFadeLength = 15,
+            Visible = false,
+        };
+        light.SetMeta(EnergyMeta, GlowEnergy);
+        light.AddToGroup(Group, persistent: true);
+        return light;
+    }
+
+    private const float GlowEnergy = 1f;   // ours, a small sconce's glow: 3-5 lit the stone far brighter than the flame suggests (owner)
+    private const string EnergyMeta = "eod_energy";
+
     /// <summary>Every firelight in the tree: shown under Modern particles, each flickering from its own phase.</summary>
     public static void Update(SceneTree tree)
     {
@@ -75,7 +101,8 @@ public static class FireLight
             Vector3 p = light.GlobalPosition;
             float t = now + (p.X * 12.9898f + p.Z * 78.233f) % 100f;
             float wave = 0.55f * Mathf.Sin(t * 2.1f) + 0.3f * Mathf.Sin(t * 5.3f + 1.7f) + 0.15f * Mathf.Sin(t * 13.7f + 0.4f);
-            light.LightEnergy = Energy * (0.95f + 0.2f * wave);
+            float energy = light.HasMeta(EnergyMeta) ? (float)light.GetMeta(EnergyMeta).AsDouble() : Energy;
+            light.LightEnergy = energy * (0.95f + 0.2f * wave);
         }
     }
 }

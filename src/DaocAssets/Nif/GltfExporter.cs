@@ -51,9 +51,25 @@ public static class GltfExporter
                 u = $"{name}#{k}";
             return u;
         }
+        // Camera-facing nodes, one per (moving part, billboard) pair: under the part when it moves, so it moves too.
+        var facers = new Dictionary<(int Mover, int Billboard), (NodeBuilder Node, Matrix4x4 ToNode)>();
         foreach (NifMesh mesh in model.Meshes)
         {
             NodeBuilder? mover = mesh.Mover >= 0 && mesh.Mover < movers.Length ? movers[mesh.Mover] : null;
+            if (!mesh.Helper && mesh.Billboard >= 0 && mesh.Billboard < model.Billboards.Count)
+            {
+                if (!facers.TryGetValue((mesh.Mover, mesh.Billboard), out var facer))
+                {
+                    facer = BillboardNode(model, mesh.Billboard, mover, Unique);
+                    facers[(mesh.Mover, mesh.Billboard)] = facer;
+                }
+                // The mesh in the facing node's frame: NIF space through glTF, the node's inverse, and back.
+                Matrix4x4.Invert(NifToGltf, out Matrix4x4 toNifSpace);
+                NifMesh local = Transformed(mesh, NifToGltf * facer.ToNode * toNifSpace);
+                string bnode = Unique(animated.Contains(mesh.Name) ? AnimatedNodeName(mesh) : NodeName(mesh));
+                scene.AddRigidMesh(BuildMesh(local, nifSpace: false), facer.Node.CreateNode(bnode)).WithName(bnode);
+                continue;
+            }
             if (mesh.Helper)
             {
                 // A collision volume (under "collidee", "collider", "collision …") is kept as never-drawn geometry
@@ -83,6 +99,52 @@ public static class GltfExporter
         }
         return scene;
     }
+
+    /// <summary>The prefix of a camera-facing node: "bb", the mode (NifBillboard), the separator, the NIF node ("bb1__!corona03").
+    /// The node's frame is the NIF node's own axes at rest (in glTF space): the client turns it so +Z faces the viewer and +Y
+    /// is up, as Gamebryo builds a billboard's rotation from scratch each frame (the stored rotation isn't used).</summary>
+    public const string BillboardPrefix = "bb";
+
+    // A billboard's glTF node: at the NIF node's origin, with the NIF node's X, Y and Z axes at rest (unit length) as its own,
+    // so its meshes sit in the node's frame. Camelot's wall coronas, flat in the node's XY plane, then face the camera once
+    // their +Z is turned to it. Returns the node and glTF space -> node space.
+    private static (NodeBuilder Node, Matrix4x4 ToNode) BillboardNode(NifModel model, int index, NodeBuilder? mover, Func<string, string> unique)
+    {
+        NifBillboard bb = model.Billboards[index];
+        Matrix4x4 r = bb.RestWorld;
+        Vector3 Axis(float x, float y, float z) =>
+            Vector3.TransformNormal(new Vector3(x, y, z), NifToGltf) is var g && g.Length() > 1e-9f ? Vector3.Normalize(g) : Vector3.Zero;
+        Vector3 face = Axis(r.M31, r.M32, r.M33), up = Axis(r.M21, r.M22, r.M23);
+        if (face == Vector3.Zero)
+            face = Vector3.UnitY;
+        up -= Vector3.Dot(up, face) * face;
+        if (up.Length() < 1e-4f)
+        {
+            up = MathF.Abs(face.Z) < 0.9f ? -Vector3.UnitZ : Vector3.UnitX;
+            up -= Vector3.Dot(up, face) * face;
+        }
+        up = Vector3.Normalize(up);
+        Vector3 right = Vector3.Cross(up, face);
+        Vector3 pivot = Vector3.Transform(r.Translation, NifToGltf);
+        // Row vectors: the node's axes as rows, then its position.
+        var frame = new Matrix4x4(
+            right.X, right.Y, right.Z, 0,
+            up.X, up.Y, up.Z, 0,
+            face.X, face.Y, face.Z, 0,
+            pivot.X, pivot.Y, pivot.Z, 1);
+        string name = unique(BillboardPrefix + Math.Clamp(bb.Mode, 0, 9) + DoorPartSeparator + (bb.Name.Length > 0 ? bb.Name.Trim() : "billboard"));
+        NodeBuilder node = mover is null ? new NodeBuilder(name) : mover.CreateNode(name);
+        node.LocalMatrix = frame;
+        Matrix4x4.Invert(frame, out Matrix4x4 toNode);
+        return (node, toNode);
+    }
+
+    // A mesh's vertices and normals through a row-vector matrix (rotation and translation, no scale between the spaces).
+    private static NifMesh Transformed(NifMesh m, Matrix4x4 t) => m with
+    {
+        Vertices = m.Vertices.Select(v => Vector3.Transform(v, t)).ToArray(),
+        Normals = m.Normals?.Select(n => Vector3.Normalize(Vector3.TransformNormal(n, t))).ToArray(),
+    };
 
     /// <summary>The glTF node name of a mesh with material animations: its usual name, "-anim", its block ("mesh12").</summary>
     public static string AnimatedNodeName(NifMesh mesh) => NodeName(mesh) + "-anim-" + mesh.Name;

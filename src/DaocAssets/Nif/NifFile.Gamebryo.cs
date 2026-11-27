@@ -78,6 +78,7 @@ public static partial class NifFile
             Version = version, Meshes = b.Meshes, Joints = skinned ? b.Joints : [], NodeWorlds = nodeWorlds,
             Doors = skinned ? [] : doors.Doors, Movers = skinned ? [] : doors.Movers, Particles = particles,
             Animations = skinned ? [] : doors.Animations, MaterialAnims = skinned ? [] : MaterialAnimsGamebryo(g, b.Meshes),
+            Billboards = skinned ? [] : b.Billboards,
         };
     }
 
@@ -200,9 +201,11 @@ public static partial class NifFile
         private readonly List<(int Shape, int Joint)> _pendingSkins = [];
         private readonly HashSet<int> _seen = [];
         public IReadOnlyDictionary<int, int>? Movers { get; init; }
+        public readonly List<NifBillboard> Billboards = [];
 
         public void Walk(int index, int parentJoint, Matrix4x4 parentWorld, bool helper, int alpha, int stencil,
-            bool numberedHelper = false, int vertexColor = -1, bool collision = false, bool keepsMaterial = false, int mover = -1, byte climb = 0)
+            bool numberedHelper = false, int vertexColor = -1, bool collision = false, bool keepsMaterial = false, int mover = -1, byte climb = 0,
+            int billboard = -1)
         {
             if (index < 0 || index >= blocks.Length || !_seen.Add(index))
                 return;
@@ -217,6 +220,11 @@ public static partial class NifFile
             int moves = Movers is not null && Movers.TryGetValue(index, out int m) ? m : mover;
             if (b.Type is "NiNode" or "NiBillboardNode" or "NiLODNode")
             {
+                if (b.Type == "NiBillboardNode")
+                {
+                    billboard = Billboards.Count;
+                    Billboards.Add(new NifBillboard(b.Name, b.BillboardMode, world));
+                }
                 int joint = Joints.Count;
                 Joints.Add(new NifJoint { Name = b.Name, Parent = parentJoint, Local = local });
                 _jointOf[index] = joint;
@@ -227,7 +235,7 @@ public static partial class NifFile
                 foreach (int child in b.Type == "NiLODNode" ? NearLevel(b) : b.Children)
                     Walk(child, joint, world,
                         underHelper || (child >= 0 && child < blocks.Length && IsDungeonHelper(b.Name, blocks[child].Name)),
-                        nodeAlpha, nodeStencil, underNumbered, nodeVertexColor, underCollision, keeps, moves, climbs);
+                        nodeAlpha, nodeStencil, underNumbered, nodeVertexColor, underCollision, keeps, moves, climbs, billboard);
                 if (parentJoint < 0)
                     BindSkins();
             }
@@ -239,7 +247,7 @@ public static partial class NifFile
                 Meshes.Add(mesh with
                 {
                     Helper = underHelper || (underNumbered && mesh.TextureFile is null), Collision = underCollision, KeepsMaterial = keeps,
-                    Mover = moves, Climb = climbs,
+                    Mover = moves, Climb = climbs, Billboard = billboard,
                 });
             }
         }

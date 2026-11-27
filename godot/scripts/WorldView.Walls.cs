@@ -160,7 +160,8 @@ public partial class WorldView
                 if (mi.Visible)
                     mi.MaterialOverride = WallLook;
             }
-            if (!solid)
+            // Camera-facing glows and cards (Billboards) turn every frame: never a floor or a wall (ours).
+            if (!solid || mi.GetParent()?.GetNodeOrNull<BillboardFacer>("Facer") is not null)
                 continue;
             mi.CreateTrimeshCollision();
             foreach (Node c in mi.GetChildren())

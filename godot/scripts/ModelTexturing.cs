@@ -40,6 +40,7 @@ public static class ModelTexturing
         // every copy of it has them (zone objects, ground objects, keeps, monster effects, quest glyphs).
         NifParticles.Attach(scene, path, textureDirs);
         MaterialAnims.Attach(scene, path);
+        Billboards.Attach(scene);
         PrepareOwnAnimations(scene);
         return scene;
     }
@@ -201,8 +202,12 @@ public static class ModelTexturing
     // multiplied by the dark map (an effect's mist, on the second UV set), plus the glow map (the thin bright
     // line of the teleporter ring), weighted by the base's alpha and added to what is behind (SRCALPHA onto
     // ONE), unlit: the texturing property's apply mode "replace" leaves out lighting and the material colour.
-    // Not yet: the detail map and the UV scrolling (NiUVController), open question W42.
+    // The base and glow textures take the material animations' offset and tiling (uv1_offset, uv1_scale: flames scroll).
+    // Not yet: the detail map, open question W42.
     private static Shader? _effectShader;
+
+    /// <summary>Whether a surface is an additive glow (<see cref="EffectMaterial"/>): a flame's or lamp's light, a spell's.</summary>
+    public static bool IsGlow(Material? m) => m is ShaderMaterial sm && _effectShader is not null && sm.Shader == _effectShader;
 
     private static ShaderMaterial EffectMaterial(Texture2D baseTex, Texture2D? dark, Texture2D? glow)
     {
@@ -214,9 +219,13 @@ public static class ModelTexturing
                 uniform sampler2D base_tex : source_color, filter_linear_mipmap, repeat_enable;
                 uniform sampler2D dark_tex : source_color, hint_default_white, filter_linear_mipmap, repeat_enable;
                 uniform sampler2D glow_tex : source_color, hint_default_black, filter_linear_mipmap, repeat_enable;
+                // Texture offset and tiling, which material animations scroll (MaterialAnims: a sconce's flame).
+                uniform vec3 uv1_offset = vec3(0.0);
+                uniform vec3 uv1_scale = vec3(1.0);
                 void fragment() {
-                    vec4 b = texture(base_tex, UV);
-                    ALBEDO = b.rgb * texture(dark_tex, UV2).rgb + texture(glow_tex, UV).rgb;
+                    vec2 uv = UV * uv1_scale.xy + uv1_offset.xy;
+                    vec4 b = texture(base_tex, uv);
+                    ALBEDO = b.rgb * texture(dark_tex, UV2).rgb + texture(glow_tex, uv).rgb;
                     ALPHA = b.a;
                 }
                 """,

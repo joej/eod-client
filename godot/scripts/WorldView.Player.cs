@@ -321,10 +321,12 @@ public partial class WorldView
         return null;
     }
 
-    // Leaves, which are neither floor nor ceiling (ours): outdoors, a model surface drawn with an alpha cut-out. Not in a
-    // dungeon, where there's no foliage and floors are cut-outs too (Inconnu Crypt's Inc_floor: the character fell
-    // through every floor of it once dungeons let it fall).
-    private bool Leaves(GodotObject collider) => !_inDungeon && CutOut(collider);
+    // Leaves, which are neither floor nor ceiling (ours): outdoors, a cut-out surface of a tree model (library/trees.txt,
+    // WorldView.Sight). Cut-out alone isn't enough: whole buildings carry an alpha test (Camelot's gate, camwall: its
+    // stone floor is MASK), and the character sank through them to the terrain. Not in a dungeon, where there's no foliage
+    // and floors are cut-outs too (Inconnu Crypt's Inc_floor).
+    private bool Leaves(GodotObject collider) =>
+        !_inDungeon && collider is Node n && n.HasMeta(TreeMeta) && CutOut(collider);
 
     // A model surface drawn with an alpha cut-out: its collider's mesh uses alpha scissor.
     private static bool CutOut(GodotObject collider) =>

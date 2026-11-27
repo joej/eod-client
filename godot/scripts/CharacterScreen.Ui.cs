@@ -46,6 +46,10 @@ public partial class CharacterScreen
         _host = Field(form, "Server", new LineEdit { PlaceholderText = "host or IP" });
         _port = Field(form, "Port", new SpinBox { MinValue = 1, MaxValue = 65535, Value = 10300 });
         _account = Field(form, "Account", new LineEdit());
+        _host.TextChanged += _ => OnLoginFieldEdited();
+        _account.TextChanged += _ => OnLoginFieldEdited();
+        _port.GetLineEdit().TextChanged += _ => OnLoginFieldEdited();
+        _port.ValueChanged += _ => OnLoginFieldEdited();
         _password = Field(form, "Password", new LineEdit { Secret = true });
         _remember = Field(form, "", new CheckBox
         {
@@ -63,9 +67,15 @@ public partial class CharacterScreen
                 LoginProfiles.Save(p with { AutoStart = (AutoStart)_autoStart.Selected });
             _profiles = LoginProfiles.All();
         };
-        _connect = new Button { Text = "Log in", SizeFlagsHorizontal = SizeFlags.ShrinkEnd, CustomMinimumSize = new Vector2(140, 0) };
+        _connect = new Button { Text = "Log in", CustomMinimumSize = new Vector2(140, 0) };
         _connect.Pressed += () => Fire(OnConnectPressed);
-        login.AddChild(_connect);
+        // Log out: closes the connection and stays on the form (Log in again closes it too, then reconnects).
+        _logout = new Button { Text = "Log out", Disabled = true, CustomMinimumSize = new Vector2(140, 0) };
+        _logout.Pressed += () => Fire(() => BackToLogin("Logged out."));
+        var buttons = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ShrinkEnd };
+        buttons.AddChild(_logout);
+        buttons.AddChild(_connect);
+        login.AddChild(buttons);
         _status = new Label { Text = "Not connected.", AutowrapMode = TextServer.AutowrapMode.WordSmart };
         login.AddChild(_status);
 
@@ -81,7 +91,7 @@ public partial class CharacterScreen
         realmRow.AddChild(_realm);
         character.AddChild(realmRow);
         _characters = new ItemList { SizeFlagsVertical = SizeFlags.ExpandFill };
-        _characters.ItemSelected += index => _enter.Disabled = _session is null;
+        _characters.ItemSelected += index => _enter.Disabled = _session is null || FormChanged();
         _characters.ItemActivated += index => Fire(OnEnterPressed);
         character.AddChild(_characters);
         _enter = new Button { Text = "Enter world", Disabled = true, SizeFlagsHorizontal = SizeFlags.ShrinkEnd, CustomMinimumSize = new Vector2(140, 0) };

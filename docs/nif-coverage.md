@@ -105,8 +105,10 @@ inhabitants look like DAoC).
    zones, rush clumps in 4), so those objects are missing from the world.
 5. **Animation is ignored**: keyframe controllers in 2,344 files (doors, windmills, flags; figures),
    skinning in 2,939 (M7b), UV scrolling in 768 (water, fire), morphs in 1,242 (mostly figures).
-6. **Billboards** (`NiBillboardNode`, 877 files): shapes that turn to face the camera (effect sprites,
-   some foliage) render as fixed planes (10.1: walked as plain nodes, keeping their stored orientation).
+6. **Billboards** (`NiBillboardNode`, 877 files): shapes that turn to face the camera (lamp and torch glows,
+   effect sprites, some foliage). Built 2026-11-27: each becomes a `bb<mode>__` node in its NIF node's own frame,
+   which the client turns every frame (+Z at the viewer, +Y up; mode 1 turns about the model's up). Not on
+   figures (a plain joint there), and a patch's donated billboard stays as stored.
 7. **Render state we don't apply**: emissive materials (1,530 files), z-write off on 1,892 files
    (usually blended effects), texture apply modes REPLACE/HILIGHT2 (155 files), non-wrapping clamp
    modes (about 1,000 files).

@@ -563,6 +563,7 @@ public partial class WorldView
             if (parts.Fix is { } fix)
                 ModelTexturing.ApplyDungeonFix(m, fix);
             NifParticles.AddFireLight(m);   // a fire among the zone's objects lights its surroundings (Modern particles)
+            Billboards.AddGlowLights(m);   // sconce and lamp glows light the wall round them (Modern particles)
             parts.TexturedModels += t > 0 ? 1 : 0;
             parts.TexturedSurfaces += t;
             model = m;

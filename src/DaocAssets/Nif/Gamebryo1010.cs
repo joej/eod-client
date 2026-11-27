@@ -47,6 +47,8 @@ internal sealed class Gb10Block
     public float StopTime;
     // NiNode (and NiBillboardNode, NiLODNode)
     public int[] Children = [];
+    // NiBillboardNode: its mode (NifBillboard).
+    public int BillboardMode;
     // NiLODNode: its NiRangeLODData / NiScreenLODData. NiRangeLODData: each level's near extent.
     public int LodDataRef = -1;
     public float[] LodNear = [];
@@ -227,7 +229,8 @@ internal static class Gamebryo1010
                 break;
             case "NiBillboardNode":
                 NodeBody(ref c, b, nb, f);
-                Bump(f, $"NiBillboardNode: mode {c.U16()}");
+                b.BillboardMode = c.U16();
+                Bump(f, $"NiBillboardNode: mode {b.BillboardMode}");
                 break;
             case "NiLODNode":
             {

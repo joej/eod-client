@@ -44,6 +44,8 @@ public partial class CharacterScreen : Control
     // One log for every connection; off unless --packets or the checkbox (Ctrl+F12 in the world).
     private readonly PacketLog _packetLog = new(line => GD.Print(line)) { Enabled = false };
     private Button _connect = null!;
+    private Button _logout = null!;
+    private string? _signedIn;   // "host:port:account" of the open login, null when none
     private Button _enter = null!;
     private Label _status = null!;
     private ItemList _characters = null!;
@@ -298,6 +300,7 @@ public partial class CharacterScreen : Control
             CharacterOverview overview = await session.GetCharactersAsync(realm);
             ShowCharacters(overview, realm);
             _session = session;
+            _signedIn = LoginKey(host, port, account);
             // Pings from here on (OpenDAoC drops a client after 150 s without one, even at the
             // character screen); position updates are added while in the world.
             _keepAlive = new CancellationTokenSource();
@@ -346,6 +349,8 @@ public partial class CharacterScreen : Control
 
     public override void _Process(double delta)
     {
+        if (_logout is not null)   // not built offline
+            _logout.Disabled = _connection is null;
         // At the character screen nothing else is reading, so notice a closed connection here.
         if (_world is null && _connection is not null && _connection.Completion.IsCompleted)
         {
@@ -354,8 +359,29 @@ public partial class CharacterScreen : Control
         }
     }
 
+    private static string LoginKey(string host, int port, string account) => $"{host}:{port}:{account}";
+
+    // The form as typed now (the port box's text too, before it's applied).
+    private string FormKey() =>
+        LoginKey(_host.Text.Trim(), int.TryParse(_port.GetLineEdit().Text.Trim(), out int p) ? p : (int)_port.Value, _account.Text.Trim());
+
+    // True when the form names another server, port or account than the open login: its character list is not this form's.
+    private bool FormChanged() => _signedIn is not null && FormKey() != _signedIn;
+
+    // An edit to the server, port or account while logged in: the list and Enter world belong to the old login.
+    private void OnLoginFieldEdited()
+    {
+        if (!FormChanged())
+            return;
+        _characters.Clear();
+        _listed.Clear();
+        _enter.Disabled = true;
+        _status.Text = "Server, port or account changed: press Log in to connect there.";
+    }
+
     private async Task Disconnect()
     {
+        _signedIn = null;
         _keepAlive?.Cancel();
         _keepAlive = null;
         _session = null;

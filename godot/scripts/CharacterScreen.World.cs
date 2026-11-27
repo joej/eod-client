@@ -16,6 +16,11 @@ public partial class CharacterScreen
     {
         if (_session is null || _connection is null)
             return false;
+        if (FormChanged())
+        {
+            _status.Text = "Server, port or account changed: press Log in to connect there.";
+            return false;
+        }
 
         _connect.Disabled = true;
         _enter.Disabled = true;

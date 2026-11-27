@@ -24,7 +24,7 @@ public partial class CharacterScreen
         _profiles = LoginProfiles.All();
         _profile.Clear();
         foreach (LoginProfile p in _profiles)
-            _profile.AddItem(p.Name);
+            _profile.AddItem($"{p.Account}@{p.Host}:{p.Port}");   // the port always shown: two servers can share a host
         _profile.AddItem("New server or account…");
         int index = _profiles.FindIndex(p => p.Name == select);
         _profile.Select(index >= 0 ? index : _profiles.Count);
@@ -50,6 +50,7 @@ public partial class CharacterScreen
     private LoginProfile SaveFormProfile()
     {
         string host = _host.Text.Trim(), account = _account.Text.Trim();
+        _port.Apply();   // a SpinBox takes typed text only on Enter or focus loss: Login from the password field skipped it
         int port = (int)_port.Value;
         string name = LoginProfile.NameFor(account, host, port);
         LoginProfile? old = _profiles.FirstOrDefault(p => p.Name == name);

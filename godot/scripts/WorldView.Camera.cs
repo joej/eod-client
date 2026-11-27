@@ -60,10 +60,11 @@ public partial class WorldView
     }
 
     private const float ZoomStep = 50 * RegionMetresPerUnit;   // a wheel notch (retail)
-    private const float TrackpadNotches = 0.5f;                // a trackpad scroll unit, in notches (ours)
+    private const float TrackpadNotches = 0.1f;                // a trackpad/Magic Mouse scroll unit, in notches (ours)
     private const float FirstPersonEyeUnits = 68, SwimEyeUnits = 12;
 
     private bool _firstPerson;
+    private float _firstPersonOut;   // outward zoom summed while in first person, metres
     private bool _ownCharacterShown = true;   // the dev overlay's "Own character" switch
 
     // A zoom to <paramref name="metres"/>: in past 50 units is first person, out of first person comes back at 50.
@@ -71,7 +72,10 @@ public partial class WorldView
     {
         if (_firstPerson)
         {
-            if (metres > _camDistance - 0.001f && metres > 0)
+            // Out only on a deliberate zoom out: half a notch outward, summed (ours). A trackpad or Magic Mouse scroll ends
+            // with zero and slightly reversed coasting events; taking any of those as "out" bounced first person straight back.
+            _firstPersonOut = metres < _camDistance ? 0 : _firstPersonOut + (metres - _camDistance);
+            if (_firstPersonOut >= ZoomStep * 0.5f)
             {
                 _camDistance = CamMin;
                 SetFirstPerson(false);
@@ -91,6 +95,7 @@ public partial class WorldView
         if (on == _firstPerson)
             return;
         _firstPerson = on;
+        _firstPersonOut = 0;
         if (!on && _camArm is not null)
             _camArm.SpringLength = _camDistance;   // straight back out, no easing (retail)
         GD.Print($"[camera] {(on ? "first person" : "third person")}");

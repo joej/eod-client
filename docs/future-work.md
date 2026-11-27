@@ -177,6 +177,12 @@ parked here.
 - **Particles** (built behind Modern particles: soft edges, a flickering firelight at each fire, glow on the flames):
   - Smoke and mist lit by the sun and lamps instead of drawn unlit; flipbook smoke textures in an asset pack.
   - Sparks and embers that bounce off the ground (particle collision with the terrain).
+  - Fire flames keep their colour range: Modern's glow and firelight wash the flames toward white and flatten them
+    (owner, live 2026-11-27: Classic "varying colours", Modern "more bright, less depth"; the smoke looks the same in both).
+- **Cloth that flows** (cloaks, robes, banners): cloaks are skinned to the figure's bones, so they only shift with the
+  clip's body movement (seen on a bandit lieutenant, 2026-11-27). Behind a Modern setting, a cloth or spring-bone pass
+  on the cloak's vertices below the shoulders (Godot's SpringBoneSimulator3D or a vertex shader driven by the figure's
+  velocity) would let it swing and trail when the wearer moves or turns.
 
 ## Tooling
 

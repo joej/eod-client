@@ -175,6 +175,27 @@ public static class ClientSettings
         set => SaveIn("sound", "zone_sounds", value);
     }
 
+    /// <summary>Mouse-look speed, a multiplier on retail's turn and tilt per pixel (0.25–3, default 1 = retail's).</summary>
+    public static float MouseLookSpeed
+    {
+        get => Mathf.Clamp(Load().GetValue("mouse", "look_speed", 1f).AsSingle(), 0.25f, 3f);
+        set => SaveIn("mouse", "look_speed", value);
+    }
+
+    /// <summary>Moving the mouse up looks down (and down looks up). Off by default.</summary>
+    public static bool InvertMouse
+    {
+        get => Load().GetValue("mouse", "invert", false).AsBool();
+        set => SaveIn("mouse", "invert", value);
+    }
+
+    /// <summary>Zoom step, a multiplier on retail's 50 units a wheel notch (0.25–2, default 1).</summary>
+    public static float ZoomSpeed
+    {
+        get => Mathf.Clamp(Load().GetValue("mouse", "zoom_speed", 1f).AsSingle(), 0.25f, 2f);
+        set => SaveIn("mouse", "zoom_speed", value);
+    }
+
     /// <summary>Sound effects volume, 0–1 (ours: 0.8).</summary>
     public static float EffectsVolume
     {

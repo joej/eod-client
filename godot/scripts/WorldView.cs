@@ -105,6 +105,16 @@ public partial class WorldView : Node3D
     private double _lastInteractAt = -10;       // right-click interact at most once a second (retail)
     // Retail's mouse rates (camera note "Mouse and keys"): a pixel turns 1/4096 of a turn and tilts 0.1°; tilt ±80°.
     private const float YawPerPixel = Mathf.Tau / 4096f, PitchPerPixel = Mathf.Pi / 1800f, MaxTilt = 80f * Mathf.Pi / 180f;
+    // Settings → Mouse, read on entering and on every settings change (the settings file isn't read per event).
+    private float _lookSpeed = 1f, _zoomSpeed = 1f;
+    private bool _invertMouse;
+
+    private void ReadMouseSettings()
+    {
+        _lookSpeed = ClientSettings.MouseLookSpeed;
+        _zoomSpeed = ClientSettings.ZoomSpeed;
+        _invertMouse = ClientSettings.InvertMouse;
+    }
     private Vector2 _panFrom;
     private bool _autoRun;                // NumLock auto-run
     private const float CamMin = 1.25f;  // 50 DAoC units; game.dll cameradistance clamp
@@ -433,6 +443,7 @@ public partial class WorldView : Node3D
         // Retail's camera: the field of view is across (Fov keeps the width), near 4 units.
         _camera = new Camera3D { Far = 8000f, Fov = ClientSettings.FieldOfView, KeepAspect = Camera3D.KeepAspectEnum.Width, Near = 4 * RegionMetresPerUnit };
         ClientSettings.Changed += OnSettingsChanged;
+        ReadMouseSettings();
         _camArm.AddChild(_camera);
         StartManuscript();
         // The SpringArm extends the camera along the pivot's +Z, so to sit BEHIND a body that faces
@@ -703,7 +714,7 @@ public partial class WorldView : Node3D
 
     // Zooms the chase camera by wheel notches: positive moves away, 50 units a notch at once (retail). In past 50 units
     // is first person; zooming out of first person comes back at 50 (WorldView.Camera).
-    private void Zoom(float notches) => ZoomTo(_camDistance + notches * ZoomStep);
+    private void Zoom(float notches) => ZoomTo(_camDistance + notches * ZoomStep * _zoomSpeed);
 
     // Right mouse button toggles mouse-look; while held, relative motion turns the camera.
     // P saves a screenshot of the current view.
@@ -781,7 +792,8 @@ public partial class WorldView : Node3D
         {
             // Mouse wheel zooms the chase camera (retail: 50 units a notch, 50-500, first person in past 50).
             // Smooth-scrolling wheels report fractional notches in Factor (0 = a plain notch).
-            float notches = wheel.Factor > 0 ? wheel.Factor : 1f;
+            // At most one notch an event (ours): macOS folds an accelerated scroll into one event worth several notches.
+            float notches = wheel.Factor > 0 ? Mathf.Min(wheel.Factor, 1f) : 1f;
             if (wheel.ButtonIndex == MouseButton.WheelUp)
                 Zoom(-notches);
             else if (wheel.ButtonIndex == MouseButton.WheelDown)
@@ -789,7 +801,7 @@ public partial class WorldView : Node3D
         }
         // macOS trackpads and the Magic Mouse scroll with pan gestures, not wheel buttons; a pinch magnifies.
         else if (@event is InputEventPanGesture pan && _chase)
-            Zoom(pan.Delta.Y * TrackpadNotches);
+            Zoom(Mathf.Clamp(pan.Delta.Y * TrackpadNotches, -1f, 1f));   // at most a notch a gesture event (ours)
         else if (@event is InputEventMagnifyGesture pinch && _chase && pinch.Factor > 0)
             ZoomTo(_firstPerson && pinch.Factor < 1 ? CamMin : _camDistance / pinch.Factor);
         else if (@event is InputEventMouseMotion mm && _lookActive)
@@ -802,6 +814,7 @@ public partial class WorldView : Node3D
             }
             // Clamp per-event delta so an occasional spike can't snap the view.
             Vector2 d = new(Mathf.Clamp(mm.Relative.X, -80, 80), Mathf.Clamp(mm.Relative.Y, -80, 80));
+            d = new Vector2(d.X, _invertMouse ? -d.Y : d.Y) * _lookSpeed;   // Settings → Mouse
             mm = new InputEventMouseMotion { Relative = d };
             if (_chase)
             {
@@ -941,6 +954,7 @@ public partial class WorldView : Node3D
     private void OnSettingsChanged(bool display)
     {
         _camera.Fov = ClientSettings.FieldOfView;
+        ReadMouseSettings();
         RestyleNames();
         ApplyInterfaceScale();
         UpdateManuscript();
@@ -1047,7 +1061,11 @@ public partial class WorldView : Node3D
                 // A door under the cursor: ask the server to open it (retail sends 0x99 on a click; WorldView.Doors).
                 if (PickDoor(click) is uint door)
                     RequestDoor(door);
-                Inspect(click);
+                // The dev inspect wash (magenta) only while the dev panels show: in play a click on scenery tinted it.
+                if (_dev.PanelsVisible)
+                    Inspect(click);
+                else
+                    ClearInspect();
             }
         }
         if (_pendingInteract is Vector2 at)

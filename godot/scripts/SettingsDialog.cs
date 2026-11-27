@@ -59,6 +59,7 @@ public partial class SettingsDialog : AcceptDialog
         tabs.AddChild(new KeyboardPanel());
         tabs.AddChild(GamePanel());
         tabs.AddChild(SoundPanel());
+        tabs.AddChild(MousePanel());
         var grid = new GridContainer { Columns = 2 };
         grid.AddThemeConstantOverride("h_separation", 12);
         grid.AddThemeConstantOverride("v_separation", 10);
@@ -276,6 +277,47 @@ public partial class SettingsDialog : AcceptDialog
             ClientSettings.NotifyChanged(display: false);
         };
         grid.AddChild(sets);
+        grid.AddChild(new Control());
+        return grid;
+    }
+
+    // Mouse (ours; retail's options have none of these): mouse-look speed and zoom step as multipliers on retail's own
+    // (1 = retail), and invert up/down. Applied as they change.
+    private static Control MousePanel()
+    {
+        var grid = new GridContainer { Name = "Mouse", Columns = 3 };
+        grid.AddThemeConstantOverride("h_separation", 12);
+        grid.AddThemeConstantOverride("v_separation", 10);
+        void Row(string label, float value, float min, float max, string tip, System.Action<float> set)
+        {
+            grid.AddChild(new Label { Text = label, CustomMinimumSize = new Vector2(160, 0), TooltipText = tip });
+            var slider = new HSlider
+            {
+                MinValue = min, MaxValue = max, Step = 0.05, Value = value, CustomMinimumSize = new Vector2(200, 0),
+                SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, TooltipText = tip,
+            };
+            var shown = new Label { Text = $"{value:0.00}x", CustomMinimumSize = new Vector2(56, 0) };
+            slider.ValueChanged += v =>
+            {
+                set((float)v);
+                shown.Text = $"{v:0.00}x";
+                ClientSettings.NotifyChanged(display: false);
+            };
+            grid.AddChild(slider);
+            grid.AddChild(shown);
+        }
+        Row("Mouse-look speed", ClientSettings.MouseLookSpeed, 0.25f, 3f, "How fast the view turns while you hold a button and move the mouse. 1 = retail.",
+            v => ClientSettings.MouseLookSpeed = v);
+        Row("Zoom step", ClientSettings.ZoomSpeed, 0.25f, 2f, "How far one wheel notch zooms the camera. 1 = retail (50 units).",
+            v => ClientSettings.ZoomSpeed = v);
+        grid.AddChild(new Label { Text = "Invert up/down", CustomMinimumSize = new Vector2(160, 0) });
+        var invert = new CheckBox { ButtonPressed = ClientSettings.InvertMouse, TooltipText = "Moving the mouse up looks down." };
+        invert.Toggled += on =>
+        {
+            ClientSettings.InvertMouse = on;
+            ClientSettings.NotifyChanged(display: false);
+        };
+        grid.AddChild(invert);
         grid.AddChild(new Control());
         return grid;
     }

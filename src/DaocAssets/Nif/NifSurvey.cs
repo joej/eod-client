@@ -153,7 +153,7 @@ public sealed partial class NifSurvey
                 "NiSourceTexture" => "external file name, or its embedded pixels decoded (NifPixels)",
                 "NiPixelData" or "NiPalette" => PixelsNote,
                 "NiVertexColorProperty" => "vertex mode: ambient + diffuse uses the vertex colours, else they are ignored (Classic lighting); emissive mode and lighting mode dropped",
-                "NiBillboardNode" => "walked as a plain node: keeps its stored orientation, doesn't face the camera",
+                "NiBillboardNode" => "faces the camera (a bb<mode>__ node the client turns each frame: modes 0-4); on a figure a plain joint; a patch's donated billboard stays as stored",
                 "NiLODNode" => "nearest level only (smallest near extent; child 0 for screen-size LOD)",
                 "NiRangeLODData" => "near extents only, to pick the nearest level",
                 "NiTexturingProperty" => "base texture only",
@@ -172,7 +172,7 @@ public sealed partial class NifSurvey
             _ when IsParticleType(type) => ParticleNote(type),
             _ when IsMaterialAnimType(type) => MaterialAnimNote(type),
             "NiLODNode" => "nearest level only (smallest near extent; by node name if a node has no ranges)",
-            "NiBillboardNode" => "walked as a plain node: keeps its stored orientation, doesn't face the camera",
+            "NiBillboardNode" => "faces the camera (a bb<mode>__ node the client turns each frame: modes 0-4); on a figure a plain joint; a patch's donated billboard stays as stored",
             "NiTriShapeData" or "NiTriStripsData" => "vertex colours kept where a NiVertexColorProperty says ambient + diffuse; UV sets beyond the texture slots' dropped",
             "NiTexturingProperty" => "base, dark, detail and glow (on UV set 0) textures; gloss/bump/decal slots, " +
                 "apply mode and clamp/filter dropped",

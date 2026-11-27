@@ -160,6 +160,7 @@ public static partial class NifFile
         {
             Version = model.Version, Meshes = meshes, Joints = model.Joints, NodeWorlds = model.NodeWorlds,
             Doors = model.Doors, Movers = model.Movers, Animations = model.Animations, MaterialAnims = model.MaterialAnims,
+            Billboards = model.Billboards,
         };
     }
 
@@ -301,7 +302,8 @@ public static partial class NifFile
             {
                 var b = new Gb10Builder(_g.Blocks!);
                 b.Walk(node, -1, at.World, at.Helper, -1, -1, at.Numbered, -1, at.Collision, at.KeepsMaterial, climb: at.Climb);
-                return b.Meshes;
+                // A donated subtree's camera-facing nodes stay as stored (ours): their indices are the donor's, not the model's.
+                return b.Meshes.Select(m => m with { Billboard = -1 }).ToList();
             }
             var meshes = new List<NifMesh>();
             NifTransform w = FromMatrix(at.World);

@@ -349,7 +349,9 @@ public static partial class NifFile
         // Doors (NifFile.Doors): which nodes move, so the walk can tag the meshes under them. Not on a figure.
         DoorScan doors = !figure && MayMove(blocks.Select(x => x.Name), blocks.Select(x => x.Type))
             ? ScanDoors(new DoorNodes4x(bytes.ToArray(), blocks)) : DoorScan.None;
-        Walk4x(bytes, blocks, 0, Xform.Identity, seen, meshes, skeleton: skeleton, movers: doors.MoverOf);
+        var billboards = new List<NifBillboard>();
+        Walk4x(bytes, blocks, 0, Xform.Identity, seen, meshes, skeleton: skeleton, movers: doors.MoverOf,
+            billboards: skeleton is null ? billboards : null);
         skeleton?.Bind(blocks, meshes);
 
         // Fallback: bake any shape that is not in the root's hierarchy at all (a file whose root isn't
@@ -381,7 +383,8 @@ public static partial class NifFile
 
         return new NifModel { Version = version, Meshes = meshes, NodeWorlds = NodeWorlds4x(blocks), Particles = particles,
             Joints = skeleton is not null && meshes.Any(m => m.SkinJoints is { Length: > 0 }) ? skeleton.Joints : [],
-            Doors = doors.Doors, Movers = doors.Movers, Animations = doors.Animations, MaterialAnims = materialAnims };
+            Doors = doors.Doors, Movers = doors.Movers, Animations = doors.Animations, MaterialAnims = materialAnims,
+            Billboards = billboards };
     }
 
     // Every named node's world transform, walking every child from the root (LOD levels and helpers
@@ -440,7 +443,8 @@ public static partial class NifFile
     private static void Walk4x(ReadOnlySpan<byte> bytes, Block[] blocks, int index, Xform world,
         HashSet<int> seen, List<NifMesh> meshes, bool helper = false, int alpha = -1, int stencil = -1,
         bool numberedHelper = false, int vertexColor = -1, Skeleton4x? skeleton = null, int parentJoint = -1, bool collision = false,
-        bool keepsMaterial = false, IReadOnlyDictionary<int, int>? movers = null, int mover = -1, string? branches = null, byte climb = 0)
+        bool keepsMaterial = false, IReadOnlyDictionary<int, int>? movers = null, int mover = -1, string? branches = null, byte climb = 0,
+        List<NifBillboard>? billboards = null, int billboard = -1)
     {
         if (index < 0 || index >= blocks.Length || !seen.Add(index))
             return;
@@ -461,9 +465,15 @@ public static partial class NifFile
         int moves = movers is not null && movers.TryGetValue(index, out int m) ? m : mover;
         if (b.Type is "NiNode" or "NiLODNode" or "NiBillboardNode")
         {
-            // A billboard node is walked like a plain node: it keeps its stored orientation instead of
-            // turning to the camera. In DAoC's trees it holds the far LOD level's picture card, which
-            // the LOD selection then leaves out.
+            // A billboard node turns its subtree to the camera: its meshes are tagged with it (the exporter gives it a node
+            // of its own, the client turns it each frame). 4.x keeps the mode in the flags, bits 5-6. On a figure (a
+            // skeleton) it stays a plain joint. In DAoC's trees it holds the far LOD level's picture card, which the LOD
+            // selection leaves out.
+            if (b.Type == "NiBillboardNode" && billboards is not null)
+            {
+                billboard = billboards.Count;
+                billboards.Add(new NifBillboard(b.Name, (b.Flags >> 5) & 3, ToMatrix(w)));
+            }
             // A NiLODNode holds alternative detail levels of the same object; the engine draws exactly
             // ONE child, by distance. We bake a single static mesh, so drawing every level stacks the
             // near and far geometry and they z-fight. Keep only the nearest level (SelectLodChildren:
@@ -477,7 +487,7 @@ public static partial class NifFile
                     underHelper || (child >= 0 && child < blocks.Length && IsDungeonHelper(b.Name, blocks[child].Name)),
                     nodeAlpha, nodeStencil, underNumbered,
                     nodeVertexColor, skeleton, joint, collision: underCollision, keepsMaterial: keeps, movers: movers, mover: moves,
-                    branches: branches, climb: climbs);
+                    branches: branches, climb: climbs, billboards: billboards, billboard: billboard);
         }
         else if (b.Type is "NiTriShape" or "NiTriStrips")
         {
@@ -497,7 +507,7 @@ public static partial class NifFile
                     {
                         Helper = underHelper || (underNumbered && texture is null), Collision = underCollision, Climb = climbs,
                         Emissive = ShapeEmissive(blocks, b), KeepsMaterial = keeps, Mover = moves, Branches = branches,
-                        KeepMaterial = ShapeKeepMaterial(blocks, b),
+                        KeepMaterial = ShapeKeepMaterial(blocks, b), Billboard = billboard,
                     });
             }
         }
