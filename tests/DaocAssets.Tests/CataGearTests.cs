@@ -25,10 +25,12 @@ public sealed class CataGearTests
             Row(59, "Round wooden shield", [(2, "28"), (18, "1"), (22, "760")]),
             Row(327, "Norse staff", [(2, "155"), (19, "4"), (20, "1")]),
             Row(824, "Albion Studded Helm", [(2, "403"), (22, "315"), (79, "1242"), (80, "1246"), (81, "1222")]),
+            Row(64, "Albion Plate Helmet 1(Cap)", [(2, "403"), (22, "352"), (79, "1242")]),
+            Row(900, "A helm with its own Catacombs texture", [(2, "403"), (22, "315"), (79, "1242"), (91, "352")]),
             Row(57, "Cloak", [(11, "362")])),
         "2500 Limit,,NIF\nID,Textual Name,Name\n167,s,b_sl_shortsword01\n28,s,sh_rounda\n155,s,n_2h_staff01\n403,h,helm1\n" +
         "1242,h,albHelm01_Bri_m,0,4,,,,,,,,,,,,,,,,,,,2\n1246,h,albHelm01_brit_f,0,4,,,,,,,,,,,,,,,,,,,2\n1222,h,albHelm01_sar_m,0,4,,,,,,,,,,,,,,,,,,,2",
-        "Information,,Skin\nID,Textual Name,Name\n760,shield wood,sh_wood01.tga\n315,Padded Leather,b_lea2_helm1.tga");
+        "Information,,Skin\nID,Textual Name,Name\n760,shield wood,sh_wood01.tga\n315,Padded Leather,b_lea2_helm1.tga\n352,Plate,b_plt1_helm1.tga");
 
     [Fact]
     public void HeldItemsCarryTheirNifAndHowTheyAreCarried()
@@ -50,6 +52,10 @@ public sealed class CataGearTests
         Assert.Null(helm.Nif);                                     // no stance, shield or belt flag: not held
         Assert.Null(helm.Texture);
         Assert.Equal(2, helm.HelmHair);
+        // One helm model for leather, studded and plate: the item's Apply Texture says which it is, unless column 91 is set.
+        Assert.Equal("b_lea2_helm1.tga", helm.HelmTexture);
+        Assert.Equal("b_plt1_helm1.tga", Gear()[64].HelmTexture);
+        Assert.Equal("b_plt1_helm1.tga", Gear()[900].HelmTexture);
         Assert.Equal(new Dictionary<string, string>
             { ["bri_m"] = "albHelm01_Bri_m.nif", ["bri_f"] = "albHelm01_brit_f.nif", ["sar_m"] = "albHelm01_sar_m.nif" }, helm.Helms);
     }

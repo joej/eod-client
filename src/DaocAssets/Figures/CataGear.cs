@@ -29,7 +29,9 @@ public sealed record GearItem(int Model, string? Nif, bool Belt, bool Shield, in
     public int HelmHair { get; init; }
     /// <summary>A texture drawn in place of the held model's base texture (objects.csv "Apply Texture",
     /// column 22, a pskins row: the round wooden shield's sh_wood01 over the emblem pattern its NIF names,
-    /// a file the install doesn't have), and the Catacombs helms' (column 91, "Cata Helm Texture").</summary>
+    /// a file the install doesn't have), and the Catacombs helms' (column 91, "Cata Helm Texture", else column 22:
+    /// leather, cloth and studded helms share albHelm01 with the plate cap and differ only there, 315 padded
+    /// leather vs 352 plate; the model's own texture is the plate one).</summary>
     public string? Texture { get; init; }
     public string? HelmTexture { get; init; }
 }
@@ -71,7 +73,7 @@ public static class CataGear
             if (!held && helms.Count == 0)
                 continue;
             gear[model] = new GearItem(model, held ? Nif(r[2]) : null, Num(17) == 1, Num(18) > 0, Num(19), Num(20) == 1)
-            { Helms = helms, HelmHair = helmHair, Texture = held ? Skin(r, 22) : null, HelmTexture = Skin(r, 91) };
+            { Helms = helms, HelmHair = helmHair, Texture = held ? Skin(r, 22) : null, HelmTexture = helms.Count > 0 ? Skin(r, 91) ?? Skin(r, 22) : null };
         }
         return gear;
     }
