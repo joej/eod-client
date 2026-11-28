@@ -458,6 +458,18 @@ it: C→S 0xAF `00 "&whis keyword"`. Retail also puts the target in every 0xA9 (
 action flags 0x80, plus 0x30 while a target is in view. *Verified live 2026-11-07* with Master Visur at
 Prydwen Keep (eodtest2): target, examine, his destinations, and [towns] answered with the town list.
 
+### Targets the server sets
+
+```
+S→C 0xF6 ChangeTarget        u16 BE object id, u8 mode (OpenDAoC writes a second u16 0, so mode 0)
+```
+
+/assist and /target are server commands; the server answers with 0xF6. The client's rules by mode: 0 set the target (id 0
+clears it; an unknown id gets "You can't assist with that target!" and one out of sight "That target is not visible to
+you!", and the target stays as it was), 1 set the secondary object, 2 clear, 3 set only when there is no target, 4 clear
+and stop following. Our client sends the change back as 0xB0 without the examine bit, as for any other change (inferred).
+*Checked live 2026-11-28* with packets sent to a test character: modes 0 (a test NPC, then an unknown id), 2 and 3.
+
 ### Line of sight
 
 OpenDAoC has no world geometry for sight (its optional navmeshes describe walkable floor and serve NPC pathing), so it

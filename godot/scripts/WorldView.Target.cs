@@ -187,6 +187,46 @@ public partial class WorldView
         _target = 0;
     }
 
+    // S->C 0xF6 (/assist, /target): the server sets our target, with retail's checks and messages (RE/76). The change
+    // goes back as 0xB0 without the examine bit, like any other change of target (inferred).
+    private ushort _secondaryObject;   // mode 1; not yet reported in 0xB0's 0x2000 flag, which copies 0x4000 (ours)
+
+    private void OnServerTarget(DaocProtocol.Packets.ChangeTarget m)
+    {
+        var tone = new Color(1f, 1f, 1f);
+        GD.Print($"[target] 0xF6: {m.ObjectId} mode {m.Mode} (target now {_target})");
+        switch (m.Mode)
+        {
+            case DaocProtocol.Packets.ChangeTarget.Secondary:
+                _secondaryObject = m.ObjectId;
+                return;
+            case DaocProtocol.Packets.ChangeTarget.Clear:
+                SetTarget(0, examine: false);
+                return;
+            case DaocProtocol.Packets.ChangeTarget.ClearAndStopFollowing:
+                SetTarget(0, examine: false);
+                (_follow, _autoRun) = (0, false);
+                return;
+            case DaocProtocol.Packets.ChangeTarget.SetIfNone when _target != 0:
+                return;
+        }
+        ushort id = m.ObjectId;
+        if (id != 0 && id != SelfId)
+        {
+            if (!_entities.TryGetValue(id, out Entity? e))
+            {
+                AppendChat("You can't assist with that target!", tone);
+                return;
+            }
+            if (!InSight(e))
+            {
+                AppendChat("That target is not visible to you!", tone);
+                return;
+            }
+        }
+        SetTarget(id, examine: false);
+    }
+
     private string TargetLine => _target != 0 && _entities.TryGetValue(_target, out Entity? e)
         ? $"   target: {(e.Name.Length > 0 ? e.Name : $"#{_target}")}" : "";
 

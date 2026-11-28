@@ -40,6 +40,15 @@ public sealed class ModelChangePacketTests
     }
 
     [Fact]
+    public void AServerTargetCarriesTheObjectAndMode()
+    {
+        // OpenDAoC's SendChangeTarget: oid 0x0203, then a zero u16 (mode 0)
+        Assert.Equal(new ChangeTarget(0x0203, ChangeTarget.Set), ChangeTarget.Parse([0x02, 0x03, 0x00, 0x00]));
+        Assert.Equal(new ChangeTarget(0x0203, ChangeTarget.ClearAndStopFollowing), ChangeTarget.Parse([0x02, 0x03, 0x04]));
+        Assert.Equal(new ChangeTarget(0, ChangeTarget.Set), ChangeTarget.Parse([0x00, 0x00]));
+    }
+
+    [Fact]
     public void AHorsePacketCarriesTheHorseAndItsLooks()
     {
         // OpenDAoC SendControlledHorse: oid, id 3, barding 2, colour 0x0105, saddle 1, saddle colour 7

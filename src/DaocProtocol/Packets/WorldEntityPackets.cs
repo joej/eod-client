@@ -493,6 +493,25 @@ public sealed record LivingDataUpdate(ushort ObjectId, byte Level, string? Guild
 /// 0xF9 EmoteAnimation (PacketLib168.SendEmoteAnimation): an object plays an emote. Object id (u16 BE), the emote
 /// (emotes.csv row; 200/201 a siege weapon's load and fire), a zero byte. The chat line comes separately.
 /// </summary>
+/// <summary>
+/// 0xF6 ChangeTarget: the server sets the player's target (/assist, /target). Retail reads u16 object id, u8 mode:
+/// 0 set (id 0 clears), 1 the secondary object, 2 clear, 3 set only with no target, 4 clear and stop following.
+/// OpenDAoC (SendChangeTarget) writes the id and a zero u16, so its mode is always 0.
+/// </summary>
+public sealed record ChangeTarget(ushort ObjectId, byte Mode)
+{
+    public const byte Code = 0xF6;
+
+    public const byte Set = 0, Secondary = 1, Clear = 2, SetIfNone = 3, ClearAndStopFollowing = 4;
+
+    public static ChangeTarget Parse(ReadOnlySpan<byte> payload)
+    {
+        var r = new PayloadReader(payload);
+        ushort id = r.U16BE();
+        return new ChangeTarget(id, payload.Length > 2 ? r.U8() : Set);
+    }
+}
+
 public sealed record EmoteAnimation(ushort ObjectId, byte Emote)
 {
     public const byte Code = 0xF9;

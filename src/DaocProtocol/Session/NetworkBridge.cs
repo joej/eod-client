@@ -98,6 +98,9 @@ public sealed class NetworkBridge(Action<string>? log = null, DelveCache? delves
     /// <summary>An object plays an emote (0xF9 EmoteAnimation).</summary>
     public event Action<EmoteAnimation>? EmotePlayed;
 
+    /// <summary>The server sets our target (0xF6: /assist, /target).</summary>
+    public event Action<ChangeTarget>? TargetSetByServer;
+
     /// <summary>A player mounts or leaves their own horse (0x4E ControlledHorse).</summary>
     public event Action<ControlledHorse>? HorseChanged;
 
@@ -359,6 +362,9 @@ public sealed class NetworkBridge(Action<string>? log = null, DelveCache? delves
                     break;
                 case ModelChange.Code:
                     ModelChanged?.Invoke(ModelChange.Parse(packet.Payload));
+                    break;
+                case ChangeTarget.Code:
+                    TargetSetByServer?.Invoke(ChangeTarget.Parse(packet.Payload));
                     break;
                 case EmoteAnimation.Code:
                     EmotePlayed?.Invoke(EmoteAnimation.Parse(packet.Payload));
