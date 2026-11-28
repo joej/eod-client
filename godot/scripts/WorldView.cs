@@ -187,6 +187,7 @@ public partial class WorldView : Node3D
         public Node3D? QuestGlyph;    // the glyph over a quest giver's head (null: none)
         public string Name = "";
         public string Guild = "";     // a player's guild (its plate turns the guild colour when it is ours)
+        public string Prefix = "", LastName = "";   // a player's title and last name, for its plate (0xEE changes the last name)
         public byte Health = 100;     // percent, from its position updates (0xA1, 0xA9)
         public int Level;             // an NPC's level (0 for players: not sent)
         public Color NameColor = new(0.92f, 0.90f, 0.82f);   // con or realm colour, as its nameplate
@@ -477,6 +478,8 @@ public partial class WorldView : Node3D
             GD.Print($"[world] max speed {speed.Percent}% ({speed.UnitsPerSecond:0} units/s)");
         };
         _bridge.ObjectRemoved += OnObjectRemoved;   // (id, type): type 0 may leave a corpse
+        _bridge.ModelChanged += OnModelChanged;
+        _bridge.LivingDataChanged += OnLivingDataChanged;
         _bridge.ObjectSpawned += OnWorldObject;
         _bridge.DoorChanged += OnDoorChanged;
         _bridge.LosCheckAsked += OnLosCheckAsked;

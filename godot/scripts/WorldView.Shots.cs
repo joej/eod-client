@@ -72,8 +72,8 @@ public partial class WorldView
         bool shotSet = set >= 0 && set + 1 < args.Length && dir >= 0 && dir + 1 < args.Length;
         // The window opens focused, so whatever the person types or clicks elsewhere would land here (a stray F10 opened
         // Settings over a shot, Shift+F12 switched the render mode, a click turned a recorded clip purple): a shot run or a
-        // recording (Godot's movie maker, --write-movie) takes no keyboard or mouse.
-        if (shotSet || System.Array.IndexOf(OS.GetCmdlineArgs(), "--write-movie") >= 0)
+        // recording (Godot's movie maker, --write-movie) or a timed --shot takes no keyboard or mouse.
+        if (shotSet || System.Array.IndexOf(args, "--shot") >= 0 || System.Array.IndexOf(OS.GetCmdlineArgs(), "--write-movie") >= 0)
         {
             GetWindow().SetFlag(Window.Flags.NoFocus, true);
             GetViewport().GuiDisableInput = true;

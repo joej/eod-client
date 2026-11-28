@@ -92,6 +92,12 @@ public sealed class NetworkBridge(Action<string>? log = null, DelveCache? delves
     /// 0xE1 comes as NonPlayer: remove at once.</summary>
     public event Action<ushort, ushort>? ObjectRemoved;
 
+    /// <summary>An entity's model and size changed in place (0xDB ModelChange: an illusion, a shapechange, a ghost).</summary>
+    public event Action<ModelChange>? ModelChanged;
+
+    /// <summary>An entity's level, guild and name (a player's last name) changed in place (0xEE ObjectDataUpdate).</summary>
+    public event Action<LivingDataUpdate>? LivingDataChanged;
+
     /// <summary>A chat or system message arrived (0xAF Message), for the on-screen chat log.</summary>
     public event Action<ChatMessage>? ChatReceived;
 
@@ -341,6 +347,12 @@ public sealed class NetworkBridge(Action<string>? log = null, DelveCache? delves
                     break;
                 case ObjectDelete.Code:
                     ObjectRemoved?.Invoke(ObjectDelete.Parse(packet.Payload).ObjectId, RemoveObject.NonPlayer);
+                    break;
+                case ModelChange.Code:
+                    ModelChanged?.Invoke(ModelChange.Parse(packet.Payload));
+                    break;
+                case LivingDataUpdate.Code:
+                    LivingDataChanged?.Invoke(LivingDataUpdate.Parse(packet.Payload));
                     break;
                 case ChatMessage.Code:
                     ChatReceived?.Invoke(ChatMessage.Parse(packet.Payload));

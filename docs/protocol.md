@@ -1024,7 +1024,7 @@ instead.
 | 0x61 keep component interact | Health %, levels shown +1, type bits; guild name in a fixed 32-byte field, then a flag at +0x27 (non-zero: siege-tower window, zero: keep window) | Variable-length name; the packet ends early | Not handled | Not built (RvR) |
 | 0x62 keep claim | Levels shown +1 | Raw levels, one too high | Not handled | Not built |
 | 0x6C/0x6D keep components | Flag bit 0 broken, bit 1 climbable, bit 2 (tower) raised; 0x6D health 0xC7 = unchanged | A raised tower sent as 0x06, which reads as climbable | Not handled | Not built |
-| 0xDB model change | For NPCs, byte 5 bit 0 = torch | Always 0 | Not handled | Not built |
+| 0xDB model change | Object id, model (u16 BE), size byte, then for NPCs byte 5 bit 0 = torch | Size as a u32 LE (0 for players); torch always 0 | Changes the figure in place: name plate, target and movement kept, pick shape rebuilt; size applied to NPCs only (`WorldView.ModelChange`). Torch read, not drawn; our own figure isn't changed | ✅ checked 2026-11-28 by sending 0xDB to a test NPC |
 | 0x8D model type change | Applied to the player's own character only | Sent to everyone in range | Not handled | Not built. Apply to self only |
 | 0xD2 garden | Byte 5 bit 0 = house occupied | 0x80 / 0x00 | Not handled | Not built (housing) |
 | 0xE3 siege animation | Sets the target's health % from byte +0x19 | 0 during Loading | Not handled | Not built |
@@ -1035,7 +1035,7 @@ instead.
 
 Client features the server could use later: NPC create (0xDA) flags2 0x40 (face and hair from a number, not the
 name) and 0x20 (a water mob, not targetable from above the water), which our `NpcCreate.Flags2` doesn't read yet;
-0xEE object data update (name, guild, last name in place); an "@@" prefix on player chat lines, which `ChatRules`
+0xEE object data update (name, guild, last name in place; ours applies it, `WorldView.ModelChange`); an "@@" prefix on player chat lines, which `ChatRules`
 already reads to find the sender; war-map relic bits.
 
 ## Code map

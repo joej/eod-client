@@ -209,7 +209,7 @@ public partial class WorldView
         bool drawn = SpawnEntity(p.ObjectId, pos, YawFromHeading(p.HeadingOnly), new Color(0.95f, 0.85f, 0.3f), DaocProtocol.Packets.PlayerModel.Id(p.Model), look: p.Look);
         if (_entities.TryGetValue(p.ObjectId, out Entity? spawned))
         {
-            spawned.Name = p.Name;
+            (spawned.Name, spawned.Prefix, spawned.LastName) = (p.Name, p.Prefix, p.LastName);
             NamePlayer(spawned, p);
         }
         if (!drawn)
@@ -369,6 +369,25 @@ public partial class WorldView
             existing.Node.QueueFree();
 
         var node = new Node3D { Position = pos, Rotation = new Vector3(0, yaw, 0) };
+        (bool figured, AnimationPlayer? anim, Node3D? dressed, float figureScale) = AttachFigure(node, objectId, color, model, size, look, objectModel);
+        if (pickable)
+            AddPickShape(node, objectId, size);
+        _entityRoot.AddChild(node);
+        var entity = new Entity { Node = node, ServerY = pos.Y, TargetYaw = yaw, Player = anim, LastUpdate = _seconds,
+            Figure = dressed, Model = model, Look = look ?? default, Strides = StridesOf(model, catacombs: look is not null),
+            SizeScale = figureScale * Mathf.Max(size, 1) / 50f, Pickable = pickable };
+        _entities[objectId] = entity;
+        PlayClip(entity, "idle");
+        return figured;
+    }
+
+    // An entity's look under its node: a vehicle's object model, a figure (dressed when it has a Catacombs look), a model
+    // that is only effects, or a capsule. Each part is marked FigureMeta, so a model change (0xDB) can take it off again.
+    private const string FigureMeta = "eod_figure";
+
+    private (bool Figured, AnimationPlayer? Anim, Node3D? Dressed, float FigureScale) AttachFigure(Node3D node, ushort objectId,
+        Color color, ushort model, byte size, CharacterLook? look, ushort objectModel)
+    {
         AnimationPlayer? anim = null;
         Node3D? dressed = null;
         bool figured = false;
@@ -422,15 +441,9 @@ public partial class WorldView
                 MaterialOverride = new StandardMaterial3D { AlbedoColor = color },
             });
         }
-        if (pickable)
-            AddPickShape(node, objectId, size);
-        _entityRoot.AddChild(node);
-        var entity = new Entity { Node = node, ServerY = pos.Y, TargetYaw = yaw, Player = anim, LastUpdate = _seconds,
-            Figure = dressed, Model = model, Look = look ?? default, Strides = StridesOf(model, catacombs: look is not null),
-            SizeScale = figureScale * Mathf.Max(size, 1) / 50f, Pickable = pickable };
-        _entities[objectId] = entity;
-        PlayClip(entity, "idle");
-        return figured;
+        foreach (Node c in node.GetChildren())
+            c.SetMeta(FigureMeta, true);
+        return (figured, anim, dressed, figureScale);
     }
 
     // A figure's clip, looping; a no-op for a capsule or a clip the figure lacks.

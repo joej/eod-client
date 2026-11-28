@@ -444,3 +444,47 @@ public sealed record VisualEffect(ushort ObjectId, byte Kind, byte[] Data)
 /// sit (0x10) combine: swim + jump is flying, sit + swim dead, sit + jump riding, all three climbing (OpenDAoC StateFlags).
 /// </summary>
 public enum PlayerPosture : byte { Normal, Swim, Jump, Fly, Sit, Dead, Ride, Climb }
+
+/// <summary>
+/// 0xDB ModelChange (PacketLib168.SendModelAndSizeChange): an entity's model and size change in place (an illusion, a
+/// shapechange, a kicked player's ghost). 8 bytes: object id and model (u16 BE), then the size as a u32 little-endian,
+/// of which the client reads byte 4 as the size and bit 0 of byte 5 as an NPC's torch, written every time (daoc-re
+/// RE/86; OpenDAoC always writes 0 there). OpenDAoC sends size 0 for players.
+/// </summary>
+public sealed record ModelChange(ushort ObjectId, ushort Model, byte Size, bool Torch)
+{
+    public const byte Code = 0xDB;
+
+    public static ModelChange Parse(ReadOnlySpan<byte> payload)
+    {
+        var r = new PayloadReader(payload);
+        ushort id = r.U16BE(), model = r.U16BE();
+        byte size = r.U8();
+        bool torch = r.Remaining > 0 && (r.U8() & 0x01) != 0;
+        return new ModelChange(id, model, size, torch);
+    }
+}
+
+/// <summary>
+/// 0xEE ObjectDataUpdate (PacketLib171.SendLivingDataUpdate): an entity's level, and its guild and name, change in place.
+/// Object id (u16 BE), a zero byte, the level, then either 0xFF (no strings: an NPC's level only) or two strings with a
+/// u8 length: the guild, then the last name for a player or the name for an NPC. The client ignores its own id
+/// (daoc-re RE/86).
+/// </summary>
+public sealed record LivingDataUpdate(ushort ObjectId, byte Level, string? Guild, string? Name)
+{
+    public const byte Code = 0xEE;
+
+    public static LivingDataUpdate Parse(ReadOnlySpan<byte> payload)
+    {
+        var r = new PayloadReader(payload);
+        ushort id = r.U16BE();
+        r.Skip(1);
+        byte level = r.U8();
+        if (r.Remaining == 0 || payload[r.Position] == 0xFF)
+            return new LivingDataUpdate(id, level, null, null);
+        string guild = r.StringU8();
+        string name = r.Remaining > 0 ? r.StringU8() : "";
+        return new LivingDataUpdate(id, level, guild, name);
+    }
+}
