@@ -105,7 +105,7 @@ public partial class WorldView
     // The eye above the feet, metres: 68 units, or 12 units above the water while swimming.
     private float FirstPersonEye()
     {
-        float eye = FirstPersonEyeUnits * RegionMetresPerUnit;
+        float eye = (FirstPersonEyeUnits + (_ownMount is { Steed: 0 } ? MountedEyeUnits : 0)) * RegionMetresPerUnit;   // on our horse: 30 higher
         return _swimming ? _swimSurface + SwimEyeUnits * RegionMetresPerUnit - _body.Position.Y : eye;
     }
 

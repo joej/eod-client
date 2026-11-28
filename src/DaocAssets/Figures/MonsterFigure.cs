@@ -50,6 +50,7 @@ public sealed class MonsterTables
     private readonly Dictionary<(int, int), string[]> _hairColours = [];
     private readonly Dictionary<int, string[]> _faceMap = [], _eyeMap = [], _skinMap = [], _tints = [];
     private readonly Dictionary<int, string[]> _canims = [];
+    private (string Clip, int Column)[] _emoteColumns = [];
     private readonly Dictionary<int, string[]> _effectSets = [], _effects = [], _effectNifs = [];
 
     // monsters.csv column 40 ("Mon Effect"): the model's effect set, 0 = none.
@@ -98,6 +99,13 @@ public sealed class MonsterTables
     private static readonly (string Clip, int Column)[] CastSlotColumns =
         CastSlots.Select(slot => ($"a{slot}", slot + 2)).ToArray();
 
+    // anims.csv slots a rider plays (daoc-re RE/80 "Mounts"), as clips "a<slot>": 71 Ride Horse (also the default when
+    // the steed's monnifs "Ride Anims" is empty), 110 Boat Ride, 111-116 the gryphon, amphitere, dragonfly, harpy,
+    // knockback and mine-cart rides. (186/187, the broom, are past this anims.csv's last slot.)
+    internal static readonly int[] RideSlots = [71, 110, 111, 112, 113, 114, 115, 116];
+    private static readonly (string Clip, int Column)[] RideSlotColumns =
+        RideSlots.Select(slot => ($"a{slot}", slot + 2)).ToArray();
+
     // anims.csv slot 76 (column 78) "Run Flinch": the flinch of a defender on the run.
     private const int RunFlinchColumn = 78;
 
@@ -116,7 +124,17 @@ public sealed class MonsterTables
             .WithFig3(Text("fig3map.csv"), Text("fig3parts.csv"), Text("fig3haircolormap.csv"))
             .WithFig3Looks(Text("fig3facemap.csv"), Text("fig3eyecolormap.csv"), Text("fig3skincolormap.csv"), Text("fig3tints.csv"))
             .WithCombatClips(Text("canims.csv"))
+            .WithEmotes(Text("emotes.csv"))
             .WithEffects(Text("moneffectsets.csv"), Text("moneffects.csv"), Text("moneffectnifs.csv"));
+    }
+
+    /// <summary>Adds the emote clips: every anims.csv slot emotes.csv names, as clips "a&lt;slot&gt;" (column slot + 2), the
+    /// cast clips' naming; a slot both use is one clip.</summary>
+    public MonsterTables WithEmotes(string emotesCsv)
+    {
+        _emoteColumns = Emotes.Slots(Emotes.Parse(emotesCsv).Values)
+            .Where(slot => !CastSlots.Contains(slot)).Select(slot => ($"a{slot}", slot + 2)).ToArray();
+        return this;
     }
 
     /// <summary>Adds the effect tables: <c>moneffectsets.csv</c> (set -> up to six effect ids, columns 2-7),
@@ -267,6 +285,8 @@ public sealed class MonsterTables
             Add(a, ClipColumns);
             Add(a, [("run_flinch", RunFlinchColumn)]);
             Add(a, CastSlotColumns);
+            Add(a, _emoteColumns);
+            Add(a, RideSlotColumns);
             // In water: each base clip's "Swim Alt" (animnifs.csv column 14), e.g. the human idle 329 -> 1739
             // "Underwater Swim Idle", run 381 -> 1847 "Atlantis Swim", backward 332 -> 1854 "Swim backwards".
             foreach ((string clip, int col) in SwimColumns)
@@ -327,6 +347,20 @@ public sealed class MonsterTables
         static int Num(string v) => int.TryParse(v.Trim(), out int x) && x > 0 ? x : 0;
         return (Row(2), Row(CatacombsFigure.CataNifColumn));
     }
+
+    /// <summary>
+    /// The anims.csv slot a rider plays on server model id <paramref name="modelId"/> as a steed: its classic figure's
+    /// monnifs.csv column 11 "Ride Anims", 71 (Ride Horse) when empty (daoc-re RE/80); null for an unknown model.
+    /// </summary>
+    public int? RideSlotOf(int modelId)
+    {
+        if (!_monsters.TryGetValue(modelId, out string[]? m) || m.Length < 3 || !int.TryParse(m[2], out int row)
+            || !_monnifs.TryGetValue(row, out string[]? n))
+            return null;
+        return n.Length > RideAnimsColumn && int.TryParse(n[RideAnimsColumn].Trim(), out int slot) && slot > 0 ? slot : DefaultRideSlot;
+    }
+
+    private const int RideAnimsColumn = 11, DefaultRideSlot = 71;
 
     /// <summary>Every model id in monsters.csv, in order.</summary>
     public IEnumerable<int> ModelIds => _monsters.Keys.Order();

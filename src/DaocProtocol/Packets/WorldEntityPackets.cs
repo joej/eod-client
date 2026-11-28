@@ -488,3 +488,57 @@ public sealed record LivingDataUpdate(ushort ObjectId, byte Level, string? Guild
         return new LivingDataUpdate(id, level, guild, name);
     }
 }
+
+/// <summary>
+/// 0xF9 EmoteAnimation (PacketLib168.SendEmoteAnimation): an object plays an emote. Object id (u16 BE), the emote
+/// (emotes.csv row; 200/201 a siege weapon's load and fire), a zero byte. The chat line comes separately.
+/// </summary>
+public sealed record EmoteAnimation(ushort ObjectId, byte Emote)
+{
+    public const byte Code = 0xF9;
+
+    public static EmoteAnimation Parse(ReadOnlySpan<byte> payload)
+    {
+        var r = new PayloadReader(payload);
+        return new EmoteAnimation(r.U16BE(), r.U8());
+    }
+}
+
+/// <summary>
+/// 0x4E ControlledHorse (PacketLib180.SendControlledHorse): a player mounts or leaves their own horse, sent to them and to
+/// everyone in range. Player object id (u16 BE), horse id (horsemap.csv; 0 = not mounted), barding (bit 0x80: the next
+/// field is a guild emblem), barding colour or emblem (u16 BE), saddle, saddle colour (daoc-re RE/80). The world-init
+/// burst ends with one too (ClientSession consumes that one).
+/// </summary>
+public sealed record ControlledHorse(ushort PlayerId, byte HorseId, byte Barding, ushort BardingColour, byte Saddle, byte SaddleColour)
+{
+    public const byte Code = 0x4E;
+
+    public bool Mounted => HorseId != 0;
+
+    public static ControlledHorse Parse(ReadOnlySpan<byte> payload)
+    {
+        var r = new PayloadReader(payload);
+        ushort id = r.U16BE();
+        byte horse = r.Remaining > 0 ? r.U8() : (byte)0;
+        if (horse == 0 || r.Remaining < 5)
+            return new ControlledHorse(id, horse, 0, 0, 0, 0);
+        return new ControlledHorse(id, horse, r.U8(), r.U16BE(), r.U8(), r.U8());
+    }
+}
+
+/// <summary>
+/// 0xC8 Riding (PacketLib168.SendRiding): a rider gets on or off a steed the server placed (a horse NPC, a gryphon, a boat
+/// or siege seat). Rider id, steed id (u16 BE), 1 mount / 0 dismount, the seat, 2 unused bytes. The client acts only when
+/// it knows both (daoc-re RE/80).
+/// </summary>
+public sealed record Riding(ushort RiderId, ushort SteedId, bool Mount, byte Seat)
+{
+    public const byte Code = 0xC8;
+
+    public static Riding Parse(ReadOnlySpan<byte> payload)
+    {
+        var r = new PayloadReader(payload);
+        return new Riding(r.U16BE(), r.U16BE(), r.U8() != 0, r.U8());
+    }
+}

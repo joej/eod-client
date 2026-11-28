@@ -136,6 +136,8 @@ internal static partial class Cli
         WriteCataItems(gamedata, models, library.Scoped("items", ItemFolders), []);
         WriteCataGear(gamedata, models, library.Scoped("items", ItemFolders), index);
         WriteItemColours(gamedata, models, library);
+        WriteEmotes(gamedata, models);
+        WriteSteeds(gamedata, models, tables);
         int cataFailed = cata.Failed;
         Console.WriteLine($"figures: {cataModels.Count} model ids on {cata.FigureCount} Catacombs figures, " +
             $"{cata.MissingParts} parts missing, {cataFailed} failed");
@@ -318,6 +320,48 @@ internal static partial class Cli
         };
         File.WriteAllText(Path.Combine(modelsDir, "colours.json"), System.Text.Json.JsonSerializer.Serialize(json));
         Console.WriteLine($"colours: {c.Dyes.Count} dyes, {logos.Count} emblem logos ({missing} not in the install)");
+    }
+
+    // models/emotes.csv: emotes.csv's id, clip slot (the figures' "a<slot>" clip; 0 none) and overlay spell, for 0xF9.
+    private static void WriteEmotes(string gamedata, string modelsDir)
+    {
+        using MpkArchive mpk = MpkArchive.Open(gamedata);
+        var emotes = DaocAssets.Figures.Emotes.Parse(System.Text.Encoding.Latin1.GetString(mpk.Extract("emotes.csv")));
+        var csv = new System.Text.StringBuilder("id,slot,spell,name\n");
+        foreach (DaocAssets.Figures.Emote e in emotes.Values.OrderBy(e => e.Id))
+            csv.Append(CultureInfo.InvariantCulture, $"{e.Id},{e.Slot},{e.Spell},{e.Name.Replace(',', ' ')}\n");
+        File.WriteAllText(Path.Combine(modelsDir, "emotes.csv"), csv.ToString());
+        Console.WriteLine($"emotes: {emotes.Count}, {DaocAssets.Figures.Emotes.Slots(emotes.Values).Length} clip slots, " +
+            $"{emotes.Values.Count(e => e.Spell > 0)} with a spell overlay");
+    }
+
+    // models/steeds.csv: per model id whose rider clip isn't the default Ride Horse (71), that clip's anims.csv slot
+    // (monnifs "Ride Anims"; daoc-re RE/80). models/horses.csv: horsemap.csv's horse id (0x4E), the monster model drawn
+    // for it, and its coat index ("Body Textures", into fig3haircolormap: how retail applies it is asked of daoc-re).
+    private static void WriteSteeds(string gamedata, string modelsDir, DaocAssets.Figures.MonsterTables tables)
+    {
+        var steeds = new System.Text.StringBuilder("id,ride\n");
+        int odd = 0;
+        foreach (int id in tables.ModelIds)
+            if (tables.RideSlotOf(id) is int slot && slot != 71)
+            {
+                steeds.Append(CultureInfo.InvariantCulture, $"{id},{slot}\n");
+                odd++;
+            }
+        File.WriteAllText(Path.Combine(modelsDir, "steeds.csv"), steeds.ToString());
+        using MpkArchive mpk = MpkArchive.Open(gamedata);
+        var horses = new System.Text.StringBuilder("id,model,coat,name\n");
+        int count = 0;
+        foreach (string line in System.Text.Encoding.Latin1.GetString(mpk.Extract("horsemap.csv")).Split('\n'))
+        {
+            string[] c = line.TrimEnd('\r').Split(',');
+            if (c.Length < 4 || !int.TryParse(c[0], out int id) || !int.TryParse(c[2], out int model) || !int.TryParse(c[3], out int coat))
+                continue;
+            horses.Append(CultureInfo.InvariantCulture, $"{id},{model},{coat},{c[1].Trim().Replace(',', ' ')}\n");
+            count++;
+        }
+        File.WriteAllText(Path.Combine(modelsDir, "horses.csv"), horses.ToString());
+        Console.WriteLine($"steeds: {odd} models with their own ride clip; horses: {count}");
     }
 
     // models/cata_items.json: every item's Catacombs look (CataItems), {model: {robe, name_variant, m: {slot:

@@ -43,7 +43,8 @@ public partial class WorldView
         // body's input; it still ground-snaps and keeps sending its (unchanged) position below, so it
         // stays grounded and link-alive where you left it. Likewise freeze while the chat box has
         // focus, so typing "wade" doesn't walk the character.
-        bool driving = _chase && !ChatInputActive && !_dead;   // the dead don't move until revived
+        bool driving = _chase && !ChatInputActive && !_dead   // the dead don't move until revived
+            && _ownMount is not { Steed: > 0 };                // on a server steed or seat, it moves us
 
         // A/D turn (keys); mouse-look also turns in chase mode, feeding _bodyYaw from _Input.
         float turnKeys = 0f;
@@ -71,6 +72,7 @@ public partial class WorldView
         _body.Rotation = new Vector3(0, _bodyYaw, 0);
 
         bool moving = forward != 0f || strafe != 0f;
+        _ownBackward = forward < 0;      // a horse under us backs up (WorldView.Riding)
         _runningForward = forward > 0;   // a hit then flinches with the run flinch (WorldView.Combat)
         // Sitting out the quit timer: walking or strafing stands up and calls the quit off. The server
         // decides on a change of X/Y (OpenDAoC PlayerMovementComponent.UpdatePosition → OnPlayerMove),
@@ -136,6 +138,8 @@ public partial class WorldView
             PlayOnce("land", LandTime);
         if (_dead)
             PlayOnce("death");   // held on its last frame: lying down
+        else if (_ownMount is { } mount)
+            PlayBodyClip(mount.Clip);   // riding: the ride clip whatever we do (WorldView.Riding)
         else if (_climbing)
             PlayClimbClip();
         else if (_swimming)
@@ -146,6 +150,8 @@ public partial class WorldView
             Sit();
         else if (_landLeft <= 0 || (moving && !_holdMoving))
         {
+            if (_landLeft > 0 && _bodyClip.Length > 1 && char.IsAsciiDigit(_bodyClip[1]))
+                GD.Print($"[anim] own {_bodyClip} cut short with {_landLeft:0.0} s left: moving (forward {forward}, strafe {strafe})");
             // Sideways only: the figure's strafe clip (anims.csv 13/14), else the run.
             string side = strafe < 0 ? "strafe_left" : "strafe_right";
             PlayBodyClip(!moving ? Idle(_bodyAnim, _attacking, _ownCombatIdle) : forward < 0 ? "back"

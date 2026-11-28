@@ -86,6 +86,7 @@ public partial class WorldView
                 ContentMarginLeft = 3 * s, ContentMarginRight = 3 * s, ContentMarginTop = 0, ContentMarginBottom = 0,
             });
         _chatInput.TextSubmitted += OnChatSubmitted;
+        _chatInput.FocusExited += KeyBindings.TypingEnded;
         _chatWindow.AddChild(_chatInput);
         overlay.AddChild(_chatWindow);
 

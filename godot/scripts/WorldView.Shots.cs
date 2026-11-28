@@ -352,6 +352,25 @@ public partial class WorldView
                 OnChatSubmitted(typed);
             };
         }
+        // --emote ID@SECONDS (repeatable) plays emote ID on our own figure at that many seconds after entering, as if the
+        // server had sent 0xF9: to check emote playback offline (one emote after another, mid-clip, just after its end).
+        for (int ei = System.Array.IndexOf(args, "--emote"); ei >= 0 && ei + 1 < args.Length; ei = System.Array.IndexOf(args, "--emote", ei + 2))
+        {
+            string[] parts = args[ei + 1].Split('@');
+            if (parts.Length == 2 && byte.TryParse(parts[0], out byte emoteId)
+                && double.TryParse(parts[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double emoteSeconds))
+                GetTree().CreateTimer(emoteSeconds).Timeout += () => OnEmote(new DaocProtocol.Packets.EmoteAnimation(SelfId, emoteId));
+        }
+        // --horse ID@SECONDS (repeatable) puts our own figure on horse ID (0: off it) at that many seconds after entering, as
+        // if the server had sent 0x4E: to check riding offline.
+        for (int hi = System.Array.IndexOf(args, "--horse"); hi >= 0 && hi + 1 < args.Length; hi = System.Array.IndexOf(args, "--horse", hi + 2))
+        {
+            string[] parts = args[hi + 1].Split('@');
+            if (parts.Length == 2 && byte.TryParse(parts[0], out byte horseId)
+                && double.TryParse(parts[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double horseSeconds))
+                GetTree().CreateTimer(horseSeconds).Timeout += () =>
+                    OnHorseChanged(new DaocProtocol.Packets.ControlledHorse(SelfId, horseId, 0, 0, 0, 0));
+        }
         // --press KEY (repeatable; Godot key names with modifiers, e.g. Tab, Ctrl+Tab, Shift+F1) presses each key in turn
         // through the normal input path, 1 s apart from 6 s after entering (--press-at SECONDS moves the start): to check
         // key handling, such as the targeting keys, headless.

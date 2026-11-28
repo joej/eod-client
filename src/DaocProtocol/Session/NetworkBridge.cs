@@ -95,6 +95,15 @@ public sealed class NetworkBridge(Action<string>? log = null, DelveCache? delves
     /// <summary>An entity's model and size changed in place (0xDB ModelChange: an illusion, a shapechange, a ghost).</summary>
     public event Action<ModelChange>? ModelChanged;
 
+    /// <summary>An object plays an emote (0xF9 EmoteAnimation).</summary>
+    public event Action<EmoteAnimation>? EmotePlayed;
+
+    /// <summary>A player mounts or leaves their own horse (0x4E ControlledHorse).</summary>
+    public event Action<ControlledHorse>? HorseChanged;
+
+    /// <summary>A rider gets on or off a server-placed steed or seat (0xC8 Riding).</summary>
+    public event Action<Riding>? RidingChanged;
+
     /// <summary>An entity's level, guild and name (a player's last name) changed in place (0xEE ObjectDataUpdate).</summary>
     public event Action<LivingDataUpdate>? LivingDataChanged;
 
@@ -350,6 +359,15 @@ public sealed class NetworkBridge(Action<string>? log = null, DelveCache? delves
                     break;
                 case ModelChange.Code:
                     ModelChanged?.Invoke(ModelChange.Parse(packet.Payload));
+                    break;
+                case EmoteAnimation.Code:
+                    EmotePlayed?.Invoke(EmoteAnimation.Parse(packet.Payload));
+                    break;
+                case ControlledHorse.Code:
+                    HorseChanged?.Invoke(ControlledHorse.Parse(packet.Payload));
+                    break;
+                case Riding.Code:
+                    RidingChanged?.Invoke(Riding.Parse(packet.Payload));
                     break;
                 case LivingDataUpdate.Code:
                     LivingDataChanged?.Invoke(LivingDataUpdate.Parse(packet.Payload));

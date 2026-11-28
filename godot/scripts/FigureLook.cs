@@ -320,6 +320,20 @@ public static class FigureLook
     private static readonly System.Collections.Generic.Dictionary<string, System.Text.Json.JsonElement?> Looks = new();
 
     /// <summary>
+    /// Sets a dressed Catacombs figure's face to mood position <paramref name="mood"/> (0..8, 4 neutral), the look's
+    /// face sliders kept: the head's morph targets as <see cref="Apply"/> sets them. The Smile and Angry emotes.
+    /// </summary>
+    public static void SetMood(Node3D figure, CharacterLook look, int mood)
+    {
+        int[] sliders = [look.Slider(0), look.Slider(1), look.Slider(2), look.Slider(3), mood];
+        foreach (Node n in figure.FindChildren("*", "MeshInstance3D", true, false))
+            if (n is MeshInstance3D mi && (mi.Name == "head" || mi.Name.ToString().StartsWith("head_", StringComparison.Ordinal)))
+                foreach ((int morph, float weight) in DaocAssets.Figures.CatacombsFigure.MorphWeights(sliders))
+                    if (morph < mi.GetBlendShapeCount())
+                        mi.SetBlendShapeValue(morph, weight);
+    }
+
+    /// <summary>
     /// Dresses a Catacombs figure in a character's appearance (open question W30, retail's reading): the
     /// chosen hair style shows (hair style 0: none; the other styles hide), wearing its colour's texture and
     /// tint; the head wears the chosen face texture with the eye colour texture multiplied over it (white but

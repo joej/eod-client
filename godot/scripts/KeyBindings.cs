@@ -140,14 +140,35 @@ public static class KeyBindings
         ClientSettings.SaveKeys(Own);
     }
 
+    // Keys still down when typing ended: they were typed, not pressed to move, so Held ignores each until it is let go
+    // (typing "/dance" and Enter left the E down, a strafe to the right).
+    private static readonly HashSet<Key> Typed = [];
+
+    /// <summary>The chat box gave the keyboard back: keys still held count for nothing until released.</summary>
+    public static void TypingEnded()
+    {
+        foreach (Key[] keys in Table.Keys.Select(KeysFor))
+            foreach (Key k in keys)
+            {
+                Key code = k & (Key)KeyModifierMask.CodeMask;
+                if (Input.IsKeyPressed(code))
+                    Typed.Add(code);
+            }
+    }
+
     /// <summary>True while a key or button bound to <paramref name="action"/> is held.</summary>
     public static bool Held(ControlAction action)
     {
         var (_, buttons) = Table[action];
         Key[] keys = KeysFor(action);
         foreach (Key k in keys)
-            if (Input.IsKeyPressed(k & (Key)KeyModifierMask.CodeMask))
+        {
+            Key code = k & (Key)KeyModifierMask.CodeMask;
+            if (!Input.IsKeyPressed(code))
+                Typed.Remove(code);
+            else if (!Typed.Contains(code))
                 return true;
+        }
         foreach (MouseButton b in buttons)
             if (Input.IsMouseButtonPressed(b))
                 return true;

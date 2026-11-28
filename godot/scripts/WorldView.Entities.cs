@@ -1106,6 +1106,12 @@ public partial class WorldView
         if (_seconds < e.HoldUntil && (!e.Moved || e.HoldMoving))
             return;   // landing, a swing or a hit reaction
         string Has(params string[] clips) => clips.FirstOrDefault(c => player.HasAnimation(c)) ?? clips[^1];
+        if (e.Riding is { } riding)
+        {
+            if (player.HasAnimation(riding.Clip))
+                PlayClip(e, riding.Clip);   // the ride clip whatever it does (WorldView.Riding)
+            return;
+        }
         switch (e.Posture)
         {
             case PlayerPosture.Sit:

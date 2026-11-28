@@ -196,6 +196,7 @@ public partial class WorldView : Node3D
         public double HoldUntil;      // a one-off clip (land, a swing) plays until then unless it moves
         public bool HoldMoving;       // ...or even then (the run flinch)
         public Label3D? Nameplate;    // its name (and role or guild) over its head
+        public Mount? Riding;         // on its own horse (0x4E) or a server steed (0xC8): WorldView.Riding
     }
 
     /// <summary>Raised when the player presses Quit (connected).</summary>
@@ -479,6 +480,9 @@ public partial class WorldView : Node3D
         };
         _bridge.ObjectRemoved += OnObjectRemoved;   // (id, type): type 0 may leave a corpse
         _bridge.ModelChanged += OnModelChanged;
+        _bridge.EmotePlayed += OnEmote;
+        _bridge.HorseChanged += OnHorseChanged;
+        _bridge.RidingChanged += OnRiding;
         _bridge.LivingDataChanged += OnLivingDataChanged;
         _bridge.ObjectSpawned += OnWorldObject;
         _bridge.DoorChanged += OnDoorChanged;
@@ -724,6 +728,18 @@ public partial class WorldView : Node3D
 
     // Right mouse button toggles mouse-look; while held, relative motion turns the camera.
     // P saves a screenshot of the current view.
+    // The chat box takes the keyboard, in editing mode (a LineEdit focused from code isn't, and its first typed key then
+    // replaced the '/' we had put in), keeping what was typed and adding <paramref name="start"/>, caret at the end.
+    private void StartTyping(string start)
+    {
+        _chatInput.GrabFocus();
+        _chatInput.Edit();
+        if (start.Length > 0)
+            _chatInput.Text = start;
+        _chatInput.Deselect();
+        _chatInput.CaretColumn = _chatInput.Text.Length;
+    }
+
     public override void _Input(InputEvent @event)
     {
         if (InterfaceScaleDrag(@event))
@@ -736,16 +752,14 @@ public partial class WorldView : Node3D
         if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Enter or Key.KpEnter }
             && !ChatInputActive)
         {
-            _chatInput.GrabFocus();
+            StartTyping("");
             GetViewport().SetInputAsHandled();
             return;
         }
         // Typing '/' starts a command at once, as in retail: the box takes focus with the '/' already in it.
         if (@event is InputEventKey { Pressed: true, Echo: false, Unicode: '/' } && !ChatInputActive)
         {
-            _chatInput.GrabFocus();
-            _chatInput.Text = "/";
-            _chatInput.CaretColumn = 1;
+            StartTyping("/");
             GetViewport().SetInputAsHandled();
             return;
         }
@@ -1070,7 +1084,10 @@ public partial class WorldView : Node3D
         GroundEntities();
         GroundKeeps();
         ProbeCorpses();
+        Vector3 before = _body.Position;
         UpdatePlayer(delta);
+        if (delta > 0)   // our ground speed, region units/s (an emote doesn't play above 32: WorldView.Emotes)
+            _ownSpeed = new Vector2(_body.Position.X - before.X, _body.Position.Z - before.Z).Length() / (float)delta / RegionMetresPerUnit;
         AnswerLosChecks();
         UpdateTargetInView();
         if (_chase)
@@ -1172,6 +1189,8 @@ public partial class WorldView : Node3D
             _button.Disabled = false;
             ShowConnectionLost(_closedReason);
         }
+
+        UpdateRiders();   // after everything has moved: riders onto their saddles (WorldView.Riding)
 
         // The status text is for reading, not animation: rebuilt 4 times a second, and not while F12 hides it.
         if (!_dev.PanelsVisible || _seconds < _nextStatus)

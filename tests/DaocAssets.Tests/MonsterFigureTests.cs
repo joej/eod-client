@@ -42,6 +42,18 @@ public sealed class MonsterFigureTests
         """;
 
     [Fact]
+    public void ARiderPlaysTheSteedsRideClipElseRideHorse()
+    {
+        // monnifs column 11 "Ride Anims": empty = 71 Ride Horse; a gryphon names 111.
+        string monsters = Monsters + "\n1500,Gryphon steed,900,1,0,0,0,0,0,0,0,0,100,80,1,1,0,0,0";
+        string monnifs = Monnifs + "\n900,Gryphon,gryphon,40,200,90,54,48,0,0,1,111,0";
+        var tables = MonsterTables.Parse(monsters, monnifs, Skins);
+        Assert.Equal(71, tables.RideSlotOf(8));
+        Assert.Equal(111, tables.RideSlotOf(1500));
+        Assert.Null(tables.RideSlotOf(4242));
+    }
+
+    [Fact]
     public void AModelIdResolvesToItsFigureSkinsAndFace()
     {
         var tables = MonsterTables.Parse(Monsters, Monnifs, Skins);

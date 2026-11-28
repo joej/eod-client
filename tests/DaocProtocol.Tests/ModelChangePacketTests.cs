@@ -4,7 +4,8 @@ using DaocProtocol.Packets;
 
 namespace DaocProtocol.Tests;
 
-/// <summary>0xDB and 0xEE, laid out as OpenDAoC's SendModelAndSizeChange and SendLivingDataUpdate write them.</summary>
+/// <summary>0xDB, 0xEE and 0xF9, laid out as OpenDAoC's SendModelAndSizeChange, SendLivingDataUpdate and SendEmoteAnimation
+/// write them.</summary>
 public sealed class ModelChangePacketTests
 {
     [Fact]
@@ -29,5 +30,28 @@ public sealed class ModelChangePacketTests
         byte[] payload = [0x00, 0x07, 0x00, 0x14, 4, (byte)'C', (byte)'l', (byte)'a', (byte)'n', 3, (byte)'T', (byte)'o', (byte)'p'];
         Assert.Equal(new LivingDataUpdate(7, 20, "Clan", "Top"), LivingDataUpdate.Parse(payload));
         Assert.Equal(new LivingDataUpdate(7, 20, "", ""), LivingDataUpdate.Parse([0x00, 0x07, 0x00, 0x14, 0, 0]));
+    }
+
+    [Fact]
+    public void AnEmoteNamesTheObjectAndTheEmote()
+    {
+        // oid 0x0102, emote 10 (dance), trailing zero
+        Assert.Equal(new EmoteAnimation(0x0102, 10), EmoteAnimation.Parse([0x01, 0x02, 0x0A, 0x00]));
+    }
+
+    [Fact]
+    public void AHorsePacketCarriesTheHorseAndItsLooks()
+    {
+        // OpenDAoC SendControlledHorse: oid, id 3, barding 2, colour 0x0105, saddle 1, saddle colour 7
+        Assert.Equal(new ControlledHorse(0x0102, 3, 2, 0x0105, 1, 7), ControlledHorse.Parse([0x01, 0x02, 3, 2, 0x01, 0x05, 1, 7]));
+        ControlledHorse off = ControlledHorse.Parse([0x01, 0x02, 0, 0, 0, 0, 0, 0]);   // dismounted: 6 zero bytes
+        Assert.False(off.Mounted);
+    }
+
+    [Fact]
+    public void ARidingPacketNamesRiderSteedAndSeat()
+    {
+        Assert.Equal(new Riding(0x0010, 0x0020, true, 2), Riding.Parse([0x00, 0x10, 0x00, 0x20, 1, 2, 0, 0]));
+        Assert.False(Riding.Parse([0x00, 0x10, 0x00, 0x20, 0, 0, 0, 0]).Mount);
     }
 }

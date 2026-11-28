@@ -607,6 +607,35 @@ The opcode is 0xD5 (0x7D ^ 168); the server's handler describes itself as "0x7C"
 nowhere. *Verified live 2026-11-11: before the request, a player standing 100 units away (Quitcheck, seen from Testjoe)
 never appeared; with it, it appears within a second.*
 
+### Emotes
+
+```
+S→C 0xF9 EmoteAnimation  u16 BE object id, u8 emote, u8 0. Sent to every player in range, the emoter included (not to
+                         one ignoring them); the chat line comes separately.
+```
+
+The emote is a row of the client's emote table: an animation slot, played once on the figure (none: the emote is only a
+spell overlay, e.g. Level Up, Pray, Bind), and a spell whose effects and sound play over it. A figure moving faster than
+32 units/s doesn't play it. Smile and Angry also hold the face's mood for 4 s. 200/201 are a siege weapon's load and fire
+(`WorldView.Emotes`; siege not built). *Checked 2026-11-28 by sending 0xF9 to a test NPC: dance and Level Up.*
+
+### Riding
+
+```
+S→C 0x4E ControlledHorse  u16 BE player id, u8 horse id (0 = off the horse), u8 barding (bit 0x80: the next field is a
+                          guild emblem), u16 BE barding colour or emblem, u8 saddle, u8 saddle colour. Sent to the rider
+                          and everyone in range when they mount or dismount; the world-entry burst also ends with one.
+S→C 0xC8 Riding           u16 BE rider id, u16 BE steed id, u8 1 mount / 0 dismount, u8 seat, 2 unused bytes. A steed or
+                          seat the server placed: a horse NPC, a gryphon, a boat or siege seat.
+```
+
+A player's own horse is drawn by the client: the horse id is a row of the client's horse table, naming the creature model
+to draw (an unknown id uses row 1). The rider sits at the horse's `saddle` point playing the Ride Horse animation, and the
+horse walks or runs with the rider's speed. On a server steed the rider is placed at the steed's saddle (an object's seat
+N at `saddle0<N+1>`) each frame and plays the steed's own ride animation (Boat Ride on an object). The client acts on 0xC8
+only when it knows both objects (`WorldView.Riding`). Not built: the horse's coat colour, barding and saddle looks, and
+which figure a heavy horse or a unicorn uses. *Checked 2026-11-28 by sending 0x4E and 0xC8 about test NPCs.*
+
 ## Others moving
 
 NPCs and other players get a position update now and then (an NPC about once a second while it walks, a running player
