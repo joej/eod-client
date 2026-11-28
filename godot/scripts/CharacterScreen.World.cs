@@ -264,6 +264,8 @@ public partial class CharacterScreen
     {
         if (_world is not WorldView world || _session is not ClientSession session)
             return;
+        _quitNotice = world.LastNotice;
+        _quitAt = Time.GetTicksMsec();
         try
         {
             CharacterOverview? back = await session.FinishQuitAsync(reply);

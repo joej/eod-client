@@ -257,6 +257,9 @@ public partial class WorldView : Node3D
     public int Entities => _entities.Count;
     public string? ClosedReason => _closedReason;
 
+    /// <summary>The server's last help or system line (a kick says why there, just before its 0xA4).</summary>
+    public string? LastNotice { get; private set; }
+
     /// <summary>
     /// Stops draining incoming packets (ClientSession.QuitAsync must see the 0xA4) and shows a
     /// note; the keep-alive keeps running until this node leaves the tree. The server sits the
@@ -951,6 +954,30 @@ public partial class WorldView : Node3D
     }
 
     // Settings window changes, live: the field of view, and the window mode while in the world.
+    // The server hung up while we were in the world (a kick, a restart, a dropped link): say so in a dialog whose button goes
+    // back to the login screen, rather than leaving the world drawn as if nothing happened (the only sign was the dev
+    // panel's status line). Ours: retail's wording for this isn't traced.
+    private void ShowConnectionLost(string reason)
+    {
+        GD.Print($"[world] connection lost: {reason}");
+        _autoRun = false;
+        var lost = new AcceptDialog
+        {
+            Title = "Connection lost",
+            DialogText = $"The connection to the server was lost.\n({reason})",
+            OkButtonText = "Back to login",
+            Exclusive = true,
+        };
+        lost.Confirmed += () =>
+        {
+            _button.Disabled = true;
+            BackToLoginPressed?.Invoke();
+        };
+        lost.Canceled += () => lost.PopupCentered();   // closing it isn't a way back into a world that's gone
+        AddChild(lost);
+        lost.PopupCentered();
+    }
+
     private void OnSettingsChanged(bool display)
     {
         _camera.Fov = ClientSettings.FieldOfView;
@@ -1140,6 +1167,7 @@ public partial class WorldView : Node3D
             _note = "";
             _button.Text = "Back to login";
             _button.Disabled = false;
+            ShowConnectionLost(_closedReason);
         }
 
         // The status text is for reading, not animation: rebuilt 4 times a second, and not while F12 hides it.

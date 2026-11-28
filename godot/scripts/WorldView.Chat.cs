@@ -19,6 +19,8 @@ public partial class WorldView
     {
         _chatReceived++;
         GD.Print($"[chat {(byte)msg.Type:X2}{(msg.Popup ? " popup" : "")}] {msg.Text}");   // the log keeps what the player read
+        if (msg.Type is ChatType.Help or ChatType.System)
+            LastNotice = msg.Text;
         if (ChatRules.ShownAs(msg) is ChatType shown)
             AddChatLine(msg.Text, shown, null);
         if (ChatRules.Centre(msg) is CentreSize size)

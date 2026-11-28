@@ -46,6 +46,8 @@ public partial class CharacterScreen : Control
     private Button _connect = null!;
     private Button _logout = null!;
     private string? _signedIn;   // "host:port:account" of the open login, null when none
+    private string? _quitNotice;   // the server's last line before a quit it ended itself (FinishQuit)
+    private ulong _quitAt;
     private Button _enter = null!;
     private Label _status = null!;
     private ItemList _characters = null!;
@@ -326,6 +328,7 @@ public partial class CharacterScreen : Control
     private async Task BackToLogin(string message)
     {
         await Disconnect();
+        _quitNotice = null;
         _characters.Clear();
         _listed.Clear();
         Visible = true;
@@ -333,6 +336,7 @@ public partial class CharacterScreen : Control
         _enter.Disabled = true;
         _connect.Disabled = false;
         _status.Text = message;
+        GD.Print($"[login] back to login: {message.Replace('\n', ' ')}");
     }
 
     private async Task KeepAlive(ClientSession session, CancellationToken token)
@@ -355,7 +359,9 @@ public partial class CharacterScreen : Control
         if (_world is null && _connection is not null && _connection.Completion.IsCompleted)
         {
             string reason = _connection.Completion.Exception?.InnerException?.Message ?? "connection closed";
-            Fire(() => BackToLogin($"Disconnected: {reason}"));
+            // Closed just after a quit the server ended (a kick): its last line says why.
+            string? why = _quitNotice is not null && Time.GetTicksMsec() - _quitAt < 10_000 ? _quitNotice + "\n" : null;
+            Fire(() => BackToLogin($"{why}Disconnected: {reason}"));
         }
     }
 
