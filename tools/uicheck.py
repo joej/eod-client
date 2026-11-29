@@ -20,7 +20,7 @@ import xml.etree.ElementTree as ET
 # Our window key -> the skin's WindowTemplate name (None: drawn by the client itself, or ours alone).
 SKIN = {
     "summary": "summary", "target": "float_target_window", "clock": "clock", "mini_info": "mini_info", "info": "info",
-    "main_menu": "main_menu_window", "menu_bar": "menu_bar_window", "level_xp": "float_level_exp_window",
+    "main_menu": "main_menu_window", "menu_bar": "menu_bar_window", "level_xp": "float_level_exp_window", "mini_friends": "mini_friends",
     "compass": None, "stats": None, "dialog": None,
 }
 # Windows whose height grows with their content, as retail's do (mini_info grows to fit its buttons).

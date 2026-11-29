@@ -47,7 +47,7 @@ public partial class WorldView
             ]),
             ("Groups & Buffs", [
                 ("Concentration", () => _showConcentration, () => _showConcentration = Flip("concentration", _showConcentration)), ("Group Benefits", null, null), ("Floating Group", null, null),
-                ("Mini-Group", null, null), ("Social Window", null, null), ("Mini-Friends", null, null),
+                ("Mini-Group", null, null), ("Social Window", null, null), ("Mini-Friends", () => _showFriends, () => _showFriends = Flip("mini_friends", _showFriends)),
             ]),
             ("Maps & Journals", [
                 ("Master Levels", null, null), ("Quest Journal", null, null),
@@ -166,6 +166,8 @@ public partial class WorldView
             _commandWindow.Visible = _showCommand;
         if (_concWindow is not null && IsInstanceValid(_concWindow))
             _concWindow.Visible = _showConcentration;
+        if (_friendsWindow is not null && IsInstanceValid(_friendsWindow))
+            _friendsWindow.Visible = _showFriends;
         if (_menuBar is not null && IsInstanceValid(_menuBar))
             _menuBar.Visible = _session is not null && _showMenuBar;
         foreach ((Button b, System.Func<bool> on) in _elementButtons)

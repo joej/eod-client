@@ -93,6 +93,7 @@ public partial class WorldView
         _concWindow = c;
         overlay.AddChild(c);
         ShowConcentration();
+        BuildFriendsWindow(overlay);
     }
 
     // The slots after a 0x7F: a slot whose entry is new restarts its countdown.

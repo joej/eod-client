@@ -482,6 +482,8 @@ public partial class WorldView : Node3D
         _bridge.ModelChanged += OnModelChanged;
         _bridge.EmotePlayed += OnEmote;
         _bridge.TargetSetByServer += OnServerTarget;
+        _bridge.FriendsListed += OnFriendsListed;
+        _bridge.FriendChanged += OnFriendChanged;
         _bridge.HorseChanged += OnHorseChanged;
         _bridge.RidingChanged += OnRiding;
         _bridge.LivingDataChanged += OnLivingDataChanged;

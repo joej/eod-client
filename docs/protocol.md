@@ -458,6 +458,18 @@ it: C→S 0xAF `00 "&whis keyword"`. Retail also puts the target in every 0xA9 (
 action flags 0x80, plus 0x30 while a target is in view. *Verified live 2026-11-07* with Master Visur at
 Prydwen Keep (eodtest2): target, examine, his destinations, and [towns] answered with the town list.
 
+### Friends
+
+```
+S→C 0xC5 FriendsList         u8 count, then count names (u32 LE length counting a NUL, bytes, NUL); at most 40 read
+S→C 0xC6 FriendChange        u8 flag (1 entered the game, 0 left it), one name as above
+```
+
+0xC5 replaces the online-friends list; 0xC6 announces one friend with "Your friend X just entered the game." / "…just
+left the game." (our client also adds or removes that name; whether the retail client does is not known). The list fills the Mini-Friends window ("Friends Monitor", Interface Elements). The Social window's
+friends tab comes separately, as 0xAF type 100 records (`TF` clears it, `F,index,name,level,class,"last played"` adds a
+row); not built yet. See the disagreements table below for OpenDAoC's use of 0xC5.
+
 ### Targets the server sets
 
 ```
@@ -1060,8 +1072,8 @@ instead.
 | 0x02 inventory, house vault (window 4) | Caption "House Vault %u" from bytes 2–3 as one big-endian u16 | Byte 2 carries the cloak/helm bits, so the number is wrong | Windows above 2 are ignored (`Inventory.Apply`) | Not built. Read bytes 2–3 as the vault number for window 4 |
 | 0xAF types 0xCA/0xCB | Centre-screen text, also added to chat as Say | Used for system messages | Centre text and chat (`ChatRules.Centre`, `WorldView.ChatWindow`) | ✅ matches retail |
 | 0x4C visual effect | Sub-codes 1–8 and 0xB–0xF; 9 ignored | Sends 9 for "free level" | Only kind 7 (quest glyph) used; others ignored | ✅ (9 ignored as retail) |
-| 0xC5 friends list | Replaces the whole online-friends list (up to 40 names) | Sent with one name when a friend logs in or is added | Not handled | Not built. Replace, as retail |
-| 0xC6 friend | One name; flag 1 adds it ("Your friend %s just entered the game."), 0 removes it ("…just left the game.") | Flag 0 also for `/friend remove` | Not handled | Not built |
+| 0xC5 friends list | Replaces the whole online-friends list (up to 40 names) | Sent with one name when a friend logs in or is added | Replaces the list (`FriendsList`, `WorldView.Friends`), so against OpenDAoC it shows only the latest friend | ✅ live 2026-11-28 (packets sent to a test character) |
+| 0xC6 friend | One name; flag 1 adds it ("Your friend %s just entered the game."), 0 removes it ("…just left the game.") | Flag 0 also for `/friend remove` | As retail, both chat lines (`FriendChange`) | ✅ live 2026-11-28 |
 | 0x61 keep component interact | Health %, levels shown +1, type bits; guild name in a fixed 32-byte field, then a flag at +0x27 (non-zero: siege-tower window, zero: keep window) | Variable-length name; the packet ends early | Not handled | Not built (RvR) |
 | 0x62 keep claim | Levels shown +1 | Raw levels, one too high | Not handled | Not built |
 | 0x6C/0x6D keep components | Flag bit 0 broken, bit 1 climbable, bit 2 (tower) raised; 0x6D health 0xC7 = unchanged | A raised tower sent as 0x06, which reads as climbable | Not handled | Not built |
