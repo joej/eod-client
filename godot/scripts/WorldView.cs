@@ -1084,7 +1084,10 @@ public partial class WorldView : Node3D
     {
         WalkToTarget();
         FollowStep();
+        long groundFrom = CrowdMeasuring ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
         GroundEntities();
+        if (CrowdMeasuring)
+            (_crowdFrameGround, _crowdFramePhysics) = (_crowdFrameGround + System.Diagnostics.Stopwatch.GetTimestamp() - groundFrom, _crowdFramePhysics + 1);
         GroundKeeps();
         ProbeCorpses();
         Vector3 before = _body.Position;
@@ -1178,7 +1181,11 @@ public partial class WorldView : Node3D
         while (_draining && _session?.AwaitingReply != true && _connection is not null && _connection.TryReceive(out ServerPacket packet))
             _bridge.Dispatch(packet);
         _packets = _bridge.PacketCount;
+        long interpFrom = CrowdMeasuring ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
         InterpolateEntities(delta);
+        if (CrowdMeasuring)
+            _crowdFrameInterp = System.Diagnostics.Stopwatch.GetTimestamp() - interpFrom;
+        UpdateCrowdBench(delta);
         UpdateCorpses();
         UpdateDeathPanel();
         UpdateBorderLabels();

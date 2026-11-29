@@ -73,7 +73,7 @@ public partial class WorldView
         // The window opens focused, so whatever the person types or clicks elsewhere would land here (a stray F10 opened
         // Settings over a shot, Shift+F12 switched the render mode, a click turned a recorded clip purple): a shot run or a
         // recording (Godot's movie maker, --write-movie) or a timed --shot takes no keyboard or mouse.
-        if (shotSet || System.Array.IndexOf(args, "--shot") >= 0 || System.Array.IndexOf(OS.GetCmdlineArgs(), "--write-movie") >= 0)
+        if (shotSet || System.Array.IndexOf(args, "--shot") >= 0 || System.Array.IndexOf(args, "--crowd") >= 0 || System.Array.IndexOf(OS.GetCmdlineArgs(), "--write-movie") >= 0)
         {
             GetWindow().SetFlag(Window.Flags.NoFocus, true);
             GetViewport().GuiDisableInput = true;
@@ -458,6 +458,7 @@ public partial class WorldView
                     (uint)x, (uint)y, model, 50, 1, 0x40, $"npc {model}", "") { Flags2 = flags2, Flags3 = flags3 });
             }
         }
+        StartCrowdBench(args);   // --crowd N: the crowd benchmark (WorldView.Bench)
         // --corpse SECONDS: that long after entering, the --npc creatures are removed as the server removes a dead NPC
         // (0xA2 type 0), so they lie as corpses; the corpse count is logged then, and 1, 10, 19 and 21 s later.
         int corpseArg = System.Array.IndexOf(args, "--corpse");

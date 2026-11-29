@@ -466,6 +466,7 @@ public partial class WorldView
         SetLoop(e.Player.GetAnimation(clip), Animation.LoopModeEnum.Linear);
         e.Player.Play(clip, customBlend: 0.2);
         e.Clip = clip;
+        s_clipSwitches++;   // counted for the crowd benchmark (WorldView.Bench)
     }
 
     // Converted figures by model id (null: none for that id), loaded once each and duplicated per
