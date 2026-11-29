@@ -134,7 +134,7 @@ public partial class WorldView
             return;
         if (dead && e.Player.HasAnimation("death"))
         {
-            e.Player.GetAnimation("death").LoopMode = Animation.LoopModeEnum.None;
+            SetLoop(e.Player.GetAnimation("death"), Animation.LoopModeEnum.None);
             e.Player.SpeedScale = 1f;
             e.Player.Play("death", customBlend: 0.1);
             e.Clip = "death";

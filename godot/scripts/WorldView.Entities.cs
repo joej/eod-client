@@ -446,6 +446,15 @@ public partial class WorldView
         return (figured, anim, dressed, figureScale);
     }
 
+    // Sets a clip's loop mode only when it differs. Figures of one model share their Animation resources, and any write
+    // to one (even the same value) marks it changed, so every player using it rebuilds its caches on the next frame:
+    // a walking crowd of 500 stalled 100 ms a frame on this (crowd benchmark, 2026-11-29).
+    private static void SetLoop(Animation a, Animation.LoopModeEnum mode)
+    {
+        if (a.LoopMode != mode)
+            a.LoopMode = mode;
+    }
+
     // A figure's clip, looping; a no-op for a capsule or a clip the figure lacks.
     private static void PlayClip(Entity e, string clip, float rate = 1f)
     {
@@ -454,7 +463,7 @@ public partial class WorldView
         e.Player.SpeedScale = rate;
         if (e.Clip == clip)
             return;
-        e.Player.GetAnimation(clip).LoopMode = Animation.LoopModeEnum.Linear;
+        SetLoop(e.Player.GetAnimation(clip), Animation.LoopModeEnum.Linear);
         e.Player.Play(clip, customBlend: 0.2);
         e.Clip = clip;
     }
@@ -665,8 +674,8 @@ public partial class WorldView
             PlayClip(e, "idle");
             return;
         }
-        e.Player.GetAnimation("sit_down").LoopMode = Animation.LoopModeEnum.None;
-        e.Player.GetAnimation("sit_idle").LoopMode = Animation.LoopModeEnum.Linear;
+        SetLoop(e.Player.GetAnimation("sit_down"), Animation.LoopModeEnum.None);
+        SetLoop(e.Player.GetAnimation("sit_idle"), Animation.LoopModeEnum.Linear);
         e.Player.SpeedScale = 1f;
         e.Player.Play("sit_down", customBlend: 0.2);
         e.Player.Queue("sit_idle");

@@ -144,7 +144,7 @@ public partial class WorldView
     private static float StartOnce(AnimationPlayer player, string clip)
     {
         Animation a = player.GetAnimation(clip);
-        a.LoopMode = Animation.LoopModeEnum.None;
+        SetLoop(a, Animation.LoopModeEnum.None);
         if (player.CurrentAnimation == clip)
             player.Seek(0, true);
         else

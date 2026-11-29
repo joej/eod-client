@@ -161,7 +161,7 @@ public partial class WorldView
     {
         if (anim is null || !anim.HasAnimation(m.Clip))
             return;
-        anim.GetAnimation(m.Clip).LoopMode = Animation.LoopModeEnum.Linear;
+        SetLoop(anim.GetAnimation(m.Clip), Animation.LoopModeEnum.Linear);
         anim.Play(m.Clip, customBlend: 0.2);
         if (id == SelfId)
             _bodyClip = m.Clip;
@@ -256,7 +256,7 @@ public partial class WorldView
         anim.SpeedScale = rate;
         if (m.HorseClip == clip)
             return;
-        anim.GetAnimation(clip).LoopMode = Animation.LoopModeEnum.Linear;
+        SetLoop(anim.GetAnimation(clip), Animation.LoopModeEnum.Linear);
         anim.Play(clip, customBlend: 0.2);
         m.HorseClip = clip;
     }

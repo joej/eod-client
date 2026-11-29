@@ -639,7 +639,7 @@ public partial class WorldView : Node3D
     {
         if (_bodyAnim is null || _bodyClip == clip || !_bodyAnim.HasAnimation(clip))
             return;
-        _bodyAnim.GetAnimation(clip).LoopMode = Animation.LoopModeEnum.Linear;
+        SetLoop(_bodyAnim.GetAnimation(clip), Animation.LoopModeEnum.Linear);
         _bodyAnim.Play(clip, customBlend: 0.2);
         _bodyClip = clip;
     }
@@ -669,8 +669,8 @@ public partial class WorldView : Node3D
             PlayBodyClip("idle");
             return;
         }
-        _bodyAnim.GetAnimation("sit_down").LoopMode = Animation.LoopModeEnum.None;
-        _bodyAnim.GetAnimation("sit_idle").LoopMode = Animation.LoopModeEnum.Linear;
+        SetLoop(_bodyAnim.GetAnimation("sit_down"), Animation.LoopModeEnum.None);
+        SetLoop(_bodyAnim.GetAnimation("sit_idle"), Animation.LoopModeEnum.Linear);
         _bodyAnim.Play("sit_down", customBlend: 0.2);
         _bodyAnim.Queue("sit_idle");
         _bodyClip = "sit";
