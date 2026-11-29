@@ -148,9 +148,9 @@ public static class PositionUpdate
     public static ushort Heading(ushort heading, bool onGround) =>
         (ushort)((heading & 0x0FFF) | (onGround ? 0x1000 : 0));
 
-    /// <summary>Action flags: the torch is lit (only that, daoc-re 2026-11-19; others see it), and the bits retail adds
-    /// while a target is in view.</summary>
-    public const byte Torch = 0x80, TargetInView = 0x30;
+    /// <summary>Action flags: the torch is lit (only that, daoc-re 2026-11-19; others see it), the bits retail adds
+    /// while a target is in view, and the one for a ground target that is set and in view (daoc-re 2026-11-09).</summary>
+    public const byte Torch = 0x80, TargetInView = 0x30, GroundTargetInView = 0x10;
 
     public static byte[] Payload(float x, float y, float z, ushort sessionId, ushort objectId, ushort zoneId,
         ushort heading, float speed = 0, float verticalSpeed = 0, byte stateFlags = 0, byte actionFlags = 0, byte health = 100,

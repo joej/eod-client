@@ -470,6 +470,23 @@ left the game." (our client also adds or removes that name; whether the retail c
 friends tab comes separately, as 0xAF type 100 records (`TF` clears it, `F,index,name,level,class,"last played"` adds a
 row); not built yet. See the disagreements table below for OpenDAoC's use of 0xC5.
 
+### Ground target
+
+```
+C→S 0xEC PlayerGroundTarget  u32 BE x, y, z (region), u16 BE flags (0x100: in view, as OpenDAoC reads it)
+S→C 0xEC ChangeGroundTarget  u32 BE x, y, z
+```
+
+The client sets its ground target itself: the Ground Target key (F5 in RPG, C in MMO, Alt+A in FPS) and then a left
+click on the world, or `/groundset <distance> [height]`. It sends 0xEC and says "Your ground target has been set." at
+once; the server doesn't answer an accepted one, and the client is never told of a refusal (OpenDAoC drops points off
+its navmesh silently, and says "Your ground target is not visible!" when the in-view bit is clear). A marker shows the
+point for about 2 s. While a ground target is set and in line of sight, 0xA9 carries action bit 0x10 and use requests
+flag 0x1000, which OpenDAoC reads for ground-targeted spells. S→C 0xEC (the server's /groundassist) sets it within about
+4096 units ("Your ground target has been set with GroundAssist."), else "You attempt a GroundAssist, but the target is
+out of range!"; it can't clear one. Not yet known: the rest of the C→S flag word, how retail's placement mode ends,
+the marker's size and blend, and the exact /groundset geometry (ours: along the heading from the feet).
+
 ### Targets the server sets
 
 ```

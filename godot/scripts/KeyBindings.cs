@@ -16,7 +16,7 @@ public enum ControlAction
 {
     Forward, Back, TurnLeft, TurnRight, StrafeLeft, StrafeRight, Jump, Sprint, AutoRun, AttackMode, Map, Torch, ResetCamera, ToggleInterface,
     TargetEnemy, TargetFriend, Consider, TargetGroup1, TargetGroup2, TargetGroup3, TargetGroup4, TargetGroup5, TargetGroup6,
-    TargetGroup7, TargetGroup8, LastAttacker, Sell, NearestLoot, TargetObject, Destroy, Get,
+    TargetGroup7, TargetGroup8, LastAttacker, Sell, NearestLoot, TargetObject, Destroy, Get, GroundTarget,
 }
 
 public static class KeyBindings
@@ -80,6 +80,11 @@ public static class KeyBindings
         Tables["classic"][ControlAction.Back] = ([Key.Down], [MouseButton.Left]);
         Tables["classic"][ControlAction.Jump] = K(Key.A);
         Tables["classic"][ControlAction.ResetCamera] = ([Key.D, Key.Home], []);
+        // Ground Target (slot 44): F5 in RPG (and the classic layout), C in MMO, Alt+A in FPS (keyboard note).
+        Tables["rpg"][ControlAction.GroundTarget] = K(Key.F5);
+        Tables["classic"][ControlAction.GroundTarget] = K(Key.F5);
+        Tables["mmo"][ControlAction.GroundTarget] = K(Key.C);
+        Tables["fps"][ControlAction.GroundTarget] = K(Alt(Key.A));
     }
 
     private static string? _preset;
@@ -110,7 +115,7 @@ public static class KeyBindings
         ControlAction.TargetEnemy => "Target enemy", ControlAction.TargetFriend => "Target friend",
         ControlAction.Consider => "Consider", ControlAction.LastAttacker => "Last attacker", ControlAction.Sell => "Sell",
         ControlAction.NearestLoot => "Nearest loot", ControlAction.TargetObject => "Target object", ControlAction.Destroy => "Destroy item",
-        ControlAction.Get => "Get (pick up)",
+        ControlAction.Get => "Get (pick up)", ControlAction.GroundTarget => "Ground target",
         >= ControlAction.TargetGroup1 and <= ControlAction.TargetGroup8 => $"Target group {a - ControlAction.TargetGroup1 + 1}",
         _ => a.ToString(),
     };

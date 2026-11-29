@@ -482,6 +482,7 @@ public partial class WorldView : Node3D
         _bridge.ModelChanged += OnModelChanged;
         _bridge.EmotePlayed += OnEmote;
         _bridge.TargetSetByServer += OnServerTarget;
+        _bridge.GroundTargetSetByServer += OnServerGroundTarget;
         _bridge.FriendsListed += OnFriendsListed;
         _bridge.FriendChanged += OnFriendChanged;
         _bridge.HorseChanged += OnHorseChanged;
@@ -880,7 +881,7 @@ public partial class WorldView : Node3D
         {
             OpenTravel();
         }
-        else if (TargetKey(@event))
+        else if (TargetKey(@event) || GroundTargetKey(@event))
         {
         }
         else if (KeyBindings.Pressed(@event, ControlAction.AutoRun) && !ChatInputActive && _chase)
@@ -1096,11 +1097,17 @@ public partial class WorldView : Node3D
             _ownSpeed = new Vector2(_body.Position.X - before.X, _body.Position.Z - before.Z).Length() / (float)delta / RegionMetresPerUnit;
         AnswerLosChecks();
         UpdateTargetInView();
+        UpdateGroundTargetInView();
         if (_chase)
             CheckJumpPoints();
         if (_pendingClick is Vector2 click)
         {
             _pendingClick = null;
+            if (GroundTargetClick(click))
+            {
+                // placement was armed: the click set the ground target (WorldView.GroundTarget)
+            }
+            else
             // A creature or player under the cursor is targeted; empty ground or scenery clears the target (retail), and
             // the dev inspect readout describes what was hit.
             if (PickEntity(click) is ushort picked)
@@ -1187,6 +1194,7 @@ public partial class WorldView : Node3D
             _crowdFrameInterp = System.Diagnostics.Stopwatch.GetTimestamp() - interpFrom;
         UpdateCrowdBench(delta);
         UpdateCorpses();
+        UpdateGroundMarker();
         UpdateDeathPanel();
         UpdateBorderLabels();
         UpdateMap();

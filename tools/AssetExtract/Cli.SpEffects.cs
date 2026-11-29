@@ -7,7 +7,8 @@
 // target effect. A row whose NIF isn't drawn yet (weapon trails, flying items, MonEffects NIFs) or isn't in the install
 // keeps an empty model. The client takes the spells' own columns from spells.csv (in icons/, `mpk icons`).
 // The weapon trails' textures (stylemap.csv: a style's Imagenum -> a file in the install's stylemap/ folder) are copied to
-// models/trails/, with models/trails/stylemap.csv (id, file) beside them; the styles themselves are icons/styles.csv.
+// models/trails/, with models/trails/stylemap.csv (id, file) beside them, and the ground-target marker (target.bmp); the
+// styles themselves are icons/styles.csv.
 
 using DaocAssets.Effects;
 using DaocAssets.Library;
@@ -92,6 +93,11 @@ internal static partial class Cli
             copied++;
         }
         File.WriteAllText(Path.Combine(dir, "stylemap.csv"), csv.ToString());
+        // The ground-target marker (stylemap/target.bmp) isn't a stylemap.csv row; it goes beside the trails.
+        string? marker = folder is null ? null : Directory.EnumerateFiles(folder)
+            .FirstOrDefault(f => Path.GetFileName(f).Equals("target.bmp", StringComparison.OrdinalIgnoreCase));
+        if (marker is not null)
+            File.Copy(marker, Path.Combine(dir, "target.bmp"), overwrite: true);
         return copied;
     }
 }

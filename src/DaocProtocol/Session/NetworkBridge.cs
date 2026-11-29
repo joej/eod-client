@@ -107,6 +107,9 @@ public sealed class NetworkBridge(Action<string>? log = null, DelveCache? delves
     /// <summary>The server sets our target (0xF6: /assist, /target).</summary>
     public event Action<ChangeTarget>? TargetSetByServer;
 
+    /// <summary>S→C 0xEC: the server sets our ground target (/groundassist).</summary>
+    public event Action<GroundTargetChange>? GroundTargetSetByServer;
+
     /// <summary>A player mounts or leaves their own horse (0x4E ControlledHorse).</summary>
     public event Action<ControlledHorse>? HorseChanged;
 
@@ -374,6 +377,9 @@ public sealed class NetworkBridge(Action<string>? log = null, DelveCache? delves
                     break;
                 case FriendChange.Code:
                     FriendChanged?.Invoke(FriendChange.Parse(packet.Payload));
+                    break;
+                case GroundTargetChange.Code:
+                    GroundTargetSetByServer?.Invoke(GroundTargetChange.Parse(packet.Payload));
                     break;
                 case ChangeTarget.Code:
                     TargetSetByServer?.Invoke(ChangeTarget.Parse(packet.Payload));

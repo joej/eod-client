@@ -113,6 +113,12 @@ public sealed class ClientSession(DaocConnection connection, ClientVersion? vers
 
     private bool SendsTargetInView => TargetId != 0 && TargetInView;
 
+    /// <summary>
+    /// A ground target is set and in view: set by the front end. Every 0xA9 then carries action bit 0x10 and every use
+    /// request flag 0x1000, which OpenDAoC reads as "ground target in view" for ground-targeted spells.
+    /// </summary>
+    public bool GroundTargetInView { get; set; }
+
     /// <summary>The player's torch is lit: 0xA9 carries action bit 0x80, which the server relays to others.</summary>
     public bool TorchLit { get; set; }
 
@@ -472,7 +478,8 @@ public sealed class ClientSession(DaocConnection connection, ClientVersion? vers
             PositionUpdate.Payload(p.X, p.Y, p.Z, connection.SessionId, objectId: TargetId, world.Zone.Id,
                 PositionUpdate.Heading(p.Heading, onGround), speed,
                 verticalSpeed, stateFlags,
-                actionFlags: (byte)((TorchLit ? PositionUpdate.Torch : 0) | (SendsTargetInView ? PositionUpdate.TargetInView : 0)),
+                actionFlags: (byte)((TorchLit ? PositionUpdate.Torch : 0) | (SendsTargetInView ? PositionUpdate.TargetInView : 0)
+                    | (GroundTargetInView ? PositionUpdate.GroundTargetInView : 0)),
                 health: IsDead ? (byte)0 : HealthPercent,
                 landed: landed),
             cancellationToken);
@@ -831,6 +838,16 @@ public sealed class ClientSession(DaocConnection connection, ClientVersion? vers
             cancellationToken);
     }
 
+    /// <summary>
+    /// Sets the ground target (C→S 0xEC) at a region point; <paramref name="inView"/> is our line-of-sight answer. The
+    /// server doesn't reply when it accepts it (and retail never learns of a refusal).
+    /// </summary>
+    public Task SetGroundTargetAsync(uint x, uint y, uint z, bool inView, CancellationToken cancellationToken = default)
+    {
+        Require(SessionState.InWorld);
+        return connection.SendAsync(GroundTargetRequest.Code, GroundTargetRequest.Payload(x, y, z, inView), cancellationToken);
+    }
+
     /// <summary>Picks up the current target (C→S 0xB5): the server goes by the target, and answers in chat.</summary>
     public Task PickUpAsync(CancellationToken cancellationToken = default)
     {
@@ -853,7 +870,7 @@ public sealed class ClientSession(DaocConnection connection, ClientVersion? vers
             return Task.CompletedTask;
         PositionAndObjectId p = world.Position;
         // OpenDAoC reads "target in view" from the flag word; retail sent 0 without a target (C12).
-        ushort flags = SendsTargetInView ? UseRequest.TargetInView : (ushort)0;
+        ushort flags = (ushort)((SendsTargetInView ? UseRequest.TargetInView : 0) | (GroundTargetInView ? UseRequest.GroundTargetInView : 0));
         return connection.SendAsync(code, UseRequest.Payload(p.X, p.Y, p.Z, MoveSpeed, p.Heading, flags, first, second),
             cancellationToken);
     }
