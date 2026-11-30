@@ -509,6 +509,23 @@ the marker's size and blend, and the exact /groundset geometry (ours: along the 
   it, retail's packet removes the server's first quest whichever line was chosen (if the second word is always 0, which isn't
   confirmed with more than one quest). Our client sends the line, then line − 1.
 
+### Trade
+
+- **Opening**: C→S 0xDD with the target slot 1000 + the other player's object id (an item from the backpack, or coins from
+  slots 500–504 with a count) opens a trade with them, or adds to the open one. The same move onto an NPC hands it the item,
+  which only a script waiting for it accepts.
+- **S→C 0xEA trade window**, sent to both sides after every change: 10 bytes of the backpack slots you offer, u16 0 and your
+  money (5 × u16 BE, mithril first), u16 0 and the partner's money, u16 0, u8 the partner's item count, u8 1, u8 repair,
+  u8 combine, per partner item its slot and the item as in 0x02, then the u8-length title ("Trading with <name>"). The
+  server closes the trade with 0xEA of 40 zero bytes (no title).
+- **C→S 0xEB**: u8 0 cancel / 1 change / 2 accept, u8 repair, u8 combine, u8 0, 10 slot bytes, u16 0, 5 × u16 BE money
+  (26 bytes). A change replaces your whole side (items you no longer have, or can't trade, are left out) and resets both
+  accepts; when both have accepted, the server swaps the goods, says "Trade Completed. X items for Y items." to each side and
+  closes the window. Checked live 2026-11-30 between two of our clients: an item one way, 50 silver the other.
+- **OpenDAoC quirk**: handing over an item that can't be traded opens the trade on the server before refusing the item
+  ("You can't trade this item!"), and no 0xEA is sent, so both players are left in a trade they can't see until one of them
+  hands the other something, or logs out.
+
 ### Targets the server sets
 
 ```

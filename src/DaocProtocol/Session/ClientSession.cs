@@ -835,6 +835,15 @@ public sealed class ClientSession(DaocConnection connection, ClientVersion? vers
     }
 
     /// <summary>Removes the quest on journal line <paramref name="journalIndex"/> (C→S 0x4F; the server aborts it).</summary>
+    /// <summary>C→S 0xEB: cancel the trade, send your side (items by backpack slot, money in copper, repair/combine), or
+    /// accept.</summary>
+    public Task ModifyTradeAsync(byte what, IReadOnlyList<byte> slots, long money, bool repair = false, bool combine = false,
+        CancellationToken cancellationToken = default)
+    {
+        Require(SessionState.InWorld);
+        return connection.SendAsync(ModifyTrade.Code, ModifyTrade.Payload(what, slots, money, repair, combine), cancellationToken);
+    }
+
     public Task RemoveQuestAsync(byte journalIndex, CancellationToken cancellationToken = default)
     {
         Require(SessionState.InWorld);

@@ -142,6 +142,8 @@ public partial class WorldView
                 CloseMerchant();
             if (_trainWindow is { Visible: true })
                 CloseTrainer();
+            if (_tradeWindow is { Visible: true })
+                CancelTrade();
         }
         _target = id;
         _statsDirty = true;   // the Group page marks the targeted member and dims its buttons by the target

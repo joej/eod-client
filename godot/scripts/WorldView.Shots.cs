@@ -269,6 +269,9 @@ public partial class WorldView
                 _showCommand = true;
                 ShowElements(true);
             };
+        // --trade-demo (offline): a made-up trade window (layout check only).
+        if (System.Array.IndexOf(args, "--trade-demo") >= 0)
+            GetTree().CreateTimer(3).Timeout += TradeDemo;
         // --quest-demo (offline) opens a made-up finish window with a reward chosen and fills the journal (to see the
         // layouts in a --shot).
         if (System.Array.IndexOf(args, "--quest-demo") >= 0)
@@ -528,6 +531,27 @@ public partial class WorldView
                     Inspect(new Vector2(ix, iy));
                     GD.Print($"[inspect] at {ix:0},{iy:0}: {_dev.InspectText.Replace("\n", " | ")}");
                 };
+        // --trade-give NAME ITEM [SECONDS, default 20]: hand an inventory item (a slot number, or a word of its name) to the
+        // player called NAME, as dragging it onto them does (opens a trade with them). --trade-money COPPER: offer that
+        // much once a trade opens. With --accept-dialogs both sides accept once something is offered.
+        int tm = System.Array.IndexOf(args, "--trade-money");
+        if (tm >= 0 && tm + 1 < args.Length && long.TryParse(args[tm + 1], System.Globalization.CultureInfo.InvariantCulture, out long tradeMoney))
+            _devTradeMoney = tradeMoney;
+        int tg = System.Array.IndexOf(args, "--trade-give");
+        if (tg >= 0 && tg + 2 < args.Length)
+        {
+            string giveTo = args[tg + 1], what = args[tg + 2];
+            double giveAt = tg + 3 < args.Length && double.TryParse(args[tg + 3], System.Globalization.CultureInfo.InvariantCulture, out double gAt) ? gAt : 20;
+            GetTree().CreateTimer(giveAt).Timeout += () =>
+            {
+                ushort id = _entities.FirstOrDefault(p => p.Value.IsPlayer && p.Value.Name.Equals(giveTo, System.StringComparison.OrdinalIgnoreCase)).Key;
+                byte slot = byte.TryParse(what, out byte n) ? n : Enumerable.Range(InventorySlot.FirstBackpack, 40).Select(i => (byte)i)
+                    .FirstOrDefault(i => _bridge.Inventory[i]?.Name.Contains(what, System.StringComparison.OrdinalIgnoreCase) == true);
+                GD.Print($"[trade] --trade-give {giveTo} (id {id}) {what}: slot {slot} ({_bridge.Inventory[slot]?.Name})");
+                if (id != 0 && slot != 0)
+                    GiveItem(slot, id);
+            };
+        }
         // --drop-item SLOT [--drop-at SECONDS, default 4]: drop that inventory item on the ground, as dragging it out over
         // the world does (with its question; --accept-dialogs answers it).
         int di = System.Array.IndexOf(args, "--drop-item");

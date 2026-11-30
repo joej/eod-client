@@ -67,10 +67,15 @@ public partial class WorldView
         });
     }
 
-    // An inventory item dragged out and let go over the world (not over the interface): drop it on the ground.
+    // An inventory item dragged out and let go over the world (not over the interface): given to the player or NPC under
+    // the pointer (WorldView.Trade), else dropped on the ground.
     private void DropOnGround(byte slot, Vector2 at)
     {
-        if (!OverHud(at))
+        if (OverHud(at))
+            return;
+        if (PickEntity(at) is ushort id && id != SelfId && _entities.TryGetValue(id, out Entity? e) && !e.GroundObject)
+            GiveItem(slot, id);
+        else
             DropItem(slot);
     }
 

@@ -26,7 +26,7 @@ public partial class WorldView
         if (_summary is not null && IsInstanceValid(_summary) && _summary.GetParent() is CanvasLayer overlay)
         {
             // Rebuilt at the new size; each window keeps its remembered place (stored in skin pixels).
-            foreach (Node old in new Node?[] { _chatWindow, _elementsWindow, _commandWindow, _summary, _targetWindow, _compassWindow, _xpWindow, _menuBar, _mainMenu, _clockWindow, _statsPanel, _miniInfo, _infoWindow, _dialogWindow, _merchantWindow, _trainWindow, _questWindow, _journalWindow }
+            foreach (Node old in new Node?[] { _chatWindow, _elementsWindow, _commandWindow, _summary, _targetWindow, _compassWindow, _xpWindow, _menuBar, _mainMenu, _clockWindow, _statsPanel, _miniInfo, _infoWindow, _dialogWindow, _merchantWindow, _trainWindow, _questWindow, _journalWindow, _tradeWindow }
                          .Concat(_bars.Select(b => (Node)b.Window)).OfType<Node>())
                 old.QueueFree();
             _bars.Clear();
@@ -44,6 +44,7 @@ public partial class WorldView
             BuildMerchantWindow(overlay);
             BuildTrainWindow(overlay);
             BuildQuestWindows(overlay);
+            BuildTradeWindow(overlay);
             BuildEffectWindows(overlay);
             BuildElementWindows(overlay);
         }

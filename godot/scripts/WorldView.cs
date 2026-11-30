@@ -88,7 +88,8 @@ public partial class WorldView : Node3D
     // game hotkeys (Tab, F9, mouse-look) are suppressed so typing never drives the character.
     private RichTextLabel _chatLog = null!;
     private LineEdit _chatInput = null!;
-    private bool ChatInputActive => _chatInput is not null && _chatInput.HasFocus();
+    // Any text box with focus (the chat box, a trade money box): keys type, they don't drive the game.
+    private bool ChatInputActive => (_chatInput is not null && _chatInput.HasFocus()) || GetViewport()?.GuiGetFocusOwner() is LineEdit;
     // Chase rig (adapted from OfflineDAoC's SpringArm3D camera, GPL-3.0; see
     // docs/offlinedaoc-asset-pipeline.md): a pivot at shoulder height on the body carries a
     // SpringArm3D, which pulls the camera in when it would clip terrain/walls — the thing a fixed
@@ -485,6 +486,7 @@ public partial class WorldView : Node3D
         _bridge.GroundTargetSetByServer += OnServerGroundTarget;
         _bridge.FriendsListed += OnFriendsListed;
         _bridge.FriendChanged += OnFriendChanged;
+        _bridge.TradeWindowArrived += OnTradeWindow;
         _bridge.QuestWindowArrived += ShowQuestWindow;
         _bridge.QuestEntryArrived += OnQuestEntry;
         _bridge.HorseChanged += OnHorseChanged;
@@ -558,6 +560,7 @@ public partial class WorldView : Node3D
         BuildMerchantWindow(overlay);
         BuildTrainWindow(overlay);
         BuildQuestWindows(overlay);
+        BuildTradeWindow(overlay);
         BuildEffectWindows(overlay);
         BuildElementWindows(overlay);
         _builtScale = UiScale;
@@ -773,7 +776,7 @@ public partial class WorldView : Node3D
         if (ChatInputActive)
         {
             if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape })
-                _chatInput.ReleaseFocus();
+                GetViewport().GuiGetFocusOwner()?.ReleaseFocus();
             return;   // typing: don't drive the camera or trigger hotkeys while the box has focus
         }
         if (QuickbarKey(@event))
@@ -955,6 +958,8 @@ public partial class WorldView : Node3D
                 CloseMerchant();
             else if (_trainWindow is { Visible: true })
                 CloseTrainer();
+            else if (_tradeWindow is { Visible: true })
+                CancelTrade();
             else if (_questWindow is { Visible: true })
                 CloseQuestWindow();
             else if (_journalWindow is { Visible: true })
