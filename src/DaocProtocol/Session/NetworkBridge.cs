@@ -215,6 +215,12 @@ public sealed class NetworkBridge(Action<string>? log = null, DelveCache? delves
     /// <summary>The server asks something (0x81): a group invite, a script's yes/no question, a notice.</summary>
     public event Action<Dialog>? DialogArrived;
 
+    /// <summary>S→C 0x81 codes 0x22 / 0x21: a quest offer or a quest to finish.</summary>
+    public event Action<QuestWindow>? QuestWindowArrived;
+
+    /// <summary>S→C 0x83: one journal line (index 0 the task line; an empty entry clears the line).</summary>
+    public event Action<QuestEntry>? QuestEntryArrived;
+
     /// <summary>A boat or siege weapon comes into view (0x12).</summary>
     public event Action<MovingObjectCreate>? MovingObjectSpawned;
 
@@ -496,8 +502,14 @@ public sealed class NetworkBridge(Action<string>? log = null, DelveCache? delves
                         EffectsChanged?.Invoke(_effects);
                     break;
                 }
+                case Dialog.Code when QuestWindow.Is(packet.Payload):
+                    QuestWindowArrived?.Invoke(QuestWindow.Parse(packet.Payload));
+                    break;
                 case Dialog.Code:
                     DialogArrived?.Invoke(Dialog.Parse(packet.Payload));
+                    break;
+                case QuestEntry.Code:
+                    QuestEntryArrived?.Invoke(QuestEntry.Parse(packet.Payload));
                     break;
                 case PingRequest.ReplyCode:
                     PingReplied?.Invoke(PingRequest.ParseReply(packet.Payload));

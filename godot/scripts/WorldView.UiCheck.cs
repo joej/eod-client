@@ -31,6 +31,8 @@ public partial class WorldView
                 var controls = new List<object>();
                 foreach (Control c in w.FindChildren("*", "Control", true, false).OfType<Control>())
                 {
+                    if (c.GetWindow() != w.GetWindow())
+                        continue;   // in a control's own popup (a Tree's editor): measured in that popup, not drawn here
                     Rect2 r = c.GetGlobalRect();
                     controls.Add(new
                     {

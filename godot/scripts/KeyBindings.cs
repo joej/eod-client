@@ -16,7 +16,7 @@ public enum ControlAction
 {
     Forward, Back, TurnLeft, TurnRight, StrafeLeft, StrafeRight, Jump, Sprint, AutoRun, AttackMode, Map, Torch, ResetCamera, ToggleInterface,
     TargetEnemy, TargetFriend, Consider, TargetGroup1, TargetGroup2, TargetGroup3, TargetGroup4, TargetGroup5, TargetGroup6,
-    TargetGroup7, TargetGroup8, LastAttacker, Sell, NearestLoot, TargetObject, Destroy, Get, GroundTarget,
+    TargetGroup7, TargetGroup8, LastAttacker, Sell, NearestLoot, TargetObject, Destroy, Get, GroundTarget, QuestJournal,
 }
 
 public static class KeyBindings
@@ -85,6 +85,8 @@ public static class KeyBindings
         Tables["classic"][ControlAction.GroundTarget] = K(Key.F5);
         Tables["mmo"][ControlAction.GroundTarget] = K(Key.C);
         Tables["fps"][ControlAction.GroundTarget] = K(Alt(Key.A));
+        foreach (string preset in new[] { "rpg", "classic", "mmo", "fps" })
+            Tables[preset][ControlAction.QuestJournal] = K(Key.J);   // slot 82, J in every preset (keyboard note)
     }
 
     private static string? _preset;
@@ -115,7 +117,7 @@ public static class KeyBindings
         ControlAction.TargetEnemy => "Target enemy", ControlAction.TargetFriend => "Target friend",
         ControlAction.Consider => "Consider", ControlAction.LastAttacker => "Last attacker", ControlAction.Sell => "Sell",
         ControlAction.NearestLoot => "Nearest loot", ControlAction.TargetObject => "Target object", ControlAction.Destroy => "Destroy item",
-        ControlAction.Get => "Get (pick up)", ControlAction.GroundTarget => "Ground target",
+        ControlAction.Get => "Get (pick up)", ControlAction.GroundTarget => "Ground target", ControlAction.QuestJournal => "Quest journal",
         >= ControlAction.TargetGroup1 and <= ControlAction.TargetGroup8 => $"Target group {a - ControlAction.TargetGroup1 + 1}",
         _ => a.ToString(),
     };

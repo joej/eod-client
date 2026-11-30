@@ -50,7 +50,7 @@ public partial class WorldView
                 ("Mini-Group", null, null), ("Social Window", null, null), ("Mini-Friends", () => _showFriends, () => _showFriends = Flip("mini_friends", _showFriends)),
             ]),
             ("Maps & Journals", [
-                ("Master Levels", null, null), ("Quest Journal", null, null),
+                ("Master Levels", null, null), ("Quest Journal", () => _showJournal, ToggleJournal),
                 ("Map", () => _mapWindow.Visible, ToggleMap), ("Warmap", null, null),
             ]),
             ("Miscellaneous", [
@@ -112,7 +112,7 @@ public partial class WorldView
                 ("KEEPS", null), ("RELICS", () => SendLine("/relic")), ("TASK", () => SendLine("/task")), ("FRIENDS", null),
                 ("AFK", () => SendLine("/afk")),
                 ("COMPASS", () => { FlipSetting(() => ClientSettings.ShowCompass = !ClientSettings.ShowCompass); ApplyElementWindows(); }),
-                ("HELP", null), ("JOURNAL", null), ("QUIT", MenuQuit), ("KEYBOARD", () => SettingsDialog.Open(this, 1)),
+                ("HELP", null), ("JOURNAL", ToggleJournal), ("QUIT", MenuQuit), ("KEYBOARD", () => SettingsDialog.Open(this, 1)),
                 ("MAP", ToggleMap),
             ],
         ];

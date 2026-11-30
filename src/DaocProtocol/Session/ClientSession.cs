@@ -826,6 +826,21 @@ public sealed class ClientSession(DaocConnection connection, ClientVersion? vers
         return connection.SendAsync(Dialog.ResponseCode, dialog.Response(yes), cancellationToken);
     }
 
+    /// <summary>Answers a quest finish window (C→S 0x40): FINISH with the chosen optional rewards' positions, or not.</summary>
+    public Task ChooseQuestRewardAsync(bool finish, IReadOnlyList<byte> chosen, ushort questId, ushort giverId,
+        CancellationToken cancellationToken = default)
+    {
+        Require(SessionState.InWorld);
+        return connection.SendAsync(QuestRewardChosen.Code, QuestRewardChosen.Payload(finish, chosen, questId, giverId), cancellationToken);
+    }
+
+    /// <summary>Removes the quest on journal line <paramref name="journalIndex"/> (C→S 0x4F; the server aborts it).</summary>
+    public Task RemoveQuestAsync(byte journalIndex, CancellationToken cancellationToken = default)
+    {
+        Require(SessionState.InWorld);
+        return connection.SendAsync(RemoveQuestRequest.Code, RemoveQuestRequest.Payload(journalIndex), cancellationToken);
+    }
+
     /// <summary>
     /// Moves an item (C→S 0xDD): to another inventory slot (swapping with what is there), onto the paper doll
     /// (<see cref="InventorySlot.PaperDoll"/>: the server picks the slot), or out of a slot to wear or take off. A

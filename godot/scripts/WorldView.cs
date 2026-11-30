@@ -485,6 +485,8 @@ public partial class WorldView : Node3D
         _bridge.GroundTargetSetByServer += OnServerGroundTarget;
         _bridge.FriendsListed += OnFriendsListed;
         _bridge.FriendChanged += OnFriendChanged;
+        _bridge.QuestWindowArrived += ShowQuestWindow;
+        _bridge.QuestEntryArrived += OnQuestEntry;
         _bridge.HorseChanged += OnHorseChanged;
         _bridge.RidingChanged += OnRiding;
         _bridge.LivingDataChanged += OnLivingDataChanged;
@@ -555,6 +557,7 @@ public partial class WorldView : Node3D
         BuildDialog(overlay);
         BuildMerchantWindow(overlay);
         BuildTrainWindow(overlay);
+        BuildQuestWindows(overlay);
         BuildEffectWindows(overlay);
         BuildElementWindows(overlay);
         _builtScale = UiScale;
@@ -881,7 +884,7 @@ public partial class WorldView : Node3D
         {
             OpenTravel();
         }
-        else if (TargetKey(@event) || GroundTargetKey(@event))
+        else if (TargetKey(@event) || GroundTargetKey(@event) || QuestJournalKey(@event))
         {
         }
         else if (KeyBindings.Pressed(@event, ControlAction.AutoRun) && !ChatInputActive && _chase)
@@ -952,6 +955,10 @@ public partial class WorldView : Node3D
                 CloseMerchant();
             else if (_trainWindow is { Visible: true })
                 CloseTrainer();
+            else if (_questWindow is { Visible: true })
+                CloseQuestWindow();
+            else if (_journalWindow is { Visible: true })
+                ToggleJournal();
             else if (_statsPanel is { Visible: true })
                 _statsPanel.Visible = false;
             else if (_mapWindow.Visible)

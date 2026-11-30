@@ -269,6 +269,23 @@ public partial class WorldView
                 _showCommand = true;
                 ShowElements(true);
             };
+        // --quest-demo (offline) opens a made-up finish window with a reward chosen and fills the journal (to see the
+        // layouts in a --shot).
+        if (System.Array.IndexOf(args, "--quest-demo") >= 0)
+            GetTree().CreateTimer(1).Timeout += QuestDemo;
+        // --remove-quest LINE: 25 s after entering, select that journal line and press REMOVE (with --accept-dialogs the
+        // client's own question is answered too).
+        int rq = System.Array.IndexOf(args, "--remove-quest");
+        if (rq >= 0 && rq + 1 < args.Length && byte.TryParse(args[rq + 1], out byte removeLine))
+            GetTree().CreateTimer(25).Timeout += () =>
+            {
+                GD.Print($"[quest] --remove-quest {removeLine}: journal lines {string.Join(", ", _journal.Keys)}");
+                if (_journalTree?.GetRoot()?.GetChildren().FirstOrDefault(i => i.GetMetadata(0).AsInt32() == removeLine) is TreeItem item)
+                {
+                    item.Select(0);
+                    RemoveSelectedQuest();
+                }
+            };
         // --main-menu opens the menu bar's MENU (to see it in a --shot).
         if (System.Array.IndexOf(args, "--main-menu") >= 0)
             GetTree().CreateTimer(1).Timeout += ToggleMainMenu;

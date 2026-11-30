@@ -106,6 +106,7 @@ public partial class WorldView
         || (_statsPanel?.Visible == true && _statsPanel.GetGlobalRect().HasPoint(at))
         || ItemWindowsHave(at)
         || GroupWindowsHave(at)
+        || QuestWindowsHave(at)
         || (_targetWindow?.Visible == true && _targetWindow.GetGlobalRect().HasPoint(at));
 
     // ----- what a slot holds -----

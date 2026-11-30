@@ -55,9 +55,12 @@ public sealed record InventoryItem(byte Level, byte Value1, byte Value2, byte Ha
 
     public static readonly InventoryItem Empty = new(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "", 0, "", 0, "");
 
-    public static InventoryItem Read(ref PayloadReader r)
+    public static InventoryItem Read(ref PayloadReader r) => Read(ref r, out _);
+
+    /// <summary>The same, with the leading u16 (0 in an inventory; a quest window's reward id, echoed by delve type 29).</summary>
+    public static InventoryItem Read(ref PayloadReader r, out ushort id)
     {
-        r.Skip(2);
+        id = r.U16BE();
         byte level = r.U8(), v1 = r.U8(), v2 = r.U8(), hand = r.U8(), type = r.U8();
         r.Skip(1);
         ushort weight = r.U16BE();

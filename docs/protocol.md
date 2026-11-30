@@ -487,6 +487,28 @@ flag 0x1000, which OpenDAoC reads for ground-targeted spells. S→C 0xEC (the se
 out of range!"; it can't clear one. Not yet known: the rest of the C→S flag word, how retail's placement mode ends,
 the marker's size and blend, and the exact /groundset geometry (ours: along the heading from the feet).
 
+### Quests
+
+- **S→C 0x83 journal line**: index (0 = the task line, quests from 1; OpenDAoC fills up to 25), u8 name length, u16 LE
+  description length, u8 goal count, u8 level, the name, the description; reward quests add goals (text, map points, done
+  flag, an item). An entry with no name and no text clears the line. The task line is written as index 0, u16 LE length,
+  three zero bytes, the text.
+- **S→C 0x81 codes 0x22 (offer) and 0x21 (finish)** open the quest window instead of the small dialog: quest id, giver,
+  name, summary, story or closing text, steps, money (u32 BE copper), experience %, basic rewards, how many optional rewards
+  to choose, the optional rewards (each item as in 0x02, its leading u16 the reward id that a type-29 delve sends back).
+  The retail client shows "Story" with the story, then "Summary" with the summary (steps aren't shown), "Choice of N" in an
+  offer and "Choose N" in a finish window.
+- **Answers, as the retail 1.127 client sends them** (checked against our server, 2026-11-29):
+  - offer ACCEPT / DECLINE: 0x82 with quest id, giver, 0, code 0x64, response 1 / 0 (the same answer as the server's
+    QuestSubscribe dialog);
+  - FINISH: 0x40 = response 1, count, 8 bytes of chosen positions in the optional list, 3 × u16 0, quest id, giver
+    (20 bytes); NOT YET: the same with response 0 and nothing chosen;
+  - journal REMOVE (after the client's own "Are you sure you want to delete the following quest?"): 0x4F, four u16 BE;
+    removing the only quest (line 1) sent `0001 0000 0000 0000`.
+- **Mismatch**: OpenDAoC's 0x4F handler ignores the first word and takes the quest from the second, counted from 0. Against
+  it, retail's packet removes the server's first quest whichever line was chosen (if the second word is always 0, which isn't
+  confirmed with more than one quest). Our client sends the line, then line − 1.
+
 ### Targets the server sets
 
 ```
