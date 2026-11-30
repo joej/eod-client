@@ -184,6 +184,20 @@ parked here.
   on the cloak's vertices below the shoulders (Godot's SpringBoneSimulator3D or a vertex shader driven by the figure's
   velocity) would let it swing and trail when the wearer moves or turns.
 
+### Modern interface (to do)
+
+Interface additions the classic client doesn't have, off in Classic.
+
+- **Cast bar.** The classic client shows no casting progress. Our own bar fills over the cast time from 0x72 (caster,
+  spell, cast time) and stops early on 0x73 (interrupted); no server change. Then:
+  - the next spell's icon beside the bar when a cast is sent during another (OpenDAoC queues one spell; check live how
+    it answers a queued cast and when it drops one);
+  - a latency mark at the bar's end, from the measured 0xA3/0x29 round trip;
+  - small bars on the group window's rows for members casting in view (0x72 arrives for nearby casters; members out of
+    range would need the server to send it).
+- **Quest journal.** The classic journal's radio button only expands a quest and a row click selects it. Modern: one
+  click selects, and each quest has its own REMOVE.
+
 ## Tooling
 
 - **EoD Launcher** (`tools/Launcher/`) — built, not yet run on Windows. Finish validating once
