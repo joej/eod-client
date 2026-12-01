@@ -42,7 +42,7 @@ public partial class WorldView
                 ("Bonuses", null, null),
                 ("Floating Target", () => _showTargetWindow, () => _showTargetWindow = Flip("target", _showTargetWindow)),
                 ("Level Exp.", () => ClientSettings.ShowLevelXp, () => FlipSetting(() => ClientSettings.ShowLevelXp = !ClientSettings.ShowLevelXp)),
-                ("Realm Exp.", null, null), ("Champion Exp.", null, null), ("Pet Window", null, null), ("Quiver", null, null),
+                ("Realm Exp.", null, null), ("Champion Exp.", null, null), ("Pet Window", () => _showPet, () => SetPetShown(!_showPet)), ("Quiver", null, null),
                 ("Title Window", null, null), ("Mount Window", null, null),
             ]),
             ("Groups & Buffs", [

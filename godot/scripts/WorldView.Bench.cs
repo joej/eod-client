@@ -128,7 +128,7 @@ public partial class WorldView
         {
             _crowdMeasureUntil = -1;
             ReportCrowdBench();
-            GetTree().Quit();
+            CleanQuit.Quit(GetTree());
         }
         (_crowdFrameInterp, _crowdFrameGround, _crowdFramePhysics, _crowdFrameRetarget) = (0, 0, 0, false);
     }

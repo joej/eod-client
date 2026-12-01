@@ -48,7 +48,7 @@ public partial class WorldView
             }
             System.IO.File.WriteAllText(path, JsonSerializer.Serialize(new { scale = UiScale, windows }, new JsonSerializerOptions { WriteIndented = true }));
             GD.Print($"[ui] {windows.Count} window(s) -> {path}");
-            GetTree().Quit();
+            CleanQuit.Quit(GetTree());
         };
     }
 }

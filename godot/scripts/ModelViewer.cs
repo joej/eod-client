@@ -98,7 +98,7 @@ public partial class ModelViewer : Node3D
             DirAccess.MakeDirRecursiveAbsolute(dir);
         Error err = img.SavePng(path);
         GD.Print(err == Error.Ok ? $"[viewer] shot -> {path}" : $"[viewer] shot failed: {err}");
-        GetTree().Quit(err == Error.Ok ? 0 : 1);
+        CleanQuit.Quit(GetTree(), err == Error.Ok ? 0 : 1);
     }
 
     private static string? ArgValue(string name)

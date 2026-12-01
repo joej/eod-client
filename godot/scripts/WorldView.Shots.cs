@@ -269,6 +269,24 @@ public partial class WorldView
                 _showCommand = true;
                 ShowElements(true);
             };
+        // --pet-try SECONDS: then Passive, Stay, ATTACK and Aggro / Follow a second apart, through the window's own handlers.
+        int pt = System.Array.IndexOf(args, "--pet-try");
+        if (pt >= 0 && pt + 1 < args.Length && double.TryParse(args[pt + 1], System.Globalization.CultureInfo.InvariantCulture, out double petAt))
+        {
+            System.Action[] steps =
+            [
+                () => CommandPet(DaocProtocol.Packets.PetAggression.Passive, DaocProtocol.Packets.PetWalk.None, 0),
+                () => CommandPet(DaocProtocol.Packets.PetAggression.None, DaocProtocol.Packets.PetWalk.Stay, 0),
+                () => CommandPet(DaocProtocol.Packets.PetAggression.None, DaocProtocol.Packets.PetWalk.None, DaocProtocol.Packets.PetCommand.Attack),
+                () => CommandPet(DaocProtocol.Packets.PetAggression.Aggressive, DaocProtocol.Packets.PetWalk.None, 0),
+                () => CommandPet(DaocProtocol.Packets.PetAggression.None, DaocProtocol.Packets.PetWalk.Follow, 0),
+            ];
+            for (int step = 0; step < steps.Length; step++)
+                GetTree().CreateTimer(petAt + step).Timeout += steps[step];
+        }
+        // --pet-demo (offline): a made-up pet window (layout check only).
+        if (System.Array.IndexOf(args, "--pet-demo") >= 0)
+            GetTree().CreateTimer(3).Timeout += PetDemo;
         // --trade-demo (offline): a made-up trade window (layout check only).
         if (System.Array.IndexOf(args, "--trade-demo") >= 0)
             GetTree().CreateTimer(3).Timeout += TradeDemo;

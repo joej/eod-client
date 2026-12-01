@@ -526,6 +526,19 @@ the marker's size and blend, and the exact /groundset geometry (ours: along the 
   ("You can't trade this item!"), and no 0xEA is sent, so both players are left in a trade they can't see until one of them
   hands the other something, or logs out.
 
+### Pets
+
+- **S→C 0x88 pet window**: u16 BE the pet's object id (0 for none), 2 unused bytes, the action (2 a new pet: open,
+  1 update, 0 no pet: close), aggression (1 aggressive, 2 defensive, 3 passive), movement (1 follow, 2 stay, 3 go to
+  target, 4 here), an unused byte, then u8 count and that many u16 BE effect icons (spells.csv ids; OpenDAoC sends at most
+  8). OpenDAoC sends it when a pet is gained or lost and after every change of stance.
+- **C→S 0x8A pet command**: u8 aggression, u8 movement, u8 command (1 attack the owner's target, 2 release), the others 0.
+  OpenDAoC acts on the first non-zero field (a Follow also goes on to the command). Without a pet it does nothing.
+- The retail client's window is ui/atlantis/minipet_window.xml (Mini-Pet, 135 × 125): name (a click targets the pet),
+  health bar, Aggro / Defense / Passive and Follow / Stay / Go Target / Here checkboxes, ATTACK and RELEASE, six effect icons.
+  Checked 2026-11-30 against our server with a 0x88 the server sent for an NPC: window, name, health and stance shown,
+  commands sent and accepted (no pet, so no effect).
+
 ### Targets the server sets
 
 ```

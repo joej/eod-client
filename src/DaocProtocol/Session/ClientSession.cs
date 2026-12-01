@@ -844,6 +844,13 @@ public sealed class ClientSession(DaocConnection connection, ClientVersion? vers
         return connection.SendAsync(ModifyTrade.Code, ModifyTrade.Payload(what, slots, money, repair, combine), cancellationToken);
     }
 
+    /// <summary>C→S 0x8A: a pet command (aggression, movement, or attack / release; the others 0).</summary>
+    public Task CommandPetAsync(PetAggression aggression, PetWalk walk, byte command, CancellationToken cancellationToken = default)
+    {
+        Require(SessionState.InWorld);
+        return connection.SendAsync(PetCommand.Code, PetCommand.Payload(aggression, walk, command), cancellationToken);
+    }
+
     public Task RemoveQuestAsync(byte journalIndex, CancellationToken cancellationToken = default)
     {
         Require(SessionState.InWorld);
