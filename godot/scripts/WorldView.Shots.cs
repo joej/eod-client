@@ -474,6 +474,15 @@ public partial class WorldView
                 && double.TryParse(parts[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double emoteSeconds))
                 GetTree().CreateTimer(emoteSeconds).Timeout += () => OnEmote(new DaocProtocol.Packets.EmoteAnimation(SelfId, emoteId));
         }
+        // --own-model MODEL@SECONDS / --model-type TYPE@SECONDS (repeatable): as if the server had sent 0xDB / 0x8D for us.
+        for (int oi = System.Array.IndexOf(args, "--own-model"); oi >= 0 && oi + 1 < args.Length; oi = System.Array.IndexOf(args, "--own-model", oi + 2))
+            if (args[oi + 1].Split('@') is [string om, string ot] && ushort.TryParse(om, out ushort ownModel)
+                && double.TryParse(ot, System.Globalization.CultureInfo.InvariantCulture, out double omAt))
+                GetTree().CreateTimer(omAt).Timeout += () => OnModelChanged(new DaocProtocol.Packets.ModelChange(SelfId, ownModel, 0, false));
+        for (int ti = System.Array.IndexOf(args, "--model-type"); ti >= 0 && ti + 1 < args.Length; ti = System.Array.IndexOf(args, "--model-type", ti + 2))
+            if (args[ti + 1].Split('@') is [string tt, string tat] && byte.TryParse(tt, out byte type)
+                && double.TryParse(tat, System.Globalization.CultureInfo.InvariantCulture, out double ttAt))
+                GetTree().CreateTimer(ttAt).Timeout += () => OnModelTypeChanged(new DaocProtocol.Packets.ModelTypeChange(SelfId, type));
         // --horse ID@SECONDS (repeatable) puts our own figure on horse ID (0: off it) at that many seconds after entering, as
         // if the server had sent 0x4E: to check riding offline.
         for (int hi = System.Array.IndexOf(args, "--horse"); hi >= 0 && hi + 1 < args.Length; hi = System.Array.IndexOf(args, "--horse", hi + 2))

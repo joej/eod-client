@@ -9,6 +9,15 @@ namespace DaocProtocol.Tests;
 public sealed class ModelChangePacketTests
 {
     [Fact]
+    public void AModelTypeChangeIsTheObjectAndItsType()
+    {
+        // SendPlayerModelTypeChange for a stealth: object id, type 3, then 8.
+        ModelTypeChange m = ModelTypeChange.Parse([0x5A, 0x8E, 0x03, 0x08]);
+        Assert.Equal((ushort)0x5A8E, m.ObjectId);
+        Assert.Equal(ModelTypeChange.Stealthed, m.Type);
+    }
+
+    [Fact]
     public void AModelChangeCarriesModelSizeAndTheTorchBit()
     {
         // oid 0x1234, model 1676, WriteIntLowEndian(size 60) = 3C 00 00 00

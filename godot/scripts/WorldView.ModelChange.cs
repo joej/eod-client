@@ -2,8 +2,12 @@
 //
 // Changes to an entity in place: its model and size (0xDB: an illusion, a shapechange, a kicked player's ghost) and its
 // level, guild and name (0xEE). Retail changes them without re-creating the entity (daoc-re RE/86), so the target,
-// movement, clip state and name stay; only the figure (and the pick shape, the plate's height) is rebuilt.
+// movement, clip state and name stay; only the figure (and the pick shape, the plate's height) is rebuilt. Our own
+// character too: its figure is swapped for the new model's (a model without a figure keeps the old one; ours).
+// S→C 0x8D (model type) applies only to our own character (daoc-re RE/86): OpenDAoC sends 3 on stealth, 2 when it ends,
+// 1 / 0 for wireframe. Ours (retail's look isn't known): stealthed or wireframe, our figure is drawn 60% see-through.
 
+using System.Linq;
 using DaocProtocol.Packets;
 using Godot;
 
@@ -15,14 +19,13 @@ public partial class WorldView
     {
         if (m.ObjectId == _world.Position.ObjectId)
         {
-            // Ours: our own figure isn't rebuilt yet (an illusion cast on us keeps our look).
-            GD.Print($"[entity] own model change to {m.Model} (size {m.Size}): not drawn");
+            ChangeOwnModel(DaocProtocol.Packets.PlayerModel.Id(m.Model), m.Model);
             return;
         }
         if (!_entities.TryGetValue(m.ObjectId, out Entity? e) || e.GroundObject)
             return;
         ushort model = e.IsPlayer ? DaocProtocol.Packets.PlayerModel.Id(m.Model) : (ushort)(m.Model & 0x3FFF);
-        // Players have no size (OpenDAoC sends 0); an NPC's 0 we take as normal (ours: what retail makes of 0 isn't traced).
+        // Players have no size (OpenDAoC sends 0); an NPC's 0 we take as normal (ours: what retail makes of 0 isn't known).
         byte size = e.IsPlayer || m.Size == 0 ? (byte)50 : m.Size;
         // A player keeps its face and gear only on a Catacombs figure (a ghost or a creature form has neither).
         CharacterLook? look = e.IsPlayer && Figure(model, catacombs: true) is not null ? e.Look : null;
@@ -55,6 +58,51 @@ public partial class WorldView
             e.QuestGlyph.Position += shift;
         GD.Print($"[entity] {m.ObjectId} \"{e.Name}\": model changed to {model} (sent {m.Model}), size {m.Size}" +
                  (m.Torch ? ", torch" : "") + (figured ? "" : ": no figure, a capsule"));
+    }
+
+    // Our own 0xDB: the new model's figure in place of ours, the same look, gear and clip state as a fresh one.
+    private void ChangeOwnModel(ushort model, ushort sent)
+    {
+        if (model == PlayerModel)
+            return;
+        if ((Figure(model, catacombs: true) ?? Figure(model)) is null)
+        {
+            GD.Print($"[entity] own model change to {model} (sent {sent}): no figure, keeping ours");
+            return;
+        }
+        if (_ownFigure is not null && IsInstanceValid(_ownFigure))
+        {
+            _ownFigure.GetParent()?.RemoveChild(_ownFigure);
+            _ownFigure.QueueFree();
+        }
+        (_ownFigure, _bodyAnim, _bodyClip) = (null, null, "");
+        ushort before = PlayerModel;
+        PlayerModel = model;
+        TryAddOwnFigure(_body);
+        ShowOwnBody();
+        ApplyOwnModelType();
+        GD.Print($"[entity] own model {before} → {model} (sent {sent})");
+    }
+
+    private byte _ownModelType;
+
+    // S→C 0x8D: only our own character's counts (daoc-re RE/86).
+    private void OnModelTypeChanged(ModelTypeChange t)
+    {
+        if (t.ObjectId != _world.Position.ObjectId)
+            return;
+        _ownModelType = t.Type;
+        ApplyOwnModelType();
+        GD.Print($"[entity] own model type {t.Type}");
+    }
+
+    private void ApplyOwnModelType()
+    {
+        if (_ownFigure is null || !IsInstanceValid(_ownFigure))
+            return;
+        float see = _ownModelType is ModelTypeChange.Stealthed or ModelTypeChange.Wireframe ? 0.6f : 0f;   // (ours)
+        foreach (GeometryInstance3D g in _ownFigure.FindChildren("*", "GeometryInstance3D", true, false).Cast<GeometryInstance3D>())
+            g.Transparency = see;
     }
 
     private void OnLivingDataChanged(LivingDataUpdate u)

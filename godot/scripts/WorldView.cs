@@ -481,6 +481,7 @@ public partial class WorldView : Node3D
         };
         _bridge.ObjectRemoved += OnObjectRemoved;   // (id, type): type 0 may leave a corpse
         _bridge.ModelChanged += OnModelChanged;
+        _bridge.ModelTypeChanged += OnModelTypeChanged;
         _bridge.EmotePlayed += OnEmote;
         _bridge.TargetSetByServer += OnServerTarget;
         _bridge.GroundTargetSetByServer += OnServerGroundTarget;

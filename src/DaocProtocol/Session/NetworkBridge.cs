@@ -94,6 +94,7 @@ public sealed class NetworkBridge(Action<string>? log = null, DelveCache? delves
 
     /// <summary>An entity's model and size changed in place (0xDB ModelChange: an illusion, a shapechange, a ghost).</summary>
     public event Action<ModelChange>? ModelChanged;
+    public event Action<ModelTypeChange>? ModelTypeChanged;
 
     /// <summary>An object plays an emote (0xF9 EmoteAnimation).</summary>
     public event Action<EmoteAnimation>? EmotePlayed;
@@ -387,6 +388,9 @@ public sealed class NetworkBridge(Action<string>? log = null, DelveCache? delves
                     break;
                 case ModelChange.Code:
                     ModelChanged?.Invoke(ModelChange.Parse(packet.Payload));
+                    break;
+                case ModelTypeChange.Code:
+                    ModelTypeChanged?.Invoke(ModelTypeChange.Parse(packet.Payload));
                     break;
                 case FriendsList.Code:
                     FriendsListed?.Invoke(FriendsList.Parse(packet.Payload));

@@ -561,3 +561,20 @@ public sealed record Riding(ushort RiderId, ushort SteedId, bool Mount, byte Sea
         return new Riding(r.U16BE(), r.U16BE(), r.U8() != 0, r.U8());
     }
 }
+
+/// <summary>
+/// 0x8D PlayerModelTypeChange (PacketLib168.SendPlayerModelTypeChange): u16 BE object id, u8 type, u8 (8 with type 3, else
+/// 0). OpenDAoC sends 3 when a player stealths and 2 when the stealth ends (StealthECSEffect), 1 / 0 for wireframe on / off
+/// (GamePlayer.IsWireframe), to everyone in range; the retail client applies it only to its own character (daoc-re RE/86).
+/// </summary>
+public sealed record ModelTypeChange(ushort ObjectId, byte Type)
+{
+    public const byte Code = 0x8D;
+    public const byte Normal = 0, Wireframe = 1, Unstealthed = 2, Stealthed = 3;
+
+    public static ModelTypeChange Parse(ReadOnlySpan<byte> payload)
+    {
+        var r = new PayloadReader(payload);
+        return new ModelTypeChange(r.U16BE(), r.U8());
+    }
+}
