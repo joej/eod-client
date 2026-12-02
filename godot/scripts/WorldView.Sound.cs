@@ -3,6 +3,7 @@
 // WorldView: what the world sounds like (roadmap M12; docs/sound.md, daoc-re 2026-11-08). GameAudio plays; this decides:
 //   - entering a region plays its entry music (zones.dat entry_music, a cc_mp3s id; RegionMusic);
 //   - the zone's ambience (its sounds.dat; DaocAssets.Sound.Ambience) at the character's position and the game time;
+//   - its [reverb] (caves, dungeons) on the effects and ambient-sound buses while you are in that zone (GameAudio.SetReverb);
 //   - S→C 0xEF type 2: the area's music (cc_music row); type 1: the realm's level-up fanfare (CC_events "Raise Level");
 //   - S→C 0xD3: a crafting result's sound, or a cc_sounds id; 0xC9: a cc_sounds id, at its spot when it has a radius;
 //   - S→C 0x99: the door's open or close sound (cc_doors row = the packet's sound byte), at the door;
@@ -322,7 +323,11 @@ public partial class WorldView
             set = "install";
             _ambience = new Ambience(ZoneSounds.Parse(System.IO.File.ReadAllText(own, System.Text.Encoding.Latin1)));
         }
-        GD.Print($"[sound] zone {zone} ambience ({set}): {(_ambience is null ? "none" : $"{_ambience.Regions.Count} regions")}");
+        string? file = System.IO.File.Exists(fromSet) ? fromSet : System.IO.File.Exists(own) ? own : null;
+        ZoneReverb? reverb = file is null ? null : ZoneSounds.ParseReverb(System.IO.File.ReadAllText(file, System.Text.Encoding.Latin1));
+        GameAudio.SetReverb(reverb);
+        GD.Print($"[sound] zone {zone} ambience ({set}): {(_ambience is null ? "none" : $"{_ambience.Regions.Count} regions")}" +
+                 (reverb is null ? "" : System.FormattableString.Invariant($", reverb {reverb.Time} s, wet {reverb.Wet}")));
     }
 
     private string _ambienceSet = "";

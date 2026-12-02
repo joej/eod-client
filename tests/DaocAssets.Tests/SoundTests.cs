@@ -12,6 +12,17 @@ namespace DaocAssets.Tests;
 /// </summary>
 public sealed class SoundTests
 {
+    [Fact]
+    public void AZonesReverbSection()
+    {
+        // As zone 049's sounds.dat starts (the install's numbers).
+        ZoneReverb? r = ZoneSounds.ParseReverb("[reverb]\nenable_reverb=1\nreverb_time=4.0\nreverb_pre_delay=0.2\nreverb_damping=0.4\n" +
+            "global_sound_wet_level=0.15\nglobal_sound_dry_level=1.0\n[SoundRegion00]\nzone_wide_sounds=1\n");
+        Assert.Equal(new ZoneReverb(4f, 0.2f, 0.4f, 0.15f, 1f), r);
+        Assert.Null(ZoneSounds.ParseReverb("[reverb]\nenable_reverb=0\nreverb_time=4.0\n"));
+        Assert.Null(ZoneSounds.ParseReverb("[SoundRegion00]\nzone_wide_sounds=1\n"));
+    }
+
     private const string Sounds = """
         ;,ID#,sound ID,filename,rate,vol,pan,offset,r1,r2,,,polygroup,,
         !,POLYGROUPS,,,,,,,,,,,,,

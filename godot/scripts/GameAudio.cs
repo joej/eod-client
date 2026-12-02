@@ -103,6 +103,42 @@ public partial class GameAudio : Node
         AudioServer.SetBusSend(i, "Master");
     }
 
+    // A zone's reverb (sounds.dat [reverb]) on the effects and ambient-sound buses; music stays dry (ours: which buses).
+    // Godot's reverb has no decay time: reverb_time sets the room size, time / 5 s (ours); the rest map straight across.
+    private static readonly string[] ReverbBuses = [EffectsBus, AmbientSoundBus];
+
+    public static void SetReverb(DaocAssets.Sound.ZoneReverb? r)
+    {
+        foreach (string bus in ReverbBuses)
+        {
+            int b = AudioServer.GetBusIndex(bus);
+            if (b < 0)
+                continue;
+            int at = -1;
+            for (int e = 0; e < AudioServer.GetBusEffectCount(b); e++)
+                if (AudioServer.GetBusEffect(b, e) is AudioEffectReverb)
+                    at = e;
+            if (r is null)
+            {
+                if (at >= 0)
+                    AudioServer.SetBusEffectEnabled(b, at, false);
+                continue;
+            }
+            if (at < 0)
+            {
+                AudioServer.AddBusEffect(b, new AudioEffectReverb());
+                at = AudioServer.GetBusEffectCount(b) - 1;
+            }
+            var reverb = (AudioEffectReverb)AudioServer.GetBusEffect(b, at);
+            reverb.RoomSize = Mathf.Clamp(r.Time / 5f, 0f, 1f);
+            reverb.Damping = Mathf.Clamp(r.Damping, 0f, 1f);
+            reverb.PredelayMsec = Mathf.Clamp(r.PreDelay * 1000f, 20f, 500f);
+            reverb.Wet = Mathf.Clamp(r.Wet, 0f, 1f);
+            reverb.Dry = Mathf.Clamp(r.Dry, 0f, 1f);
+            AudioServer.SetBusEffectEnabled(b, at, true);
+        }
+    }
+
     /// <summary>Sets the buses from the saved volumes (Settings → Sound).</summary>
     public void ApplyVolumes()
     {

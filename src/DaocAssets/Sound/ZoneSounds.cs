@@ -66,8 +66,24 @@ public sealed record ZoneSoundRegion(string Name, bool ZoneWide, float FadeTime,
         (ZoneWide || Shapes.Any(s => s.Contains(x, y))) && !Silent.Any(s => s.Contains(x, y));
 }
 
+/// <summary>
+/// A zone's [reverb] section (sounds.dat, caves and dungeons): reverb_time and reverb_pre_delay in seconds, reverb_damping
+/// 0–1, global_sound_wet_level / global_sound_dry_level as gains. Present in 477 of the install's zone files, on in 237
+/// of the converted ones.
+/// </summary>
+public sealed record ZoneReverb(float Time, float PreDelay, float Damping, float Wet, float Dry);
+
 public static class ZoneSounds
 {
+    /// <summary>The zone's reverb, or null when it has none or enable_reverb isn't 1.</summary>
+    public static ZoneReverb? ParseReverb(string text)
+    {
+        if (!IniFile.Parse(text).Sections.TryGetValue("reverb", out Dictionary<string, string>? keys) || Int(keys, "enable_reverb", 0) != 1)
+            return null;
+        return new ZoneReverb(Float(keys, "reverb_time", 0), Float(keys, "reverb_pre_delay", 0), Float(keys, "reverb_damping", 0),
+            Float(keys, "global_sound_wet_level", 0), Float(keys, "global_sound_dry_level", 1));
+    }
+
     public static IReadOnlyList<ZoneSoundRegion> Parse(string text)
     {
         IniFile ini = IniFile.Parse(text);
