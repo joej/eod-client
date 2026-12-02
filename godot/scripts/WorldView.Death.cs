@@ -96,6 +96,9 @@ public partial class WorldView
         if (_target != 0)
             SetTarget(0);
         (_autoRun, _walkTo) = (false, 0);
+        // Death ends attack mode. OpenDAoC stops the attack without a 0x74, so without this the attack key kept
+        // sending "stop" after a release and the stance never cleared (ours; retail's packet on death not known).
+        OnAttackModeChanged(false);
         PlayOnce("death");
         StartDeathCamera();
         _releaseButton.Disabled = false;
