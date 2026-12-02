@@ -284,6 +284,13 @@ public partial class WorldView
             for (int step = 0; step < steps.Length; step++)
                 GetTree().CreateTimer(petAt + step).Timeout += steps[step];
         }
+        // --macro-run NAME SECONDS: run that macro then, as a quickbar slot holding it would.
+        int mr = System.Array.IndexOf(args, "--macro-run");
+        if (mr >= 0 && mr + 2 < args.Length && double.TryParse(args[mr + 2], System.Globalization.CultureInfo.InvariantCulture, out double macroAt))
+        {
+            string macro = args[mr + 1];
+            GetTree().CreateTimer(macroAt).Timeout += () => RunMacro(macro);
+        }
         // --die-demo (offline): we die at 3 s (the death camera) and are revived at 12 s (back to the home camera).
         if (System.Array.IndexOf(args, "--die-demo") >= 0)
         {

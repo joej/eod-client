@@ -488,14 +488,43 @@ public static class ClientSettings
         cfg.Save(Path);
     }
 
+    private static string MacroSection(string character) => character.Length > 0 ? $"macros {character}" : "macros";
+    private static string IgnoreSection(string character) => character.Length > 0 ? $"ignore {character}" : "ignore";
+
+    /// <summary>A character's macros in order (retail: [Macros] Macro_0–99 = name,text in its ini).</summary>
+    public static List<(string Name, string Text)> MacrosOf(string character)
+    {
+        ConfigFile cfg = Load();
+        var list = new List<(string, string)>();
+        for (int i = 0; i < 100; i++)
+        {
+            string v = cfg.GetValue(MacroSection(character), i.ToString(), "").AsString();
+            if (v.Length == 0)
+                break;
+            int comma = v.IndexOf(',');
+            list.Add(comma < 0 ? (v, "") : (v[..comma], v[(comma + 1)..]));
+        }
+        return list;
+    }
+
+    public static void SaveMacros(string character, IReadOnlyList<(string Name, string Text)> macros)
+    {
+        ConfigFile cfg = Load();
+        if (cfg.HasSection(MacroSection(character)))
+            cfg.EraseSection(MacroSection(character));
+        for (int i = 0; i < macros.Count && i < 100; i++)
+            cfg.SetValue(MacroSection(character), i.ToString(), $"{macros[i].Name},{macros[i].Text}");
+        cfg.Save(Path);
+    }
+
     /// <summary>A character's local ignore list (retail keeps one per character, [ignorelist] in its .ign file).</summary>
     public static List<string> IgnoreListOf(string character) =>
-        [.. Load().GetValue($"ignore {character}", "names", new string[0]).AsStringArray()];
+        [.. Load().GetValue(IgnoreSection(character), "names", new string[0]).AsStringArray()];
 
     public static void SaveIgnoreList(string character, IEnumerable<string> names)
     {
         ConfigFile cfg = Load();
-        cfg.SetValue($"ignore {character}", "names", names.ToArray());
+        cfg.SetValue(IgnoreSection(character), "names", names.ToArray());
         cfg.Save(Path);
     }
 

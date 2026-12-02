@@ -115,7 +115,7 @@ public partial class WorldView
     // ----- what a slot holds -----
 
     // "skill:<name>" (a skill, ability, style or spell, found by name), "slot:<n>" (an inventory slot),
-    // "cmd:<text>" (a command or a line to say).
+    // "cmd:<text>" (a command or a line to say), "macro:<name>" (a macro: its text runs as if typed).
     private (string Key, long Ms) _lastSlotUse = ("", 0);
 
     private void UseQuickbarEntry(string entry)
@@ -133,6 +133,9 @@ public partial class WorldView
                 break;
             case "cmd":
                 _ = kv[1].StartsWith('/') ? _session.SendCommandAsync(kv[1]) : _session.SayAsync(kv[1]);
+                break;
+            case "macro":
+                RunMacro(kv[1]);
                 break;
         }
     }
@@ -273,6 +276,19 @@ public partial class WorldView
             }, page.Select(s => (s.Name, (int)s.Icon)));
         foreach (SpellLinePage line in _bridge.Skills.SpellLines)
             Sub(line.LineName, line.Entries.Select(e => (e.Name, (int)e.Icon)));
+        List<(string Name, string Text)> macros = ClientSettings.MacrosOf(PlayerName);
+        if (macros.Count > 0)
+        {
+            var sub = new PopupMenu { Name = "macros" };
+            foreach ((string name, string _) in macros)
+            {
+                sub.AddItem(name, entries.Count);
+                entries.Add("macro:" + name);
+            }
+            sub.IdPressed += id => chosen(entries[(int)id]);
+            menu.AddChild(sub);
+            menu.AddSubmenuNodeItem("Macros", sub);
+        }
         menu.AddSeparator();
         menu.AddItem("Clear", 9999);
         menu.IdPressed += id =>
@@ -531,7 +547,7 @@ public partial class WorldView
         // drag in, as retail's do.
         public override bool _CanDropData(Vector2 atPosition, Variant data) =>
             data.VariantType == Variant.Type.Vector2I
-            || (data.VariantType == Variant.Type.String && data.AsString() is string s && (s.StartsWith("skill:") || s.StartsWith("cmd:") || s.StartsWith("slot:")));
+            || (data.VariantType == Variant.Type.String && data.AsString() is string s && (s.StartsWith("skill:") || s.StartsWith("cmd:") || s.StartsWith("slot:") || s.StartsWith("macro:")));
 
         public override void _DropData(Vector2 atPosition, Variant data)
         {
