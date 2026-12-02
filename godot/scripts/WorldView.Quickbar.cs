@@ -50,6 +50,24 @@ public partial class WorldView
             overlay.AddChild(window);
             ShowQuickbar(bar, ClientSettings.QuickbarShown(PlayerName, bar), save: false);
         }
+        // Settings → Game → Quickbars (retail's One / Two / Three) switch them as /quickbar N does.
+        if (_session is not null)
+        {
+            ClientSettings.CurrentCharacter = PlayerName;
+            ClientSettings.Changed += OnQuickbarSetting;
+            TreeExiting += () =>
+            {
+                ClientSettings.Changed -= OnQuickbarSetting;
+                ClientSettings.CurrentCharacter = "";
+            };
+        }
+    }
+
+    private void OnQuickbarSetting(bool display)
+    {
+        for (int bar = 0; bar < _bars.Count; bar++)
+            if (IsInstanceValid(_bars[bar].Window))
+                ShowQuickbar(bar, ClientSettings.QuickbarShown(PlayerName, bar), save: false);
     }
 
     // Retail's default.ini shows all three bars (the 7th field of QuickbarN=; the third, read before, is unused); /quickbar

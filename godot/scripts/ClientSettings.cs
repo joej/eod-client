@@ -418,6 +418,9 @@ public static class ClientSettings
 
     /// <summary>Whether a quickbar shows (/quickbar): all three by default, as retail's default.ini (the 7th field of the
     /// QuickbarN= line is 1 in 50 of its 59 layouts for bar 3).</summary>
+    /// <summary>The character in the world now ("" on the character screen): whose quickbar switches Settings → Game shows.</summary>
+    public static string CurrentCharacter { get; set; } = "";
+
     public static bool QuickbarShown(string character, int bar) =>
         Load().GetValue($"quickbar {character}", $"shown{bar + 1}", true).AsBool();
 

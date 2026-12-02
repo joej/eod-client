@@ -389,6 +389,26 @@ public partial class SettingsDialog : AcceptDialog
         };
         column.AddChild(xp);
 
+        // Quickbars: retail's One / Two (Alt) / Three (Ctrl), per character (the same switch as /quickbar N); in the world only.
+        if (ClientSettings.CurrentCharacter is { Length: > 0 } who)
+        {
+            var barsRow = new HBoxContainer();
+            barsRow.AddChild(new Label { Text = "Quickbars", CustomMinimumSize = new Vector2(160, 0) });
+            string[] names = ["One", "Two (Alt)", "Three (Ctrl)"];
+            for (int b = 0; b < names.Length; b++)
+            {
+                int bar = b;
+                var box = new CheckBox { Text = names[b], ButtonPressed = ClientSettings.QuickbarShown(who, b), FocusMode = Control.FocusModeEnum.None };
+                box.Toggled += on =>
+                {
+                    ClientSettings.SaveQuickbarShown(who, bar, on);
+                    ClientSettings.NotifyChanged(display: false);
+                };
+                barsRow.AddChild(box);
+            }
+            column.AddChild(barsRow);
+        }
+
         // Spell Effect Icons: the effect grid's width and height, as retail's Game Options.
         var iconsRow = new HBoxContainer();
         iconsRow.AddChild(new Label { Text = "Spell Effect Icons", CustomMinimumSize = new Vector2(160, 0) });
