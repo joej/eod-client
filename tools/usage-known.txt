@@ -8,7 +8,7 @@
 sounds/*	sound effects and music (docs/sound.md; M12)
 tutorial/sounds/*	the tutorial's sounds (docs/sound.md; M12)
 effects/*	spell and other effect models and textures (M12)
-frontiers/*	New Frontiers RvR zones, keeps and towers: not converted yet (docs/world-coverage.md, "further out")
+frontiers/*	New Frontiers: its zones (make zones) and keep pieces with their hookpoints (make keeps) are converted; a group left here is a part those steps don't read
 phousing/*	housing zones and house models: not converted yet (docs/world-coverage.md, "further out")
 zones/dnifs/*	dungeon pieces and their textures (roadmap M11, dungeons)
 zones/zone#/dat#.mpk : *.chunk	a dungeon's piece list (M11)

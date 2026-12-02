@@ -20,6 +20,9 @@ public sealed partial class ZoneAudit
         "shadow.pcx",
         // A dungeon (DungeonLayout, DungeonCheck) and its piece and texture swaps (ModelProxy, TextureProxy).
         "dungeon.chunk", "dungeon.place", "dungeon.prop", "portals.csv", "nifproxy.csv", "texproxy.csv",
+        "dungeon.water", "dungeon.water.csv",
+        // Jump points (ZoneExport: jumps.csv), Atlantis terrain layers (`mpk terrain`), a capital city's pieces (ZoneLayout).
+        "zonejump.csv", "textures.csv", "city.csv",
     };
 
     /// <summary>SECTOR.DAT keys the converter reads today, as "section.key" (normalised). Keep in step
