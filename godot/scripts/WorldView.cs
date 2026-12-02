@@ -861,8 +861,14 @@ public partial class WorldView : Node3D
             {
                 // Right-drag steers: the character turns with the camera yaw, and pitch tilts the view.
                 // Camera stays behind the -Z-facing body, so its yaw trails bodyYaw by 180°.
-                _bodyYaw -= mm.Relative.X * YawPerPixel;
-                _camYaw = _bodyYaw + Mathf.Pi;
+                // Dead, the body stays as it fell: the drag only swings the camera (owner 2026-12-02: the corpse turned).
+                if (_dead)
+                    _camYaw -= mm.Relative.X * YawPerPixel;
+                else
+                {
+                    _bodyYaw -= mm.Relative.X * YawPerPixel;
+                    _camYaw = _bodyYaw + Mathf.Pi;
+                }
                 _camPitch = Mathf.Clamp(_camPitch - mm.Relative.Y * PitchPerPixel, -MaxTilt, MaxTilt);
             }
             else
