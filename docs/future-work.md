@@ -179,6 +179,20 @@ parked here.
   - Sparks and embers that bounce off the ground (particle collision with the terrain).
   - Fire flames keep their colour range: Modern's glow and firelight wash the flames toward white and flatten them
     (owner, live 2026-11-27: Classic "varying colours", Modern "more bright, less depth"; the smoke looks the same in both).
+- **Oil-paint look** (a Look choice beside Manuscript): the world painted in thick oil, stroke by stroke, after
+  Patch's oil-paint demo (patch.gg/blendi/oil-paint; three.js, MIT, so its dab and brush shaders can be ported with
+  credit). Not a filter over the finished frame: every surface is drawn as brush dabs pinned to the world, so the paint
+  stays on things as the camera moves.
+  - Each dab is pinned to a point on a surface and laid along a world direction (grain, fall of cloth), in one of the
+    surface's three paint mixes (light, half-tone, shade) picked by how lit the spot is; far away, fewer and larger dabs.
+  - Ground dabs lie flat on the terrain in a fixed order, so overlaps never change as the eye moves.
+  - For us: the converter scatters dab points over each model's surfaces once (position, normal, stroke direction, the
+    texture's colour there, giving the three mixes), stored beside the model; the terrain gets flat dabs from its ground
+    layers. Godot draws each model's dabs as one MultiMesh with the ported dab shader. Models themselves don't change.
+  - Hard parts: figures (dabs must follow the skeleton), the dab count over a whole zone (the demo paints one small scene
+    with about 1.5 million strokes), and whether low-resolution classic textures give clean colours.
+  - First step: a prototype in the model viewer (Cotswold's tavern, two trees and a patch of ground) to judge the look
+    before anything bigger. A screen-space painterly filter is the cheap alternative, but it swims as the camera moves.
 - **Cloth that flows** (cloaks, robes, banners): cloaks are skinned to the figure's bones, so they only shift with the
   clip's body movement (seen on a bandit lieutenant, 2026-11-27). Behind a Modern setting, a cloth or spring-bone pass
   on the cloak's vertices below the shoulders (Godot's SpringBoneSimulator3D or a vertex shader driven by the figure's
