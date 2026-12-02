@@ -227,11 +227,29 @@ Interface additions the classic client doesn't have, off in Classic.
   - **What we ship:** the client, the converter and pipeline, our own data, and assets we make or that carry a clear free
     licence. Anything others already distribute is fetched by the player's machine from its own site, when the player
     asks; we never host or repackage it.
-  - **Optional sound pack (Insomniax, 2002):** an installer checkbox downloads it from SourceForge; the converter checks
-    the file's SHA-256, never runs its setup program (it opens as an archive) and reads its sounds and sound tables as an
-    overlay on the classic numbering. The client then offers it as a sound set.
-  - **Default sound set:** Classic where the classic set was built (it needs a 2004 install; ours plays 51,901 of 51,908
-    zone sound lines), otherwise Current. Insomniax is the default only when the player asked the installer to fetch it.
+  - **The layers, in the order the converter reads them:**
+    1. the OpenDAoC client: the world, figures, interface and tables, matching the server;
+    2. the player's current retail install: the Current zone sound set, and polish the 1.127 files lack (the keep
+       textures' glow layer; later the richer ground layers);
+    3. optional packs the player asks the installer to fetch (below);
+    4. **our own data, shipped in the bundle,** for anything in neither install: made by us or from GPL / free sources,
+       never copied from the game's files. It overlays the install's tables in the same column layout, so an official
+       version, if one ever ships in the client, drops in cleanly (theirs wins when present; ours fills the gap).
+       First entries: the **siegecraft recipes** (missing from the classic data; built from OpenDAoC's server data, GPL;
+       waiting for the server patches to settle and for OpenDAoC's view on client-side data), the doors the server's
+       table lacks (for the fork), and optionally a free night marsh insect loop for sound 506 (removed by Mythic
+       before 2004; silent in retail too).
+  - **Optional sound packs:**
+    - **Classic (2004):** the 2004 retail discs from the Internet Archive (two images, about 906 MB; the installer spans
+      both). Checked against the item's own `files.xml` checksums; the installer's archive is opened, never run; only
+      `sounds/` (83 MB, 1,102 files) and the sound tables are kept, then the images are deleted. Our unpack step for
+      it has to become part of the converter and run on every platform.
+    - **Insomniax (2002):** downloaded from SourceForge (21 MB, SHA-256 checked), its setup program opened as an
+      archive, never run; its sounds and tables overlay the classic numbering, so it needs the Classic set.
+    - With all of these, the only silent zone sound is 506.
+  - **Default sound set:** Classic where the classic set was built (ours plays 51,901 of 51,908 zone sound lines),
+    otherwise Current. Insomniax is the default only when the player asked the installer to fetch it. The client offers
+    only the sets that exist on the machine.
 - **EoD Launcher** (`tools/Launcher/`) — built, not yet run on Windows. Finish validating once
   the client/server loop is proven.
 - **pktmon → pcap converter** — our own script (see `docs/open-questions.md`); candidate for
