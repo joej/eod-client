@@ -72,6 +72,12 @@ public partial class WorldView
             case "/resetcamera":
                 ResetCameraHome();
                 return true;
+            case "/qbind":
+                QbindCommand(words);
+                return true;
+            case "/qunbind":
+                QunbindCommand(words);
+                return true;
             case "/macro":
                 MacroCommand(line);
                 return true;

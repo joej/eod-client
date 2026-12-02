@@ -784,7 +784,7 @@ public partial class WorldView : Node3D
                 GetViewport().GuiGetFocusOwner()?.ReleaseFocus();
             return;   // typing: don't drive the camera or trigger hotkeys while the box has focus
         }
-        if (QuickbarKey(@event))
+        if (QuickbindKey(@event) || QuickbarKey(@event))
         {
             GetViewport().SetInputAsHandled();
             return;

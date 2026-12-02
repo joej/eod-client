@@ -491,6 +491,31 @@ public static class ClientSettings
     private static string MacroSection(string character) => character.Length > 0 ? $"macros {character}" : "macros";
     private static string IgnoreSection(string character) => character.Length > 0 ? $"ignore {character}" : "ignore";
 
+    private static string QbindSection(string character) => character.Length > 0 ? $"qbinds {character}" : "qbinds";
+
+    /// <summary>A character's quickbinds: "bar.page.slot" → key with modifiers (Godot's keycode and modifier bits).</summary>
+    public static Dictionary<string, long> QuickbindsOf(string character)
+    {
+        ConfigFile cfg = Load();
+        string section = QbindSection(character);
+        var binds = new Dictionary<string, long>();
+        if (cfg.HasSection(section))
+            foreach (string key in cfg.GetSectionKeys(section))
+                binds[key] = cfg.GetValue(section, key).AsInt64();
+        return binds;
+    }
+
+    public static void SaveQuickbinds(string character, Dictionary<string, long> binds)
+    {
+        ConfigFile cfg = Load();
+        string section = QbindSection(character);
+        if (cfg.HasSection(section))
+            cfg.EraseSection(section);
+        foreach ((string slot, long key) in binds)
+            cfg.SetValue(section, slot, key);
+        cfg.Save(Path);
+    }
+
     /// <summary>A character's macros in order (retail: [Macros] Macro_0–99 = name,text in its ini).</summary>
     public static List<(string Name, string Text)> MacrosOf(string character)
     {
