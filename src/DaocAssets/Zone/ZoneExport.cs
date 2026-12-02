@@ -71,7 +71,9 @@ public static class ZoneExport
             if (zone.Text("zonejump.csv") is string csv)
             {
                 jumpPoints = ZoneJumps.Parse(csv, offsetX, offsetY);
-                if (ZoneLayout.IsCity(zone.Dat) || dungeon)
+                if (ZoneLayout.IsCity(zone.Dat))
+                    landing = CityLanding(csv, offsetX, offsetY, (ZoneLayout.CityOrigin.X, ZoneLayout.CityOrigin.Y));
+                else if (dungeon)
                     landing = CityLanding(csv, offsetX, offsetY);
             }
         }
@@ -243,7 +245,10 @@ public static class ZoneExport
     /// leads out of the city. The spot is the doorway's middle, 1 m above its floor (so a ray looking
     /// for the floor starts under the arch). Region-global; null if no row parses.
     /// </summary>
-    public static (float X, float Y, float Z)? CityLanding(string zoneJumpCsv, int offsetX, int offsetY)
+    /// <remarks>With <paramref name="inside"/> (region X, Y of a point inside, e.g. a city's origin) the spot steps
+    /// <see cref="LandingStep"/> units off the doorway line toward it: on the line itself any first step went through the
+    /// gate (Camelot, owner 2026-12-02). Without it (dungeons) the dungeon check moves the spot clear of the doorways.</remarks>
+    public static (float X, float Y, float Z)? CityLanding(string zoneJumpCsv, int offsetX, int offsetY, (float X, float Y)? inside = null)
     {
         foreach (string raw in zoneJumpCsv.Split('\n'))
         {
@@ -253,11 +258,28 @@ public static class ZoneExport
             bool ok = true;
             for (int k = 0; k < 6; k++)
                 ok &= float.TryParse(c[2 + k], NumberStyles.Float, CultureInfo.InvariantCulture, out v[k]);
-            if (ok)
-                return (offsetX + (v[0] + v[2]) / 2, offsetY + (v[1] + v[3]) / 2, v[4] + 40);
+            if (!ok)
+                continue;
+            float mx = offsetX + (v[0] + v[2]) / 2, my = offsetY + (v[1] + v[3]) / 2;
+            if (inside is { } p)
+            {
+                // The doorway's normal (perpendicular to x1,y1 → x2,y2), turned to face the inside point.
+                float dx = v[2] - v[0], dy = v[3] - v[1], len = MathF.Sqrt(dx * dx + dy * dy);
+                if (len > 0)
+                {
+                    float nx = -dy / len, ny = dx / len;
+                    if (nx * (p.X - mx) + ny * (p.Y - my) < 0)
+                        (nx, ny) = (-nx, -ny);
+                    (mx, my) = (mx + nx * LandingStep, my + ny * LandingStep);
+                }
+            }
+            return (mx, my, v[4] + 40);
         }
         return null;
     }
+
+    /// <summary>How far inside a city's gate its landing spot is, region units.</summary>
+    public const float LandingStep = 200;
 
     /// <summary>
     /// A placement's height: the terrain under it (<paramref name="groundAt"/>, zone-local X and Y) when

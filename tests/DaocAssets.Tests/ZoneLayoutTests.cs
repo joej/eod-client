@@ -104,6 +104,17 @@ public sealed class ZoneLayoutTests
     }
 
     [Fact]
+    public void ACitysLandingStepsOffTheGateTowardTheInside()
+    {
+        // On the gate line any step zoned out (Camelot, 2026-12-02): 200 units in, toward the city's origin (west here),
+        // whichever way the doorway's ends are listed.
+        string gates = "1,CamHills,24438,24220,24438,24369,8000,8160,5\n";
+        string reversed = "1,CamHills,24438,24369,24438,24220,8000,8160,5\n";
+        foreach (string g in new[] { gates, reversed })
+            Assert.Equal((32430f, 32486.5f, 8040f), ZoneExport.CityLanding(g, 8192, 8192, (32000f, 32000f)));
+    }
+
+    [Fact]
     public void PiecesAtTheZoneOriginKeepTheirHeightOthersAtZeroStandOnTheGround()
     {
         // Zone offset (8192, 16384); the ground is 500 everywhere. Cothrom Gorge's cliff pieces are
