@@ -230,8 +230,8 @@ Interface additions the classic client doesn't have, off in Classic.
   - **Optional sound pack (Insomniax, 2002):** an installer checkbox downloads it from SourceForge; the converter checks
     the file's SHA-256, never runs its setup program (it opens as an archive) and reads its sounds and sound tables as an
     overlay on the classic numbering. The client then offers it as a sound set.
-  - **Default sound set: Current** until a complete classic set exists. Insomniax is the default only when the player
-    asked the installer to fetch it.
+  - **Default sound set:** Classic where the classic set was built (it needs a 2004 install; ours plays 51,901 of 51,908
+    zone sound lines), otherwise Current. Insomniax is the default only when the player asked the installer to fetch it.
 - **EoD Launcher** (`tools/Launcher/`) — built, not yet run on Windows. Finish validating once
   the client/server loop is proven.
 - **pktmon → pcap converter** — our own script (see `docs/open-questions.md`); candidate for
