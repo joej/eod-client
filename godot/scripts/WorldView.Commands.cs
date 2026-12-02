@@ -25,6 +25,11 @@ public partial class WorldView
     {
         string[] words = line.Split(' ', System.StringSplitOptions.RemoveEmptyEntries);
         string word = words[0].ToLowerInvariant();
+        if (word.StartsWith("/mbuy"))   // prefix-matched too (commands note)
+        {
+            MbuyCommand(word, words);
+            return true;
+        }
         if (word.StartsWith("/qbar"))   // one of the few prefix-matched commands: /qbar3 = page 3 (daoc-re, commands note)
         {
             QbarCommand(word, words);

@@ -16,8 +16,8 @@
 //     the merchant. Closing sends nothing.
 // Ours: the colour of an unusable row (retail's isn't known: grey); a row's tooltip (level, price); pages from an
 // earlier merchant are dropped when another's arrive (retail keeps its table); Esc closes it; BUY with nothing selected
-// does nothing (retail then sends the previous page's last slot, a bug). Not built: /mbuy (a merchant item on the
-// cursor), delving a merchant item (0xD8 type 4), double click and drag (not known from retail's code).
+// does nothing (retail then sends the previous page's last slot, a bug). /mbuy N buys N of the selected row (retail: the item
+// on the cursor). Not built: delving a merchant item (0xD8 type 4), double click and drag (not known from retail's code).
 
 using System.Linq;
 using DaocProtocol.Packets;
@@ -229,18 +229,46 @@ public partial class WorldView
             AskYesNo("You cannot use this item.\nDo you really wish to buy it?", () => BuyNow(item));
     }
 
-    private void BuyNow(MerchantItem item)
+    private void BuyNow(MerchantItem item, int? quantity = null)
     {
         if (_session is not { } session || MerchantLocked())
             return;
         var slot = (ushort)(_merchantShown * MerchantPage.ItemsPerPage + item.Index);
-        (byte count, byte type) = ((byte)_merchantQty, _merchantType);
+        (byte count, byte type) = ((byte)(quantity ?? _merchantQty), _merchantType);
         _ = Send(() => session.BuyAsync(slot, count, type), "buy");
-        if (_merchantKeepQty is not { ButtonPressed: true })
+        if (quantity is null && _merchantKeepQty is not { ButtonPressed: true })
         {
             _merchantQty = 1;
             ShowMerchantQuantity();
         }
+    }
+
+    // /mbuy N (matched by prefix: "/mbuy5" too): N (1–100) of the merchant item on the cursor, with retail's lines. Ours: the
+    // row selected in the open merchant window stands for the cursor (we don't carry items on the cursor yet); an item
+    // you can't use asks first, as BUY does.
+    private void MbuyCommand(string word, string[] words)
+    {
+        string number = word.Length > 5 ? word[5..] : words.Length > 1 ? words[1] : "";
+        if (!int.TryParse(number, out int n) || n < 1)
+        {
+            Reply("Use: /mbuy # (while holding a merchant item on your cursor)");
+            return;
+        }
+        if (_merchantWindow is not { Visible: true } || SelectedMerchantItem() is not MerchantItem item)
+        {
+            Reply("You must have a merchant item on your cursor to /mbuy something.");
+            return;
+        }
+        if (n > 100)
+        {
+            Reply("You may only buy up to 100 items at a time.");
+            return;
+        }
+        GD.Print($"[merchant] /mbuy {n} of {item.Name}");
+        if (item.CanUse)
+            BuyNow(item, n);
+        else
+            AskYesNo("You cannot use this item.\nDo you really wish to buy it?", () => BuyNow(item, n));
     }
 
     // SELL, and the Sell key (Shift+S) with or without the window: the item selected in the inventory.
