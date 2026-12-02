@@ -6,7 +6,9 @@
 // 2026-11-17, from the client's code: at load it renames each door node "door" + zone (3) + room (4) + n (2) and a
 // click sends those 9 digits). Both of OpenDAoC's dungeon door rows fit: Hibernia's Darkspire 98000001 (room 0,
 // darkspire_01's door001) and Galladoria 191000501 (room 5, ROOTRoom03's door001H). A name of exactly 13 characters,
-// "door" + 9 digits, is an id of its own.
+// "door" + 9 digits, is an id of its own. An outdoor fixture's doors follow the same rule with the fixture's Unique Id
+// (fixtures.csv column 14) in place of the room (daoc-re RE/80; OpenDAoC agrees: Cotswold's tavern, Unique Id 5, has
+// doors 502–505 in its table, and retail's click on its door001 sent 501, seen live 2026-12-02).
 // Written per zone as doors.csv: id, the zone.csv row the door's model is placed on, the door's node, and that
 // placement's position; the client plays the door's animation (GltfExporter's door parts) when 0x99 arrives.
 

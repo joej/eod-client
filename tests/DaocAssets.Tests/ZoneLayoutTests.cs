@@ -43,6 +43,21 @@ public sealed class ZoneLayoutTests
     }
 
     [Fact]
+    public void UniqueIdComesFromColumn14()
+    {
+        // Rows as in Camelot Hills' fixtures.csv: Cotswold's tavern (ID 5, Unique Id 5) and a bind stone whose Unique Id
+        // differs from its ID; a short row has none.
+        const string rows = "Fixtures,,,,,,,\n" +
+            "ID,NIF #,Textual Name,X,Y,Z,A,Scale,Collide,Radius,Animate,Ground,Flip,Cave, Unique Id\n" +
+            "5,407,Tavern,10529,27545,2360,180,100,1,0,0,0,0,0,5\n" +
+            "1494,407,Bindstone,11545,28287,0,315,100,1,0,0,0,0,0,1511\n" +
+            "7,407,Short,1,1,1,0,100\n";
+        ZoneLayout layout = ZoneLayout.Parse(Nifs, rows, 0, 0);
+        Assert.Equal(new[] { 5, 1511, -1 }, layout.Fixtures.Select(f => f.UniqueId));
+        Assert.Equal(501u, DungeonDoors.Id(0, layout.Fixtures[0].UniqueId, "door001"));   // retail's click on the tavern door
+    }
+
+    [Fact]
     public void ScaleIsPerCentConvertedToRatio()
     {
         ZoneLayout layout = ZoneLayout.Parse(Nifs, Fixtures, 0, 0);

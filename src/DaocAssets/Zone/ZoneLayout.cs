@@ -25,7 +25,8 @@ public readonly record struct ZoneFixture(
     int Collide = 1,        // the "Collide" column: 0 = not solid (the client makes it solid only when set; daoc-re RE/69)
     float Tilt = 0,         // the "3D Angle" (radians) about (AxisX, AxisY, AxisZ), zone frame, when the axis isn't vertical:
     float AxisX = 0, float AxisY = 0, float AxisZ = 0,    // retail turns the object that way INSTEAD of by AngleDeg
-    int Room = -1);         // a dungeon's room (DungeonLayout): the room itself, or the room a prop is in (its doors' ids)
+    int Room = -1,          // a dungeon's room (DungeonLayout): the room itself, or the room a prop is in (its doors' ids)
+    int UniqueId = -1);     // an outdoor fixture's "Unique Id" column (its doors' ids: zone × 1,000,000 + this × 100 + n)
 
 /// <summary>A zone's static-object layout: the fixtures and the distinct models they reference.</summary>
 public sealed class ZoneLayout
@@ -86,11 +87,13 @@ public sealed class ZoneLayout
                 && TryFloat(cols[17], out float ay) && TryFloat(cols[18], out float az)
                 && (Math.Abs(ax) > 1e-6f || Math.Abs(ay) > 1e-6f || Math.Abs(az) > 1e-6f))
                 (tilt, axX, axY, axZ) = (th, ax, ay, az);
+            // Column 14, Unique Id: names the fixture's doors (daoc-re RE/80). Usually equal to ID (column 0), not always.
+            int unique = cols.Length > 14 && int.TryParse(cols[14].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int u) ? u : -1;
             fixtures.Add(new ZoneFixture(
                 model.Name, model.Label,
                 x + offsetX, y + offsetY, z,
                 ((angle % 360) + 360) % 360,
-                scale, onGround, collide, tilt, axX, axY, axZ));
+                scale, onGround, collide, tilt, axX, axY, axZ, UniqueId: unique));
         }
 
         return new ZoneLayout { Fixtures = fixtures };

@@ -156,20 +156,22 @@ public static class ZoneExport
         var sb = new StringBuilder();
         sb.Append("glb,x,y,z,angle,scale,collide,tilt,axisx,axisy,axisz\n");
         int placed = 0;
-        // A dungeon's doors (DungeonDoors): each door of each placed room or prop, by the row it is placed on.
+        // Doors (DungeonDoors): each door of each placed dungeon room or prop, or outdoor fixture, by the row it is placed on.
+        // A dungeon numbers them by room, an outdoor zone by the fixture's Unique Id; a city's buildings aren't numbered yet.
         var doors = new List<DungeonDoor>();
         var doorsOf = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase);
-        int zoneNumber = dungeon ? int.Parse(DungeonScope(zoneDatMpk)[4..], CultureInfo.InvariantCulture) : 0;
+        int zoneNumber = int.TryParse(DungeonScope(zoneDatMpk).AsSpan(4), NumberStyles.Integer, CultureInfo.InvariantCulture, out int zn) ? zn : -1;
         foreach (ZoneFixture f in layout.Fixtures)
         {
             if (!glbByNif.TryGetValue(f.NifName, out string? glb))
                 continue;
-            if (dungeon && f.Room >= 0)
+            int doorGroup = dungeon ? f.Room : f.UniqueId;
+            if (doorGroup >= 0 && zoneNumber >= 0)
             {
                 if (!doorsOf.TryGetValue(glb, out IReadOnlyList<string>? names))
                     doorsOf[glb] = names = DungeonDoors.InGlb(pathByGlb[glb]);
                 foreach (string door in names)
-                    if (DungeonDoors.Id(zoneNumber, f.Room, door) is uint id)
+                    if (DungeonDoors.Id(zoneNumber, doorGroup, door) is uint id)
                         doors.Add(new DungeonDoor(id, placed, door, f.X, f.Y, f.Z));
             }
             sb.Append(glb).Append(',')
