@@ -4,11 +4,18 @@
 
 internal static partial class Cli
 {
-    // nifinfo <model.nif>: what the converter reads from one model: meshes (shape name, texture,
-    // skinned or not, helper), the skeleton, and for skinned 10.1 files the bind-pose check.
+    // nifinfo <model.nif> [--nodes]: what the converter reads from one model: meshes (shape name, texture,
+    // skinned or not, helper), the skeleton, and for skinned 10.1 files the bind-pose check; --nodes: every named node and
+    // where it sits in the model; --nodes-only: just those (for marker models without geometry).
     private static int NifInfo(string nifPath)
     {
         byte[] bytes = DaocAssets.InstallFiles.ReadAllBytes(nifPath);
+        if (Environment.GetCommandLineArgs().Contains("--nodes-only"))
+        {
+            foreach ((string name, System.Numerics.Matrix4x4 w) in NifFile.ReadNodes(bytes).OrderBy(n => n.Key, StringComparer.OrdinalIgnoreCase))
+                Console.WriteLine(FormattableString.Invariant($"  node {name,-28} at ({w.M41:F1}, {w.M42:F1}, {w.M43:F1})"));
+            return 0;
+        }
         try
         {
             // Its patch files beside it (<stem>_p00.nif, …, stopping at the first gap), merged as the client does.
@@ -31,6 +38,9 @@ internal static partial class Cli
                     I($"decl {p.Declination:0.##}±{p.DeclinationVariation:0.##} max {p.MaxParticles} box ({p.StartRandom.X:0},{p.StartRandom.Y:0},{p.StartRandom.Z:0}) ") +
                     I($"emit {p.EmitStart:0.##}-{p.EmitStop:0.##} flags 0x{p.ControllerFlags:X}/0x{p.EmitFlags:X} ") +
                     $"[{string.Join(", ", p.Modifiers.Select(m => m.GetType().Name.Replace("NifParticle", "")))}]");
+            if (Environment.GetCommandLineArgs().Contains("--nodes"))
+                foreach ((string name, System.Numerics.Matrix4x4 w) in model.NodeWorlds.OrderBy(n => n.Key, StringComparer.OrdinalIgnoreCase))
+                    Console.WriteLine(I($"  node {name,-28} at ({w.M41:F1}, {w.M42:F1}, {w.M43:F1})"));
             for (int j = 0; j < model.Joints.Count; j++)
             {
                 NifJoint joint = model.Joints[j];

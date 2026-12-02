@@ -539,6 +539,23 @@ the marker's size and blend, and the exact /groundset geometry (ours: along the 
   Checked 2026-11-30 against our server with a 0x88 the server sent for an NPC: window, name, health and stance shown,
   commands sent and accepted (no pet, so no effect).
 
+### Keep hookpoints
+
+```
+C→S 0x6F KeepComponentInteract   u16 BE keep, component, response (0 info → 0x61, 1 hookpoints → 0x65, 2 a store → 0x65 + 0x63), hookpoint
+S→C 0x65 hookpoints              u16 BE keep, component, u8 count, u8 selected, count × u8 free hookpoint ids (sorted)
+S→C 0x63 store (1.127)           u8 count, 0, 1, 1, 1, u16 LE keep, component, hookpoint; per row u8 index, 6 item bytes,
+                                 u16 LE weight, u32 LE price (gold), u16 LE icon, u32 LE length + name + NUL
+C→S 0x64 BuyHookpoint            u16 BE keep, component, hookpoint, row, u8 currency (1 gold, 2 bounty points), 3 unread bytes
+```
+
+Hookpoint ids by type: combatant 1–31, amenity 33+, small siege 65+, large siege 97+, oil 129+, siege tower 161+. The
+retail client: Shift+left-click on a keep piece sends 0x6F response 1, then a marker stands at each free hookpoint (the
+nodes `!hp_<type>_NN` of the piece's `<model>_hookpoints` model, hung under its `collisionswitch` node and turned about
+that node's place: R·(p − T) + T; id = type base + NN); a right click on a marker sends response 2; one 0x6F a second.
+Those points match OpenDAoC's `keephookpoint` rows exactly (main keep, 18 of 18). *Checked offline only*: our server has
+no New Frontiers keep components.
+
 ### The Community window (0xAF type 100)
 
 0xAF lines of type 100 are never chat: they fill the Community ("Social") window. Each is comma-separated, the first field a

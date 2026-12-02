@@ -129,7 +129,7 @@ public partial class WorldView : Node3D
     private const uint WallLayer = 1 << 4;     // collision layer 5: the models' collision volumes (eodcollide_), for walking into
     // Not a floor, nothing the camera pulls in off, nothing that hides a pick: creatures' pick shapes, water, and the
     // invisible collision volumes (only the character's movement meets those: WorldView.Walls).
-    private const uint NotSolid = EntityLayer | WaterLayer | WallLayer | ClimbLayer;
+    private const uint NotSolid = EntityLayer | WaterLayer | WallLayer | ClimbLayer | MarkerLayer;
     // Free-fly debug camera speed in Godot units/second (hold Shift to move faster).
     private int _packets;
     private int _pings;
@@ -489,6 +489,8 @@ public partial class WorldView : Node3D
         _bridge.TradeWindowArrived += OnTradeWindow;
         _bridge.PetWindowArrived += OnPetWindow;
         _bridge.SiegeWindowArrived += OnSiegeWindow;
+        _bridge.KeepHookpointsArrived += OnKeepHookpoints;
+        _bridge.HookpointStoreArrived += OnHookpointStore;
         _bridge.SiegeAnimationArrived += OnSiegeAnimation;
         _bridge.QuestWindowArrived += ShowQuestWindow;
         _bridge.QuestEntryArrived += OnQuestEntry;
@@ -567,6 +569,7 @@ public partial class WorldView : Node3D
         BuildPetWindow(overlay);
         BuildSiegeWindow(overlay);
         BuildSocialWindow(overlay);
+        BuildStoreWindow(overlay);
         BuildEffectWindows(overlay);
         BuildElementWindows(overlay);
         _builtScale = UiScale;
@@ -1125,6 +1128,10 @@ public partial class WorldView : Node3D
             {
                 // placement was armed: the click set the ground target (WorldView.GroundTarget)
             }
+            else if (HookpointClick(click))
+            {
+                // Shift on a keep piece: its hookpoints were asked for (WorldView.Hookpoints)
+            }
             else
             // A creature or player under the cursor is targeted; empty ground or scenery clears the target (retail), and
             // the dev inspect readout describes what was hit.
@@ -1149,6 +1156,8 @@ public partial class WorldView : Node3D
         if (_pendingInteract is Vector2 at)
         {
             _pendingInteract = null;
+            if (HookpointInteract(at))
+                return;   // a hookpoint marker: its store (WorldView.Hookpoints)
             // Retail: a right click on a player does nothing; on an NPC or object it targets and interacts, once a second.
             if (PickEntity(at) is ushort other && !(_entities.TryGetValue(other, out Entity? oe) && oe.IsPlayer))
             {

@@ -56,7 +56,8 @@ internal static partial class Cli
             types = DaocAssets.Keeps.KeepPieces.Parse(Text("fr_tiers.csv"), Text("fr_pieces.csv"));
             materials = DaocAssets.Keeps.KeepMaterials.Parse(Text("fr_materials.csv"), Text("fr_textures.csv"));
         }
-        var library = new AssetLibrary(AssetIndex.Load(indexPath), libDir).Scoped("keeps", KeepFolders);
+        AssetIndex index = AssetIndex.Load(indexPath);
+        var library = new AssetLibrary(index, libDir).Scoped("keeps", KeepFolders);
         string modelsDir = Path.Combine(libDir, "models");
         var stems = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
         int absent = 0, failed = 0;
@@ -98,12 +99,59 @@ internal static partial class Cli
             }
         }
         File.WriteAllText(Path.Combine(outDir, "materials.csv"), materials.ToCsv());
+        int hookRows = WriteHookpoints(index, stems, Path.Combine(outDir, "hookpoints.csv"));
         // The damage overlays by damage state (fr_textures' Damage column: 1 broken … 4 lightly damaged).
         File.WriteAllText(Path.Combine(outDir, "damage.csv"), "state,texture\n" + string.Concat(materials.DamageOverlays
             .OrderBy(d => d.Key).Select(d => $"{d.Key},{d.Value}\n")));
         Console.WriteLine($"keepmodels: {materials.Materials.Count} materials ({materials.GroupWidth} textures a group in this install's table), " +
             $"{copied} textures copied, {missing} missing");
         Console.WriteLine($"keepmodels: {types.Count} component types, {rows} type/tier models ({stems.Count} files: {absent} not in the install, {failed} failed)");
+        Console.WriteLine($"keepmodels: {hookRows} hookpoints");
         return 0;
+    }
+
+    // A keep piece's hookpoints: the nodes "!hp_<type>_NN" of its "<file>_hookpoints" model, which the client hangs under the
+    // piece's "collisionswitch" node, turned about that node's place: R·(p − T) + T (keep-hookpoint note; matches the
+    // server's keephookpoint rows). The id is the type's base plus NN (the server's
+    // ranges: combatant 0, amenity 0x20, small siege 0x40, large siege 0x60, oil 0x80, siege tower 0xA0). Written as
+    // glb,id,type,x,y,z in the piece model's glTF space (Y up, metres). Types without a known base (healer) are skipped.
+    private static readonly Dictionary<string, int> HookpointBase = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["combatant"] = 0, ["amenity"] = 0x20, ["small_siege"] = 0x40, ["large_siege"] = 0x60, ["oil"] = 0x80, ["siege_tower"] = 0xA0, ["seigetower"] = 0xA0,
+    };
+
+    private static int WriteHookpoints(AssetIndex index, Dictionary<string, string?> stems, string path)
+    {
+        var csv = new System.Text.StringBuilder("glb,id,type,x,y,z\n");
+        int rows = 0;
+        var unknown = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach ((string file, string? stem) in stems.OrderBy(s => s.Key, StringComparer.OrdinalIgnoreCase))
+        {
+            if (stem is null || index.Read(file + "_hookpoints.nif", KeepFolders) is not byte[] hp)
+                continue;
+            System.Numerics.Matrix4x4 cs = System.Numerics.Matrix4x4.Identity;
+            if (index.Read(file + ".nif", KeepFolders) is byte[] piece && NifFile.ReadNodes(piece).TryGetValue("collisionswitch", out var c))
+                cs = c;
+            foreach ((string name, System.Numerics.Matrix4x4 w) in NifFile.ReadNodes(hp).OrderBy(n => n.Key, StringComparer.Ordinal))
+            {
+                var m = System.Text.RegularExpressions.Regex.Match(name, @"^!hp_([a-z_]+?)_(\d+)$");
+                if (!m.Success)
+                    continue;
+                if (!HookpointBase.TryGetValue(m.Groups[1].Value, out int typeBase))
+                {
+                    unknown.Add(m.Groups[1].Value);
+                    continue;
+                }
+                // The points are in the piece's own space; the node turns them about its own place T: R·(p − T) + T.
+                System.Numerics.Vector3 local = System.Numerics.Vector3.Transform(w.Translation - cs.Translation, cs);
+                System.Numerics.Vector3 at = System.Numerics.Vector3.Transform(local, GltfExporter.NifToGltfMatrix);
+                csv.Append(FormattableString.Invariant($"{stem},{typeBase + int.Parse(m.Groups[2].Value)},{m.Groups[1].Value},{at.X:0.###},{at.Y:0.###},{at.Z:0.###}\n"));
+                rows++;
+            }
+        }
+        if (unknown.Count > 0)
+            Console.Error.WriteLine($"  hookpoints: no id range known for {string.Join(", ", unknown)} (skipped)");
+        File.WriteAllText(path, csv.ToString());
+        return rows;
     }
 }

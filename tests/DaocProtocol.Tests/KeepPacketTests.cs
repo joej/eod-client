@@ -16,6 +16,14 @@ public class KeepPacketTests
     }
 
     [Fact]
+    public void ABuyIsAsTheServerReadsIt()
+    {
+        // BuyHookPointHandler: keep, component, hookpoint, row (u16 BE each), currency, then 3 bytes it skips.
+        Assert.Equal(new byte[] { 0, 9, 0, 2, 0, 0x41, 0, 3, 1, 0, 0, 0 },
+            BuyHookpoint.Payload(9, 2, 0x41, 3, BuyHookpoint.Gold));
+    }
+
+    [Fact]
     public void HookpointsListTheFreeIds()
     {
         // PacketLib170.SendKeepComponentHookPoint: keep 9, component 2, 3 free, selected 0, ids 1, 0x41, 0x81.

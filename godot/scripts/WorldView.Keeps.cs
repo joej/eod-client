@@ -238,6 +238,8 @@ public partial class WorldView
         var node = (Node3D)template.Duplicate();
         node.Name = $"keep{c.KeepId}_{c.ComponentId}";
         node.SetMeta("glb", glb);
+        node.SetMeta("keep_id", (int)c.KeepId);         // for Shift+click (WorldView.Hookpoints)
+        node.SetMeta("component_id", (int)c.ComponentId);
         bool climbable = (c.Flags & KeepComponentInfo.Climbable) != 0;
         int damage = KeepLayout.DamageState((c.Flags & KeepComponentInfo.Broken) != 0, c.KeepId, c.Health);
         bool broken = damage == 1;

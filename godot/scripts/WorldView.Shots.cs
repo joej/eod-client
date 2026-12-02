@@ -350,6 +350,9 @@ public partial class WorldView
             double socialAt = so + 2 < args.Length && double.TryParse(args[so + 2], System.Globalization.CultureInfo.InvariantCulture, out double sAt) ? sAt : 6;
             GetTree().CreateTimer(socialAt).Timeout += () => OpenSocial(tab);
         }
+        // --hookpoint-demo (offline, with --keeps): a keep piece's hookpoint markers and a made-up store.
+        if (System.Array.IndexOf(args, "--hookpoint-demo") >= 0)
+            GetTree().CreateTimer(8).Timeout += HookpointDemo;
         // --social-demo (offline): the Community window with made-up lines (layout check only).
         if (System.Array.IndexOf(args, "--social-demo") >= 0)
             GetTree().CreateTimer(3).Timeout += SocialDemo;

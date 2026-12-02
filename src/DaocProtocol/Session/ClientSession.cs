@@ -851,6 +851,21 @@ public sealed class ClientSession(DaocConnection connection, ClientVersion? vers
         return connection.SendAsync(PetCommand.Code, PetCommand.Payload(aggression, walk, command), cancellationToken);
     }
 
+    /// <summary>C→S 0x6F: about a keep component (<see cref="KeepComponentInteract"/>: info, its hookpoints, one hookpoint's store).</summary>
+    public Task KeepComponentInteractAsync(ushort keepId, ushort componentId, ushort response, ushort hookpoint = 0, CancellationToken cancellationToken = default)
+    {
+        Require(SessionState.InWorld);
+        return connection.SendAsync(KeepComponentInteract.Code, KeepComponentInteract.Payload(keepId, componentId, response, hookpoint), cancellationToken);
+    }
+
+    /// <summary>C→S 0x64: buys a hookpoint store's row (a guard, siege weapon or oil).</summary>
+    public Task BuyHookpointAsync(ushort keepId, ushort componentId, ushort hookpoint, ushort row, byte currency = BuyHookpoint.Gold,
+        CancellationToken cancellationToken = default)
+    {
+        Require(SessionState.InWorld);
+        return connection.SendAsync(BuyHookpoint.Code, BuyHookpoint.Payload(keepId, componentId, hookpoint, row, currency), cancellationToken);
+    }
+
     /// <summary>C→S 0xF5: a command to the siege weapon you control (<see cref="SiegeCommand"/>).</summary>
     public Task CommandSiegeAsync(byte command, byte ammoSlot = 0, CancellationToken cancellationToken = default)
     {

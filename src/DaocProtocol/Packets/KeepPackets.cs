@@ -3,8 +3,8 @@
 // Keep hookpoints (1.127): the client asks for a component's hookpoints and a hookpoint's store with C→S 0x6F; the
 // server answers with S→C 0x65 (the free hookpoints) and 0x63 (what can be bought there). Layouts from OpenDAoC-Core
 // (GPL-3.0): KeepComponentInteractHandler (0x6F), PacketLib170.SendKeepComponentHookPoint /
-// SendClearKeepComponentHookPoint (0x65), PacketLib1127.SendHookPointStore (0x63). Used by tools/DaocCli; the game
-// client has no keep windows yet.
+// SendClearKeepComponentHookPoint (0x65), PacketLib1127.SendHookPointStore (0x63). Used by tools/DaocCli and the game
+// client (WorldView.Hookpoints).
 
 namespace DaocProtocol.Packets;
 
@@ -37,6 +37,19 @@ public sealed record KeepHookpoints(ushort KeepId, ushort ComponentId, byte Sele
             free[i] = r.U8();
         return new KeepHookpoints(keep, component, selected, free);
     }
+}
+
+/// <summary>
+/// C→S 0x64 BuyHookpoint: keep id, component id, hookpoint id, the store row (all u16 BE), the currency (1 gold, 2 bounty
+/// points; OpenDAoC's HookPointItem.Invoke), 3 bytes the server skips. Which currency retail sends isn't known.
+/// </summary>
+public static class BuyHookpoint
+{
+    public const byte Code = 0x64;
+    public const byte Gold = 1, BountyPoints = 2;
+
+    public static byte[] Payload(ushort keepId, ushort componentId, ushort hookpoint, ushort row, byte currency) =>
+        new Net.PayloadWriter().U16BE(keepId).U16BE(componentId).U16BE(hookpoint).U16BE(row).U8(currency).U8(0).U8(0).U8(0).ToArray();
 }
 
 /// <summary>One thing a hookpoint sells (0x63 row).</summary>

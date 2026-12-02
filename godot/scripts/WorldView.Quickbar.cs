@@ -111,6 +111,7 @@ public partial class WorldView
         || (_petWindow?.Visible == true && _petWindow.GetGlobalRect().HasPoint(at))
         || (_siegeWindow?.Visible == true && _siegeWindow.GetGlobalRect().HasPoint(at))
         || (_socialWindow?.Visible == true && _socialWindow.GetGlobalRect().HasPoint(at))
+        || (_storeWindow?.Visible == true && _storeWindow.GetGlobalRect().HasPoint(at))
         || (_targetWindow?.Visible == true && _targetWindow.GetGlobalRect().HasPoint(at));
 
     // ----- what a slot holds -----
