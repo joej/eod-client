@@ -160,6 +160,27 @@ public partial class WorldView
             audio.Play(sound, at);
     }
 
+    // cc_weapons' activate and deactivate columns: drawing and sheathing ("2D, heard by 1st person only").
+    private const int WeaponActivate = 2, WeaponDeactivate = 22;
+
+    // Our weapons drawn or put away (attack mode on or off): the active weapon's draw or sheathe sound, right hand first.
+    // Retail plays it when a kill ends attack mode (heard live 2026-12-02).
+    private void WeaponModeSound(bool drawn)
+    {
+        if (Audio is not GameAudio audio || _soundSets is null)
+            return;
+        (byte? right, byte? left) = DaocProtocol.Packets.WornSlot.Active(PlayerActiveWeapons);
+        foreach (byte? slot in new[] { right, left })
+            if (slot is { } sl && PlayerWorn.FirstOrDefault(w => w.Slot == sl) is { Model: > 0 } item
+                && _soundSets.Weapon(item.Model) is { } weapon
+                && audio.Tables.Weapons.Get(weapon.Row, drawn ? WeaponActivate : WeaponDeactivate) is string sound)
+            {
+                audio.Play(sound);
+                GD.Print($"[sound] weapons {(drawn ? "drawn" : "put away")}: {sound}");
+                return;
+            }
+    }
+
     // S→C 0xBC's sounds; health is the defender's before this packet (null: unknown).
     private void CombatSound(CombatAnimation c, int? healthBefore)
     {

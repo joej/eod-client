@@ -577,6 +577,7 @@ public partial class WorldView
             return;
         _attacking = on;
         CombatMusic(on);
+        WeaponModeSound(on);
         GD.Print($"[world] attack mode {(on ? "on: weapons drawn" : "off: weapons put away")}");
         if (_ownFigure is not null && IsInstanceValid(_ownFigure))
             Regear(_ownFigure, PlayerModel, PlayerWorn, PlayerActiveWeapons, false, PlayerHoodUp, on);
