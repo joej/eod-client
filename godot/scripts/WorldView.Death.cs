@@ -39,6 +39,7 @@ public partial class WorldView
         _deathTimer = new Label { HorizontalAlignment = HorizontalAlignment.Center, Modulate = new Color(1, 1, 1, 0.75f) };
         box.AddChild(_deathTimer);
         _releaseButton = new Button { Text = "Release", FocusMode = Control.FocusModeEnum.None, SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter };
+        BoxButton(_releaseButton);
         _releaseButton.Pressed += Release;
         box.AddChild(_releaseButton);
         _deathPanel.AddChild(box);

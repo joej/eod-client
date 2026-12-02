@@ -63,10 +63,20 @@ public partial class WorldView
         close.Pressed += () => _mapWindow.Visible = false;
         _mapAreaSwitch = new Button { Text = "Zone", FocusMode = Control.FocusModeEnum.None, Visible = false };
         _mapAreaSwitch.Pressed += () => { _mapZoneChosen = !_mapZoneChosen; _mapShownZone = ushort.MaxValue; RefreshMap(); };
+        BoxButton(_mapAreaSwitch);
+        BoxButton(_mapSwitch);
+        BoxButton(close);
         top.AddChild(_mapTitle);
         top.AddChild(_mapAreaSwitch);
         top.AddChild(_mapSwitch);
         top.AddChild(close);
+        // Dragged by its title row, as retail's map window moves (owner 2026-12-02).
+        top.MouseFilter = Control.MouseFilterEnum.Stop;
+        top.GuiInput += e =>
+        {
+            if (e is InputEventMouseMotion { ButtonMask: MouseButtonMask.Left } m)
+                _mapWindow.Position += m.Relative;
+        };
         box.AddChild(top);
         var frame = new Control { CustomMinimumSize = new Vector2(MapSize, MapSize) };
         _mapPicture = new TextureRect
@@ -82,7 +92,7 @@ public partial class WorldView
         _mapDesc = new Label
         {
             AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(MapSize, 0),
-            Modulate = new Color(1, 1, 1, 0.75f), MaxLinesVisible = 4,
+            Modulate = new Color(1, 1, 1, 0.75f),   // whole: four lines cut Caer Stamford's off mid-sentence (owner 2026-12-02)
         };
         box.AddChild(_mapDesc);
         _mapWhere = new Label { Modulate = new Color(1, 1, 1, 0.75f) };

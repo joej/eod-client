@@ -251,6 +251,14 @@ public partial class WorldView
     private static void StyleButton(Button b, float s, Vector2 size)
     {
         b.AddThemeFontSizeOverride("font_size", Mathf.RoundToInt(8 * s));
+        BoxButton(b, 0);
+        FixSize(b, size * s);
+    }
+
+    // A button drawn as a box (fill, border, hover and pressed shades), so it reads as a button and not as text (owner
+    // 2026-12-02: the Release and map buttons looked like labels). <paramref name="pad"/>: text margin left and right.
+    private static void BoxButton(Button b, int pad = 8)
+    {
         b.AddThemeColorOverride("font_disabled_color", new Color(0.5f, 0.52f, 0.55f, 0.6f));
         foreach ((string state, float shade) in new[] { ("normal", 0.16f), ("hover", 0.24f), ("pressed", 0.10f), ("disabled", 0.08f) })
             b.AddThemeStyleboxOverride(state, new StyleBoxFlat
@@ -258,8 +266,8 @@ public partial class WorldView
                 BgColor = new Color(shade, shade + 0.02f, shade + 0.05f, 0.95f), BorderColor = new Color(0.55f, 0.85f, 1f, 0.3f),
                 BorderWidthLeft = 1, BorderWidthTop = 1, BorderWidthRight = 1, BorderWidthBottom = 1,
                 CornerRadiusTopLeft = 2, CornerRadiusTopRight = 2, CornerRadiusBottomLeft = 2, CornerRadiusBottomRight = 2,
+                ContentMarginLeft = pad, ContentMarginRight = pad, ContentMarginTop = pad / 4f, ContentMarginBottom = pad / 4f,
             });
-        FixSize(b, size * s);
     }
 
     private static T Styled<T>(T list, Control page, float s, Vector2 at, Vector2 size) where T : ItemList
