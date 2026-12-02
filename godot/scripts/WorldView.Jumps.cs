@@ -51,7 +51,9 @@ public partial class WorldView
             pane.AddChild(new Label3D
             {
                 Text = $"{j.Name} → zone point {j.ZonePoint}", Position = (a + b) / 2 + up + new Vector3(0, 0.5f, 0),
-                Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FontSize = 48, NoDepthTest = true,
+                // A debug label drawn through walls, so only within 150 m, as the zone-border labels (owner 2026-12-02: one
+                // showed through a Camelot wall from far off).
+                Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FontSize = 48, NoDepthTest = true, VisibilityRangeEnd = 150,
             });
             root.AddChild(pane);
         }
