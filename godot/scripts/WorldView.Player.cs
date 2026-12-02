@@ -463,6 +463,7 @@ public partial class WorldView
             GD.PrintErr($"[world] jump not applied: {e.Message}");
             return;
         }
+        ResetOnTransition("move by the server", tellServer: true);
         GD.Print($"[world] moved by the server to {moved.Zone.Name} (zone {moved.Zone.Id}) x {moved.Position.X:0} y {moved.Position.Y:0} z {moved.Position.Z:0}");
         // Another zone of the region: with streaming the zones there load around the new position; without
         // it (explicit zone files) the owner builds a view of that zone.

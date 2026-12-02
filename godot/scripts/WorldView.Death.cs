@@ -95,10 +95,8 @@ public partial class WorldView
         // Retail clears its target on death (C->S 0xB0 with 0).
         if (_target != 0)
             SetTarget(0);
-        (_autoRun, _walkTo) = (false, 0);
-        // Death ends attack mode. OpenDAoC stops the attack without a 0x74, so without this the attack key kept
-        // sending "stop" after a release and the stance never cleared (ours; retail's packet on death not known).
-        OnAttackModeChanged(false);
+        // Death ends attack mode (OpenDAoC stops the attack without a 0x74), auto-run, follow and open shop windows.
+        ResetOnTransition("death", tellServer: false);
         PlayOnce("death");
         StartDeathCamera();
         _releaseButton.Disabled = false;
@@ -118,6 +116,7 @@ public partial class WorldView
         _bodyClip = "";   // let the frame loop pick the idle again
         PlayBodyClip("idle");
         EndDeathCamera();
+        ResetOnTransition("revival", tellServer: false);
     }
 
     private void Release()

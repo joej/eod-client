@@ -527,6 +527,7 @@ public partial class WorldView : Node3D
         {
             _draining = false;   // what follows is the re-entry's, not ours
             _note = "   changing region…";
+            ResetOnTransition("region change", tellServer: true);
             RegionChanging?.Invoke(change.RegionId);
         };
         StartSound();
