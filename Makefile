@@ -258,13 +258,18 @@ $(TREES): $(CLIENT)/zones/trees/treemap.mpk $(A)/Zone/TreeMap.cs $(CLI_SRC) $(X)
 
 # --- maps: the zone and region map pictures and their layout (ui/maps), for the map window (M) -------------
 # --- sounds: the install's sound files, their tables, each zone's sounds.dat and zones.dat, copied (M12) ---------------
+# The classic and current sound sets (CLASSIC_CLIENT, CURRENT_CLIENT) are optional: an install that isn't there (an
+# unmounted share, a player with one install) is left out, not an error.
 SOUNDS := $(LIB)/sounds/.sounds.done
+# Tested in the shell: the paths may hold spaces ("Dark Age of Camelot"), which make's wildcard splits.
+HAVE_CLASSIC := $(if $(CLASSIC_CLIENT),$(shell test -f "$(CLASSIC_CLIENT)/sounds/sndfiles.csv" && echo 1))
+HAVE_CURRENT := $(if $(CURRENT_CLIENT),$(shell test -f "$(CURRENT_CLIENT)/sounds/cc_sounds.csv" && echo 1))
 .PHONY: sounds
 sounds: $(SOUNDS)
 $(SOUNDS): $(CLIENT)/sounds/cc_sounds.csv $(CLIENT)/zones/zones.mpk $(CLIENT)/gamedata.mpk $(wildcard $(A)/Sound/*.cs) $(CLI_SRC) $(X)/Cli.Sounds.cs $(X)/Cli.Loading.cs \
             $(if $(CLASSIC_CLIENT),$(wildcard $(CLASSIC_CLIENT)/sounds/sndfiles.csv)) $(if $(CURRENT_CLIENT),$(wildcard $(CURRENT_CLIENT)/sounds/cc_sounds.csv)) | $(TOOL)
 	@mkdir -p $(@D)
-	$(MPK) sounds $(CLIENT) --out $(@D) $(if $(CLASSIC_CLIENT),--classic "$(CLASSIC_CLIENT)") $(if $(CURRENT_CLIENT),--current "$(CURRENT_CLIENT)")
+	$(MPK) sounds $(CLIENT) --out $(@D) $(if $(HAVE_CLASSIC),--classic "$(CLASSIC_CLIENT)") $(if $(HAVE_CURRENT),--current "$(CURRENT_CLIENT)")
 	@touch $@
 
 MAPS := $(LIB)/maps/.maps.done

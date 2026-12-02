@@ -214,6 +214,14 @@ Interface additions the classic client doesn't have, off in Classic.
 
 ## Tooling
 
+- **A release, tested end to end on a clean machine.** Development runs read installs from wherever they are (a second
+  drive, a network share). A release has to work for a player with nothing but their own client install:
+  1. bundle the Godot client and the converter as a download (per platform), with no game files in it;
+  2. on a machine that has never built the project, point the converter at that player's one install and convert it
+     (time it, and check the library it makes against ours: zones, figures, sounds, maps, icons);
+  3. run the client from the bundle against a server and play the live-test route.
+  Optional sources (the classic and current sound sets, a second install) must be skipped cleanly when absent; the
+  sound step crashed on an unmounted share until 2026-12-02.
 - **EoD Launcher** (`tools/Launcher/`) — built, not yet run on Windows. Finish validating once
   the client/server loop is proven.
 - **pktmon → pcap converter** — our own script (see `docs/open-questions.md`); candidate for
