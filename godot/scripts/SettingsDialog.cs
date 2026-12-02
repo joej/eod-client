@@ -389,6 +389,26 @@ public partial class SettingsDialog : AcceptDialog
         };
         column.AddChild(xp);
 
+        // Spell Effect Icons: the effect grid's width and height, as retail's Game Options.
+        var iconsRow = new HBoxContainer();
+        iconsRow.AddChild(new Label { Text = "Spell Effect Icons", CustomMinimumSize = new Vector2(160, 0) });
+        foreach ((string label, System.Func<int> get, System.Action<int> set, int max) in new (string, System.Func<int>, System.Action<int>, int)[]
+        {
+            ("Width", () => ClientSettings.EffectColumns, v => ClientSettings.EffectColumns = v, 15),
+            ("Height", () => ClientSettings.EffectRows, v => ClientSettings.EffectRows = v, 8),
+        })
+        {
+            iconsRow.AddChild(new Label { Text = label });
+            var spin = new SpinBox { MinValue = 1, MaxValue = max, Step = 1, Value = get(), FocusMode = Control.FocusModeEnum.None };
+            spin.ValueChanged += v =>
+            {
+                set((int)v);
+                ClientSettings.NotifyChanged(display: false);
+            };
+            iconsRow.AddChild(spin);
+        }
+        column.AddChild(iconsRow);
+
         column.AddChild(new Label { Text = "Display Names" });
         var grid = new GridContainer { Columns = 2 };
         grid.AddThemeConstantOverride("h_separation", 30);

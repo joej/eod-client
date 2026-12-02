@@ -4,7 +4,8 @@
 // RE/97, 2026-11-24).
 // Effect icons (S→C 0x7F, built into the client, no skin XML):
 //   - slots 0–74, each a 32 x 32 icon; a grid of columns x rows (Options → Spell Effect Icons, default 10 x 4), slots past
-//     it hidden; slot order, oldest first (the default; the option's reverse order isn't built). At retail's default.ini
+//     it hidden; slot order, oldest first (the default; the option's reverse order isn't built). The grid size is a Game
+//     setting (Settings → Game), laid out again when it changes. At retail's default.ini
 //     place (SpellEffect=7,5).
 //   - each 0x7F changes only the slots it names (an empty name clears one) and restarts only their countdowns; with its
 //     redraw flag 0 nothing is redrawn (NetworkBridge).
@@ -13,7 +14,7 @@
 //     from 20 minutes.
 //   - Shift + right-click sends 0xF8 with the slot's tooltip id, buffs and debuffs alike, no confirmation.
 //   Ours: the tint colour (retail's isn't known), the name as a tooltip, nothing on a plain right-click, no mark for a
-//   negative effect (retail's isn't known), the grid size fixed at the default and not draggable.
+//   negative effect (retail's isn't known), the grid not draggable.
 // Concentration (S→C 0x75, ui/atlantis/concentration_window.xml, 128 x 104):
 //   - each 0x75 replaces the list (50 rows at most): the spell's icon and the name of whom the buff is on; 0x75 never
 //     opens the window. The yellow bar is 0xAD's concentration percent.
@@ -29,7 +30,8 @@ namespace EodClient;
 
 public partial class WorldView
 {
-    private const int EffectSlots = 75, EffectColumns = 10, EffectRows = 4;
+    private const int EffectSlots = 75;
+    private int EffectColumns = 10, EffectRows = 4;   // Settings → Game → Spell Effect Icons (ClientSettings)
     private HudWindow? _effectsWindow;
     private readonly EffectSlot?[] _effectSlots = new EffectSlot?[EffectSlots];
     private readonly Dictionary<byte, (EffectIcon Icon, double At)> _effectTimers = [];
@@ -55,14 +57,16 @@ public partial class WorldView
     {
         float s = UiScale;
         // Clicks between the icons go through to the world (ours: the grid isn't draggable).
+        (EffectColumns, EffectRows) = (ClientSettings.EffectColumns, ClientSettings.EffectRows);
         var w = new HudWindow("effects", new Vector2(EffectColumns, EffectRows) * 32, s, _ => new Vector2(7, 5))
         {
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
         w.AddThemeStyleboxOverride("panel", new StyleBoxEmpty());
-        for (int i = 0; i < EffectColumns * EffectRows; i++)
+        // All 75 slots exist; the grid size decides which show and where (LayoutEffects).
+        for (int i = 0; i < EffectSlots; i++)
         {
-            var slot = new EffectSlot(s) { Position = new Vector2(i % EffectColumns, i / EffectColumns) * 32 * s, Visible = false };
+            var slot = new EffectSlot(s) { Visible = false };
             int index = i;
             slot.Cancel = () => CancelEffect(index);
             _effectSlots[i] = slot;
@@ -70,6 +74,9 @@ public partial class WorldView
         }
         _effectsWindow = w;
         overlay.AddChild(w);
+        LayoutEffects();
+        ClientSettings.Changed += OnEffectGridSetting;
+        w.TreeExiting += () => ClientSettings.Changed -= OnEffectGridSetting;
         _effectTimers.Clear();
         ShowEffects();
         var tick = new Godot.Timer { WaitTime = 0.25, Autostart = true };
@@ -94,6 +101,32 @@ public partial class WorldView
         overlay.AddChild(c);
         ShowConcentration();
         BuildFriendsWindow(overlay);
+    }
+
+    private void OnEffectGridSetting(bool display)
+    {
+        (int c, int r) = (ClientSettings.EffectColumns, ClientSettings.EffectRows);
+        if ((c, r) == (EffectColumns, EffectRows))
+            return;
+        (EffectColumns, EffectRows) = (c, r);
+        LayoutEffects();
+        ShowEffects();
+    }
+
+    // Each slot's place in the grid, slot order across then down; slots past columns x rows hidden.
+    private void LayoutEffects()
+    {
+        if (_effectsWindow is not HudWindow w || !IsInstanceValid(w))
+            return;
+        float s = w.SkinScale;
+        w.Size = new Vector2(EffectColumns, EffectRows) * 32 * s;
+        for (int i = 0; i < EffectSlots; i++)
+            if (_effectSlots[i] is EffectSlot slot && IsInstanceValid(slot))
+            {
+                slot.Position = new Vector2(i % EffectColumns, i / EffectColumns) * 32 * s;
+                if (i >= EffectColumns * EffectRows)
+                    slot.Visible = false;
+            }
     }
 
     // The slots after a 0x7F: a slot whose entry is new restarts its countdown.

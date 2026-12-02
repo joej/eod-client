@@ -327,6 +327,20 @@ public static class ClientSettings
         set => Save("modern_lighting", value);
     }
 
+    /// <summary>Retail's Game Options → Spell Effect Icons: the icon grid's columns and rows (default 10 x 4; ours: 1–15
+    /// columns, 1–8 rows, retail's limits aren't known).</summary>
+    public static int EffectColumns
+    {
+        get => Mathf.Clamp(Load().GetValue("game", "effect_columns", 10).AsInt32(), 1, 15);
+        set => SaveIn("game", "effect_columns", Mathf.Clamp(value, 1, 15));
+    }
+
+    public static int EffectRows
+    {
+        get => Mathf.Clamp(Load().GetValue("game", "effect_rows", 4).AsInt32(), 1, 8);
+        set => SaveIn("game", "effect_rows", Mathf.Clamp(value, 1, 8));
+    }
+
     /// <summary>Modern echo: a zone's sounds.dat [reverb] on effects and ambience (caves, dungeons). Off by default: retail
     /// 1.127 plays caves dry on today's Windows (heard side by side in Rugnog's Haven, owner 2026-12-02; its reverb likely needs
     /// EAX hardware, inferred).</summary>
