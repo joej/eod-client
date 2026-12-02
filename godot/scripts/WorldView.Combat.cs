@@ -35,7 +35,10 @@ public partial class WorldView
             : _entities.TryGetValue(c.DefenderId, out Entity? was) ? was.Health : null;
         CombatSound(c, healthBefore);
         if (_entities.TryGetValue(c.DefenderId, out Entity? defender))
+        {
             defender.Health = c.DefenderHealth;
+            TargetDown(c.DefenderId, c.DefenderHealth);
+        }
         if (c.DefenderId == SelfId && c.AttackerId != 0)
         {
             _lastAttacker = c.AttackerId;

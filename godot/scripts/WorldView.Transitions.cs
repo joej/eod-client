@@ -21,7 +21,7 @@ public partial class WorldView
             // On death the server has already ended the attack (OpenDAoC sends no 0x74 then); elsewhere it may still
             // think we're attacking, and a stop is never refused.
             if (tellServer)
-                _ = SendAttack(false);
+                _ = SendAttack(false, byPlayer: false);
             else
                 OnAttackModeChanged(false);
         }

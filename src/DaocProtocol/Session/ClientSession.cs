@@ -933,10 +933,11 @@ public sealed class ClientSession(DaocConnection connection, ClientVersion? vers
     /// arrives with the other unprompted packets: that, not this request, says whether weapons are drawn
     /// (it refuses, e.g., melee with a bow readied, and ends attack mode itself).
     /// </summary>
-    public Task AttackAsync(bool start, CancellationToken cancellationToken = default)
+    /// <param name="byPlayer">False when the client stops by itself (the target died, a transition): 0x74's second byte.</param>
+    public Task AttackAsync(bool start, bool byPlayer = true, CancellationToken cancellationToken = default)
     {
         Require(SessionState.InWorld);
-        return connection.SendAsync(AttackRequest.Code, AttackRequest.Payload(start), cancellationToken);
+        return connection.SendAsync(AttackRequest.Code, AttackRequest.Payload(start, byPlayer), cancellationToken);
     }
 
     private void Require(SessionState state)

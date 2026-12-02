@@ -83,6 +83,7 @@ public partial class WorldView
         if (_entities.TryGetValue(u.ObjectId, out Entity? e))
         {
             e.Health = u.HealthPercent;
+            TargetDown(u.ObjectId, u.HealthPercent);
             // Retail sets an NPC's position as sent (no blend), then moves it itself until the next update: along its
             // heading at the sent speed, or straight to the sent destination, stopping there (daoc-re RE/77).
             if (_motionLog)
@@ -277,6 +278,8 @@ public partial class WorldView
             OnObjectRemoved(objectId);
             return;
         }
+        if (type == RemoveObject.WithDeathEffect)
+            TargetDown(objectId, 0);
         if (type == RemoveObject.WithDeathEffect && _entities.TryGetValue(objectId, out Entity? dying) && !dying.IsPlayer
             && dying.Node.Position.DistanceTo(_body.Position) <= CorpseMaxUnits * RegionMetresPerUnit)
         {
@@ -554,7 +557,7 @@ public partial class WorldView
     // Players' session ids (0xBA names a player by session, the rest by object id), from their 0x4B.
     private readonly Dictionary<ushort, ushort> _sessionObjects = new();
 
-    private async System.Threading.Tasks.Task SendAttack(bool start)
+    private async System.Threading.Tasks.Task SendAttack(bool start, bool byPlayer = true)
     {
         // Stopping takes effect at once: the server never refuses a stop, and our copy of the mode may have drifted from
         // the server's (it ends the attack on death without a 0x74). Starting waits for the server's 0x74: it can refuse
@@ -563,7 +566,7 @@ public partial class WorldView
             OnAttackModeChanged(start);
         if (_session is null)
             return;
-        try { await _session.AttackAsync(start); }
+        try { await _session.AttackAsync(start, byPlayer); }
         catch (System.Exception e) { AppendChat($"(could not send: {e.Message})", new Color(0.8f, 0.5f, 0.5f)); }
     }
 

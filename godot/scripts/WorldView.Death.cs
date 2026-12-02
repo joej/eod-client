@@ -63,6 +63,7 @@ public partial class WorldView
             {
                 DropEntity(e, true);
                 RestylePlate(d.VictimId);   // the dead colour; it stays the target (retail keeps it)
+                TargetDown(d.VictimId, 0);
             }
         };
         _bridge.PlayerRevived += r =>
@@ -126,6 +127,18 @@ public partial class WorldView
         _releaseButton.Disabled = true;
         _releaseButton.Text = "Releasing…";
         _ = Send(() => _session.ReleaseAsync(), "release");
+    }
+
+    // Retail puts the weapons away by itself when the target it attacks dies (seen live 2026-12-02): OpenDAoC sends no
+    // 0x74 then, and for an NPC no 0xAE either, only its health at 0 % (0xBC, 0xA1) and later the corpse's 0xA2. So the
+    // client stops, as "decided by the client" (0x74 second byte 1). Which of these signals retail reads isn't known (inferred).
+    private void TargetDown(ushort objectId, int healthPercent)
+    {
+        if (healthPercent == 0 && _attacking && objectId == _target)
+        {
+            GD.Print($"[world] target #{objectId} down: attack mode off");
+            _ = SendAttack(false, byPlayer: false);
+        }
     }
 
     // Another player falls (its Death clip, held) or gets up again.
