@@ -25,6 +25,12 @@ public partial class WorldView
             else
                 OnAttackModeChanged(false);
         }
+        else if (why == "region change")
+        {
+            // Retail plays the sheathe sound on a region change even with the weapons already away (heard live 2026-12-02,
+            // admin move region 1 → 27); attack mode ending plays it anyway (OnAttackModeChanged).
+            WeaponModeSound(false);
+        }
         Godot.GD.Print($"[world] reset on {why}{(wasAttacking ? " (attack mode off)" : "")}");
     }
 }
