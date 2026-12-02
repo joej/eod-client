@@ -76,4 +76,45 @@ public sealed class MapLayoutTests
         Assert.Equal((176f + 19f, 84f + 38f), MapLayout.OnRegionMap(albion, 0, 0.5f, 1f));
         Assert.Null(MapLayout.OnRegionMap(albion, 7, 0.5f, 0.5f));
     }
+
+    // areas.dat's own example layout: two breaches one above the other (zone 489's numbers).
+    private const string Areas = """
+        [zone489]
+        area_count=2
+        area0_left=0
+        area0_top=0
+        area0_z=25000
+        area0_width=27836
+        area0_height=27836
+        area0_depth=4000
+        area0_name=Balban's Breach
+        area1_left=0
+        area1_top=0
+        area1_z=13500
+        area1_width=27836
+        area1_height=27836
+        area1_depth=4000
+        area1_name=Nergal's Breach
+        [zone027]
+        area_count=1
+        area0_left=26000
+        area0_top=29600
+        area0_width=8192
+        area0_height=8192
+        area0_name=Caer Stamford
+        """;
+
+    [Fact]
+    public void AreasPickTheirPartOfTheZoneByPlaceAndHeight()
+    {
+        IReadOnlyDictionary<int, IReadOnlyList<MapArea>> areas = MapLayout.ParseAreas(Areas);
+        Assert.Equal("z489_01", areas[489][1].Picture);
+        Assert.True(areas[489][0].Contains(100, 100, 24000));
+        Assert.False(areas[489][0].Contains(100, 100, 12000));
+        Assert.True(areas[489][1].Contains(100, 100, 12000));
+        MapArea stamford = areas[27][0];
+        Assert.True(stamford.Contains(30000, 30000, 0));   // no ceiling: any height
+        Assert.False(stamford.Contains(20000, 30000, 0));
+        Assert.Equal((0.5f, 0.5f), stamford.AsMap().Fraction(26000 + 4096, 29600 + 4096, 65536, 65536));
+    }
 }

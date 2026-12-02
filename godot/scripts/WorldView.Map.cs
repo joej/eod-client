@@ -6,6 +6,10 @@
 // placed by regions.dat), with an arrow where you stand and which way you face, and the zone's description.
 // A click on either map runs you there (auto-run in a straight line, as a player would: the server sees
 // ordinary running); a movement key, Esc on the map or another click stops or changes it.
+// Areas (areas.dat): inside a city or dungeon with a map of its own (z<NNN>_<nn>.dds; a part of the zone, by place and,
+// for some, height), the zone view shows that map with the area's name and description. The region view shows the
+// region's description (regions.dat region_desc). Ours: the area map shown by itself when you are inside it, and the
+// Area/Zone button to switch (retail's choice of picture isn't known).
 
 using DaocAssets.Zone;
 using DaocProtocol.World;
@@ -28,6 +32,12 @@ public partial class WorldView
     private bool _mapRegion;                    // showing the region map (else the zone's)
     private IReadOnlyList<RegionMap>? _regionMaps;
     private ushort _mapShownZone = ushort.MaxValue;
+    private IReadOnlyDictionary<int, IReadOnlyList<MapArea>>? _mapAreas;
+    private IReadOnlyDictionary<int, string>? _regionDescs;
+    private MapArea? _mapArea;                  // the area whose map is shown (null: the zone's or region's)
+    private MapArea? _mapAreaHere;              // the area you are in, whether shown or not
+    private bool _mapZoneChosen;                // inside an area, the player switched to the zone map
+    private Button _mapAreaSwitch = null!;
 
     private string? MapsDir => _libraryPath is string lib && System.IO.File.Exists(System.IO.Path.Combine(lib, "maps", "regions.dat"))
         ? System.IO.Path.Combine(lib, "maps") : null;
@@ -51,7 +61,10 @@ public partial class WorldView
         _mapSwitch.Pressed += () => { _mapRegion = !_mapRegion; _mapShownZone = ushort.MaxValue; RefreshMap(); };
         var close = new Button { Text = "Close (M)", FocusMode = Control.FocusModeEnum.None };
         close.Pressed += () => _mapWindow.Visible = false;
+        _mapAreaSwitch = new Button { Text = "Zone", FocusMode = Control.FocusModeEnum.None, Visible = false };
+        _mapAreaSwitch.Pressed += () => { _mapZoneChosen = !_mapZoneChosen; _mapShownZone = ushort.MaxValue; RefreshMap(); };
         top.AddChild(_mapTitle);
+        top.AddChild(_mapAreaSwitch);
         top.AddChild(_mapSwitch);
         top.AddChild(close);
         box.AddChild(top);
@@ -104,12 +117,36 @@ public partial class WorldView
         if (!hasRegion)
             _mapRegion = false;
         _mapSwitch.Text = _mapRegion ? "Zone" : "Region";
-        string stem = _mapRegion ? $"r{region:D3}" : $"z{zone.Id:D3}";
+        _mapAreaHere = dir is null ? null : AreaHere(dir);
+        bool hasArea = !_mapRegion && _mapAreaHere is not null && System.IO.File.Exists(System.IO.Path.Combine(dir!, _mapAreaHere.Picture + ".dds"));
+        _mapArea = hasArea && !_mapZoneChosen ? _mapAreaHere : null;
+        _mapAreaSwitch.Visible = hasArea;
+        _mapAreaSwitch.Text = _mapArea is null ? "Area" : "Zone";
+        string stem = _mapArea?.Picture ?? (_mapRegion ? $"r{region:D3}" : $"z{zone.Id:D3}");
         _mapPicture.Texture = dir is null ? null : ModelTexturing.Load(stem, dir) ?? ModelTexturing.Load("no_map", dir);
-        _mapTitle.Text = _mapRegion ? RegionName(region) : $"{zone.Name} (zone {zone.Id})";
+        _mapTitle.Text = _mapArea is MapArea a ? (a.Name.Length > 0 ? a.Name : zone.Name) : _mapRegion ? RegionName(region) : $"{zone.Name} (zone {zone.Id})";
+        _regionDescs ??= dir is null ? new Dictionary<int, string>() : MapLayout.RegionDescriptions(
+            System.IO.File.ReadAllText(System.IO.Path.Combine(dir, "regions.dat"), System.Text.Encoding.Latin1));
         _mapDesc.Text = dir is null ? "No maps converted: run make maps."
+            : _mapArea is MapArea shown ? shown.Description
+            : _mapRegion ? _regionDescs.GetValueOrDefault(region, "")
             : layout?.Zones.FirstOrDefault(z => z.Zone == zone.Id)?.Description ?? "";
         _mapShownZone = zone.Id;
+        GD.Print($"[map] {stem}{(_mapArea is null ? "" : $" ({_mapArea.Name})")}");
+    }
+
+    // The area of the zone you stand in (areas.dat), or null.
+    private MapArea? AreaHere(string dir)
+    {
+        if (_mapAreas is null)
+        {
+            string path = System.IO.Path.Combine(dir, "areas.dat");
+            _mapAreas = System.IO.File.Exists(path) ? MapLayout.ParseAreas(System.IO.File.ReadAllText(path, System.Text.Encoding.Latin1))
+                : new Dictionary<int, IReadOnlyList<MapArea>>();
+        }
+        Zone zone = _world.Zone;
+        (float x, float y, float z) = ToRegion(_body.Position);
+        return _mapAreas.TryGetValue(zone.Id, out var list) ? list.FirstOrDefault(a => a.Contains(x - zone.X, y - zone.Y, z)) : null;
     }
 
     // The region's name as the install has it (loading.dat, converted by `make loading`: "Albion"), else its number.
@@ -127,8 +164,11 @@ public partial class WorldView
     {
         if (!_mapWindow.Visible)
             return;
-        if (_mapShownZone != _world.Zone.Id)
+        if (_mapShownZone != _world.Zone.Id || (!_mapRegion && MapsDir is string d && AreaHere(d) != _mapAreaHere))
+        {
+            _mapZoneChosen = false;   // a new zone or area shows its own map again
             RefreshMap();
+        }
         (float x, float y, _) = ToRegion(_body.Position);
         _mapMarks.Player = MapPixel(x, y);
         // Where the arrow is, in numbers, for checking it against the picture.
@@ -149,7 +189,7 @@ public partial class WorldView
         if (!_mapRegion)
         {
             Zone z = _world.Zone;
-            MapZone entry = MapLayout.Find(maps, _world.Position.RegionId, z.Id) ?? new MapZone(z.Id, 0, 0, "");
+            MapZone entry = _mapArea?.AsMap() ?? MapLayout.Find(maps, _world.Position.RegionId, z.Id) ?? new MapZone(z.Id, 0, 0, "");
             (float across, float down) = entry.Fraction(x - z.X, y - z.Y, z.Width, z.Height);
             return new Vector2(across, down) * MapSize;
         }
@@ -171,7 +211,7 @@ public partial class WorldView
         if (!_mapRegion)
         {
             Zone z = _world.Zone;
-            MapZone entry = MapLayout.Find(maps, _world.Position.RegionId, z.Id) ?? new MapZone(z.Id, 0, 0, "");
+            MapZone entry = _mapArea?.AsMap() ?? MapLayout.Find(maps, _world.Position.RegionId, z.Id) ?? new MapZone(z.Id, 0, 0, "");
             (float lx, float ly) = entry.Local(click.Position.X / MapSize, click.Position.Y / MapSize, z.Width, z.Height);
             target = (z.X + lx, z.Y + ly);
         }

@@ -7,7 +7,8 @@
 // shows). The file's own comment: without an entry, 50 x 50 pixels at 0, 0. A city's or dungeon's picture
 // covers only part of its zone: zone<k>_offsetx/_offsety/_width/_height give that part in world units, from the
 // zone's corner (Camelot City: 21900, 13350, 11200 x 11200; 299 zones have them). The pip is then
-// (local - offset) / size across the picture (daoc-re RE/57, 2026-11-07).
+// (local - offset) / size across the picture (daoc-re RE/57, 2026-11-07). areas.dat adds maps for parts of a zone (cities,
+// dungeons): see MapArea.
 
 namespace DaocAssets.Zone;
 
@@ -28,6 +29,23 @@ public sealed record MapZone(int Zone, int Left, int Top, string Description)
     /// <summary>The inverse of <see cref="Fraction"/>.</summary>
     public (float X, float Y) Local(float across, float down, int zoneWidth, int zoneHeight) =>
         (OffsetX + across * (Width > 0 ? Width : zoneWidth), OffsetY + down * (Height > 0 ? Height : zoneHeight));
+}
+
+/// <summary>
+/// A part of a zone with a map of its own (ui/maps/areas.dat, picture z&lt;NNN&gt;_&lt;nn&gt;.dds): a city or dungeon inside the
+/// zone. Left/top/width/height in world units from the zone's corner; with a ceiling, it covers only heights from the
+/// ceiling down by <see cref="Depth"/> (zone 489: two breaches one above the other).
+/// </summary>
+public sealed record MapArea(int Zone, int Index, int Left, int Top, int Width, int Height, int? Ceiling, int Depth, string Name, string Description)
+{
+    public string Picture => FormattableString.Invariant($"z{Zone:D3}_{Index:D2}");
+
+    public bool Contains(float localX, float localY, float z) =>
+        localX >= Left && localX < Left + Width && localY >= Top && localY < Top + Height
+        && (Ceiling is not int c || (z <= c && z >= c - Depth));
+
+    /// <summary>As the zone's entry in regions.dat: the area's part of the zone, for <see cref="MapZone.Fraction"/>.</summary>
+    public MapZone AsMap() => new(Zone, 0, 0, Description) { OffsetX = Left, OffsetY = Top, Width = Width, Height = Height };
 }
 
 /// <summary>A region map: each zone's square on it (all <see cref="ZoneWidth"/> x <see cref="ZoneHeight"/> pixels).</summary>
@@ -57,6 +75,33 @@ public static class MapLayout
         }
         return maps.OrderBy(m => m.Region).ToList();
     }
+
+    /// <summary>areas.dat: each zone's areas, by zone (sections [zoneNNN], area_count, area&lt;n&gt;_… keys).</summary>
+    public static IReadOnlyDictionary<int, IReadOnlyList<MapArea>> ParseAreas(string areasDat)
+    {
+        var areas = new Dictionary<int, IReadOnlyList<MapArea>>();
+        foreach ((string section, Dictionary<string, string> keys) in IniFile.Parse(areasDat).Sections)
+        {
+            if (!section.StartsWith("zone", StringComparison.OrdinalIgnoreCase) || !int.TryParse(section.AsSpan(4), out int zone))
+                continue;
+            int? Opt(string key) => keys.TryGetValue(key, out string? v) && int.TryParse(v.Trim(), out int n) ? n : null;
+            string Text(string key) => keys.TryGetValue(key, out string? v) ? v.Trim() : "";
+            var list = new List<MapArea>();
+            for (int i = 0; i < (Opt("area_count") ?? 0); i++)
+                if (Opt($"area{i}_width") is int w and > 0 && Opt($"area{i}_height") is int h and > 0)
+                    list.Add(new MapArea(zone, i, Opt($"area{i}_left") ?? 0, Opt($"area{i}_top") ?? 0, w, h, Opt($"area{i}_z"),
+                        Opt($"area{i}_depth") ?? 0, Text($"area{i}_name"), Text($"area{i}_desc")));
+            areas[zone] = list;
+        }
+        return areas;
+    }
+
+    /// <summary>regions.dat's region_desc for each region (the region's description).</summary>
+    public static IReadOnlyDictionary<int, string> RegionDescriptions(string regionsDat) =>
+        IniFile.Parse(regionsDat).Sections
+            .Where(s => s.Key.StartsWith("region", StringComparison.OrdinalIgnoreCase) && int.TryParse(s.Key.AsSpan(6), out _)
+                && s.Value.TryGetValue("region_desc", out string? d) && d.Trim().Length > 0)
+            .ToDictionary(s => int.Parse(s.Key.AsSpan(6)), s => s.Value["region_desc"].Trim());
 
     /// <summary>A point of zone <paramref name="zone"/> (0..1 across and down it) on region map <paramref name="map"/>,
     /// in that picture's pixels; null when the map doesn't show the zone.</summary>
