@@ -18,6 +18,11 @@ public partial class WorldView
     private void OnChatReceived(ChatMessage msg)
     {
         _chatReceived++;
+        if (IgnoredLine(msg))
+        {
+            GD.Print($"[chat {(byte)msg.Type:X2}] ignored: {msg.Text}");
+            return;
+        }
         GD.Print($"[chat {(byte)msg.Type:X2}{(msg.Popup ? " popup" : "")}] {msg.Text}");   // the log keeps what the player read
         if (msg.Type is ChatType.Help or ChatType.System)
             LastNotice = msg.Text;

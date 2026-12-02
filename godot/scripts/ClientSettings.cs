@@ -3,6 +3,8 @@
 // The player's client settings, saved between sessions in Godot's per-user data folder
 // (user://settings.cfg). Small for now; the settings UI comes with the HUD work (roadmap M9).
 
+using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 namespace EodClient;
@@ -483,6 +485,17 @@ public static class ClientSettings
     {
         ConfigFile cfg = Load();
         cfg.SetValue(section, key, value);
+        cfg.Save(Path);
+    }
+
+    /// <summary>A character's local ignore list (retail keeps one per character, [ignorelist] in its .ign file).</summary>
+    public static List<string> IgnoreListOf(string character) =>
+        [.. Load().GetValue($"ignore {character}", "names", new string[0]).AsStringArray()];
+
+    public static void SaveIgnoreList(string character, IEnumerable<string> names)
+    {
+        ConfigFile cfg = Load();
+        cfg.SetValue($"ignore {character}", "names", names.ToArray());
         cfg.Save(Path);
     }
 

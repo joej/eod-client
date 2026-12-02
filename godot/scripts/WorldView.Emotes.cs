@@ -57,6 +57,11 @@ public partial class WorldView
             GD.Print($"[emote] {id} emote {m.Emote}: {(e?.GroundObject == true ? "an object (not built)" : "not in emotes.csv")}");
             return;
         }
+        if (e is { IsPlayer: true } && IsIgnored(e.Name))
+        {
+            GD.Print($"[emote] {id} {emote.Name}: from an ignored player, not played");
+            return;
+        }
         if (IsRiding(id))
         {
             GD.Print($"[emote] {id} {emote.Name}: riding, not played");

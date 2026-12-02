@@ -72,6 +72,9 @@ public partial class WorldView
             case "/resetcamera":
                 ResetCameraHome();
                 return true;
+            case "/ignore":
+                IgnoreCommand(words);
+                return false;   // retail updates its own list and also sends it (the server keeps one too)
             case "/snapback":
                 Reply("The camera swing-back isn't built yet (retail's default is off).");
                 return true;
