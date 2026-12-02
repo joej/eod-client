@@ -48,6 +48,9 @@ public partial class WorldView
             case "/stick":
                 Follow(2f);
                 return true;
+            case "/chatlog":
+                ChatLogCommand(words);
+                return true;
             case "/groundset":
                 GroundSetCommand(words);
                 return true;

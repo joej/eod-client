@@ -162,7 +162,11 @@ public partial class CharacterScreen : Control
         }
     }
 
-    internal void QuitCleanly(int code) => CleanQuit.Quit(GetTree(), code);
+    internal void QuitCleanly(int code)
+    {
+        WorldView.StopChatLog();
+        CleanQuit.Quit(GetTree(), code);
+    }
 
     // Runs a UI action's task without awaiting it. Each action catches the failures it expects (a lost
     // connection, a timeout); anything else would vanish with the unobserved task and could leave

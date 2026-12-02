@@ -892,7 +892,7 @@ public partial class WorldView : Node3D
         {
             OpenTravel();
         }
-        else if (TargetKey(@event) || GroundTargetKey(@event) || QuestJournalKey(@event))
+        else if (TargetKey(@event) || GroundTargetKey(@event) || QuestJournalKey(@event) || ChatLogKey(@event))
         {
         }
         else if (KeyBindings.Pressed(@event, ControlAction.AutoRun) && !ChatInputActive && _chase)

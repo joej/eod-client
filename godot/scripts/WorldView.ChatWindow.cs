@@ -139,6 +139,7 @@ public partial class WorldView
     private void AddChatLine(string text, ChatType? type, Color? colour)
     {
         var line = new ChatLine(text, type, colour ?? Colors.White, _seconds);
+        LogChatLine(text);
         _chatHistory.Add(line);
         if (_chatHistory.Count > ChatRules.MaxLines)
             _chatHistory.RemoveRange(0, _chatHistory.Count - ChatRules.MaxLines);

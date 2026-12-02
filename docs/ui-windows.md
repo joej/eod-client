@@ -300,7 +300,7 @@ fullscreen key, retail's Camera Toggle: it moves when Camera Toggle is built.
 | 53 | PageUp | PgUp | PgUp | PgUp | press | Page the chat window up. | — | ❌ | |
 | 54 | PageDown | PgDn | PgDn | PgDn | press | Page the chat window down. | — | ❌ | |
 | 36 | Reply | R | Alt+R | Alt+R | press | Start a reply: puts "send <last sender> " (or "advice <name> ") on the chat line. Pressing again within 1 s steps back to older senders (3 kept). With none: "You cannot reply until you receive a message." | — | ❌ | |
-| 37 | ChatLog | Ctrl+L | Ctrl+L | Ctrl+L | press | Chat logging to file on/off (inferred). | — | ❌ | |
+| 37 | ChatLog | Ctrl+L | Ctrl+L | Ctrl+L | press | Chat logging to file on/off (inferred). | Ctrl+L in every preset, rebindable; same as /chatlog (lines "[hh:mm:ss] text", appended to `logs/<name>` in the client's data folder) | ✅ | |
 | **Show** | | | | | | | | | |
 | 31 | Inventory | I | B | Ctrl+B | press | Character window, Inventory page; press again to close. | menu bar button | 🟡 | |
 | 30 | Stats | C | Ctrl+C | Ctrl+C | press | Character window, Stats page; again to close. | menu bar button | 🟡 | |
@@ -318,7 +318,7 @@ fullscreen key, retail's Camera Toggle: it moves when Camera Toggle is built.
 | 67 | Command Window | ; | Alt+K | Alt+K | press | Command window on/off. | Interface Elements only | 🟡 | |
 | 79 | Map Window | M | M | M | press | Map window on/off. | M | ✅ | |
 | 81 | Realm War Map | Shift+M | Shift+M | Shift+M | press | Realm war map. | — | ❌ | |
-| 82 | Quest Journal | J | J | J | press | Quest journal. | — | ❌ | |
+| 82 | Quest Journal | J | J | J | press | Quest journal. | J in every preset, rebindable | ✅ | |
 | 80 | Toggle Interface | Alt+Z | Alt+Z | Alt+Z | press | Hide/show the whole interface. | Alt+Z (Option+Z on a Mac), rebindable | ✅ | |
 | 85 | Take Screenshot | Num - | Num - | Num - | press | Screenshot ("Taking Screenshot!"). | Num - (and Ctrl+F9), saves to private/ | ✅ | |
 
