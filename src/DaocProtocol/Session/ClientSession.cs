@@ -851,6 +851,13 @@ public sealed class ClientSession(DaocConnection connection, ClientVersion? vers
         return connection.SendAsync(PetCommand.Code, PetCommand.Payload(aggression, walk, command), cancellationToken);
     }
 
+    /// <summary>C→S 0xF5: a command to the siege weapon you control (<see cref="SiegeCommand"/>).</summary>
+    public Task CommandSiegeAsync(byte command, byte ammoSlot = 0, CancellationToken cancellationToken = default)
+    {
+        Require(SessionState.InWorld);
+        return connection.SendAsync(SiegeCommand.Code, SiegeCommand.Payload(command, ammoSlot), cancellationToken);
+    }
+
     public Task RemoveQuestAsync(byte journalIndex, CancellationToken cancellationToken = default)
     {
         Require(SessionState.InWorld);

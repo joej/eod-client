@@ -539,6 +539,28 @@ the marker's size and blend, and the exact /groundset geometry (ours: along the 
   Checked 2026-11-30 against our server with a 0x88 the server sent for an NPC: window, name, health and stance shown,
   commands sent and accepted (no pet, so no effect).
 
+### Siege weapons
+
+- **Taking control**: interact with the weapon (or summon one with its item, in a frontier zone). The server answers with
+  the window, arms the weapon (a catapult: 10 s) and lets go when the controller moves more than 256 units away.
+- **S→C 0xF5 siege window**: u8 ammunition type, u8 can move (1/0), u8 0, u8 close (0), u8 the action's time in 100 ms,
+  u8 ammunition count, u8 action (0 none, 1 aiming, 2 arming, 3 loading, 4 firing), u8 loaded slot, u16 BE effect, two
+  u16 0, u16 BE the weapon's object id, a u8-length title ("catapult (Armed)": name and state as the server writes them),
+  then per ammunition stack u8 slot, 11 item bytes (as in the inventory), u16 BE model, u16 BE emblem or colour,
+  u16 BE effect, u8-length name. Close: u16 0, u16 1, 13 zero bytes. Sent again on every change of state.
+- **S→C 0xE3 siege animation** (to everyone near the weapon): u32 BE the weapon's id; u32 BE x, y, z of what it aims at
+  (the target object's, else the ground target's; z + 50 when firing); u32 BE the target object's id (0 for ground);
+  u16 BE effect; u16 BE the action's time in ms (a shot: its flight time, 1,500 ms at 1,500 units); u8 action; then
+  for aiming, arming and firing u8 the target's health % and u16 BE (aiming: the target's id; else 0), for loading
+  3 zero bytes.
+- **C→S 0xF5 siege command**: u16 (unread), u8 command (1 load the ammunition in the slot that follows, 2 arm, 3 aim,
+  4 fire, 5 move to the ground target, 6 repair, 7 salvage, 8 release, 9 stop, 10 swing a ram), u8 ammunition slot.
+- A catapult aims at the controller's target, else the ground target, 1,000–3,000 units away; a ram only at doors.
+- The retail client's window is ui/atlantis/siege_window.xml (240 × 210): title, AIM / FIRE / MOVE / RELEASE / REPAIR /
+  SALVAGE, the Siege Timer and Siege Condition bars, and the ammunition list (a ram shows three lines of advice instead).
+  *Checked live 2026-12-01* with a catapult summoned from its item: control, arming, aim at an NPC 1,500 units away, fire
+  (hit for 204), re-arming and release.
+
 ### Targets the server sets
 
 ```

@@ -488,6 +488,8 @@ public partial class WorldView : Node3D
         _bridge.FriendChanged += OnFriendChanged;
         _bridge.TradeWindowArrived += OnTradeWindow;
         _bridge.PetWindowArrived += OnPetWindow;
+        _bridge.SiegeWindowArrived += OnSiegeWindow;
+        _bridge.SiegeAnimationArrived += OnSiegeAnimation;
         _bridge.QuestWindowArrived += ShowQuestWindow;
         _bridge.QuestEntryArrived += OnQuestEntry;
         _bridge.HorseChanged += OnHorseChanged;
@@ -563,6 +565,7 @@ public partial class WorldView : Node3D
         BuildQuestWindows(overlay);
         BuildTradeWindow(overlay);
         BuildPetWindow(overlay);
+        BuildSiegeWindow(overlay);
         BuildEffectWindows(overlay);
         BuildElementWindows(overlay);
         _builtScale = UiScale;
@@ -1182,6 +1185,7 @@ public partial class WorldView : Node3D
         UpdateMerchantRange();
         UpdateTrainerRange();
         UpdatePetWindow();
+        UpdateSiegeWindow();
         _highlight.AlbedoColor = new Color(1f, 0f, 1f, 0.15f + 0.15f * Mathf.Sin((float)_seconds * 4f));
         if (_shotAt >= 0 && _seconds >= _shotAt)
         {

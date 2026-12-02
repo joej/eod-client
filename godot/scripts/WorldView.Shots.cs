@@ -284,6 +284,50 @@ public partial class WorldView
             for (int step = 0; step < steps.Length; step++)
                 GetTree().CreateTimer(petAt + step).Timeout += steps[step];
         }
+        // --siege-try SECONDS (live): from then on, use the backpack item named "catapult" (it summons one in a frontier zone),
+        // take control of the nearest catapult, target an "admin spawn" NPC (else set a ground target 1500 units ahead), then AIM, FIRE and RELEASE, spaced
+        // for a catapult's 10 s arming and 5 s aiming.
+        int st = System.Array.IndexOf(args, "--siege-try");
+        if (st >= 0 && st + 1 < args.Length && double.TryParse(args[st + 1], System.Globalization.CultureInfo.InvariantCulture, out double siegeAt))
+        {
+            (double After, System.Action Step)[] steps =
+            [
+                (0, () =>
+                {
+                    byte slot = Enumerable.Range(InventorySlot.FirstBackpack, 40).Select(i => (byte)i)
+                        .FirstOrDefault(i => _bridge.Inventory[i]?.Name.Contains("catapult", System.StringComparison.OrdinalIgnoreCase) == true);
+                    GD.Print($"[siege] --siege-try: use slot {slot} ({_bridge.Inventory[slot]?.Name})");
+                    if (slot != 0 && _session is { } session)
+                        _ = Send(() => session.UseSlotAsync(slot), "use");
+                }),
+                (6, () =>
+                {
+                    ushort found = _entities.Where(kv => kv.Value.Name.Contains("catapult", System.StringComparison.OrdinalIgnoreCase))
+                        .OrderBy(kv => kv.Value.Node.Position.DistanceTo(_body.Position)).Select(kv => kv.Key).FirstOrDefault();
+                    GD.Print($"[siege] --siege-try: interact #{found}");
+                    if (found != 0)
+                        Interact(found);
+                }),
+                (20, () =>
+                {
+                    // An "admin spawn" in view (the admin host's NPC) is the target; else a ground target 1500 units ahead.
+                    ushort npc = _entities.FirstOrDefault(kv => kv.Value.Name == "admin spawn").Key;
+                    GD.Print($"[siege] --siege-try: target {(npc != 0 ? $"#{npc}" : "the ground")}");
+                    if (npc != 0)
+                        SetTarget(npc);
+                    else
+                        GroundSetCommand(["/groundset", "1500"]);
+                }),
+                (22, () => CommandSiege(DaocProtocol.Packets.SiegeCommand.Aim)),
+                (30, () => CommandSiege(DaocProtocol.Packets.SiegeCommand.Fire)),
+                (40, () => CommandSiege(DaocProtocol.Packets.SiegeCommand.Release)),
+            ];
+            foreach ((double wait, System.Action step) in steps)
+                GetTree().CreateTimer(siegeAt + wait).Timeout += step;
+        }
+        // --siege-demo (offline): a made-up siege window (layout check only).
+        if (System.Array.IndexOf(args, "--siege-demo") >= 0)
+            GetTree().CreateTimer(3).Timeout += SiegeDemo;
         // --pet-demo (offline): a made-up pet window (layout check only).
         if (System.Array.IndexOf(args, "--pet-demo") >= 0)
             GetTree().CreateTimer(3).Timeout += PetDemo;

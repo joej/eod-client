@@ -223,6 +223,8 @@ public sealed class NetworkBridge(Action<string>? log = null, DelveCache? delves
 
     /// <summary>S→C 0x88: your pet's window opened, changed or closed.</summary>
     public event Action<PetWindow>? PetWindowArrived;
+    public event Action<SiegeWindow>? SiegeWindowArrived;
+    public event Action<SiegeAnimation>? SiegeAnimationArrived;
 
     /// <summary>S→C 0xEA: the trade window opened or changed (or, <see cref="TradeWindow.Closed"/>, closed).</summary>
     public event Action<TradeWindow>? TradeWindowArrived;
@@ -516,6 +518,12 @@ public sealed class NetworkBridge(Action<string>? log = null, DelveCache? delves
                     break;
                 case PetWindow.Code:
                     PetWindowArrived?.Invoke(PetWindow.Parse(packet.Payload));
+                    break;
+                case SiegeWindow.Code:
+                    SiegeWindowArrived?.Invoke(SiegeWindow.Parse(packet.Payload));
+                    break;
+                case SiegeAnimation.Code:
+                    SiegeAnimationArrived?.Invoke(SiegeAnimation.Parse(packet.Payload));
                     break;
                 case TradeWindow.Code:
                     TradeWindowArrived?.Invoke(TradeWindow.Parse(packet.Payload));
