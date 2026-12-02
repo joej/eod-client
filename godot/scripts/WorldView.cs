@@ -1148,8 +1148,9 @@ public partial class WorldView : Node3D
                 // A door under the cursor: ask the server to open it (retail sends 0x99 on a click; WorldView.Doors).
                 if (PickDoor(click) is uint door)
                     RequestDoor(door);
-                // The dev inspect wash (magenta) only while the dev panels show: in play a click on scenery tinted it.
-                if (_dev.PanelsVisible)
+                // The dev inspect wash (magenta) only on Alt+click with the dev panels showing: a plain click on scenery or a
+                // door is a game click, and the owner plays with the panels open (live 2026-12-02).
+                if (_dev.PanelsVisible && Input.IsKeyPressed(Key.Alt))
                     Inspect(click);
                 else
                     ClearInspect();
@@ -1260,6 +1261,6 @@ public partial class WorldView : Node3D
                   $"{Keys(ControlAction.StrafeLeft)}/{Keys(ControlAction.StrafeRight)} strafe, {Keys(ControlAction.Jump)} jump, {Keys(ControlAction.Sprint)} sprint, " +
                   $"{Keys(ControlAction.AutoRun)} auto-run, wheel zoom, left-drag pan   ·   {Keys(ControlAction.AttackMode)} attack   ·   {Keys(ControlAction.TargetEnemy)} enemy, {Keys(ControlAction.TargetFriend)} friend   ·   F9 free-fly, Ctrl+F9 or Num - shot"
                 : "free-fly: WASD move, Q/E down/up, right-drag look, Shift sprint   ·   F9 chase, Ctrl+F9 or Num - screenshot")
-            + $"\nF12 panels · Shift+F12 render mode · Alt+F12 view distance · Ctrl+F12 packet log · Shift+F9 travel · left-click inspect (Esc clears) · {Keys(ControlAction.Map)} map";
+            + $"\nF12 panels · Shift+F12 render mode · Alt+F12 view distance · Ctrl+F12 packet log · Shift+F9 travel · Alt+click inspect (Esc clears) · {Keys(ControlAction.Map)} map";
     }
 }
