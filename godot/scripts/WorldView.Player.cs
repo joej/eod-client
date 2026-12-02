@@ -497,6 +497,13 @@ public partial class WorldView
     // frames the pivot. The only smoothing is on zoom (spring length), like OfflineDAoC.
     private void UpdateChaseCamera(double delta)
     {
+        if (DeathCameraForced())
+        {
+            _camPivot.Rotation = new Vector3(_camPitch, _camOrbit, 0);
+            _camPivot.Position = PivotHeight + new Vector3(0, _camHeight, 0);
+            _camArm.SpringLength = _camDistance;   // down to 20 units: under the usual 50-unit floor
+            return;
+        }
         // The pivot is a CHILD of the body, so its rotation is relative to the body — the body's
         // yaw is already inherited. The SpringArm extends the camera along the pivot's +Z, and the
         // body faces -Z, so a pivot yaw of 0 puts the camera straight out the body's back (behind,

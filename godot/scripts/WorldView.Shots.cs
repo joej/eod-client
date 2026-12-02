@@ -284,6 +284,12 @@ public partial class WorldView
             for (int step = 0; step < steps.Length; step++)
                 GetTree().CreateTimer(petAt + step).Timeout += steps[step];
         }
+        // --die-demo (offline): we die at 3 s (the death camera) and are revived at 12 s (back to the home camera).
+        if (System.Array.IndexOf(args, "--die-demo") >= 0)
+        {
+            GetTree().CreateTimer(3).Timeout += Die;
+            GetTree().CreateTimer(12).Timeout += Revive;
+        }
         // --siege-try SECONDS (live): from then on, use the backpack item named "catapult" (it summons one in a frontier zone),
         // take control of the nearest catapult, target an "admin spawn" NPC (else set a ground target 1500 units ahead), then AIM, FIRE and RELEASE, spaced
         // for a catapult's 10 s arming and 5 s aiming.

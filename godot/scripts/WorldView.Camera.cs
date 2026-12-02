@@ -13,6 +13,10 @@
 // out returns to 50; a home distance under 50 starts in it. The eye is 68 units above the feet (not scaled by the model;
 // +30 mounted, when mounts come), 12 above the water while swimming. Your whole body, its name plate and its shadow are
 // hidden; the torch and anything else attached stays.
+// Death camera (camera note "Collision", inventory row "Death camera"): when we die the camera leaves first person and,
+// for 5 s, looks down at 70° from a fixed world direction (heading 0: the camera on our +y side, inferred), while its
+// distance grows from 20 to 212 units over the first 2 s and then holds at 192 (both as the note gives them). After that
+// it is a normal orbit (left-drag pans). Revival (release or a resurrection) returns to third person at home.
 // Not yet: retail's Camera Toggle key (first → third → frozen view, inferred) and the eye under water (diving, W51).
 
 using Godot;
@@ -26,6 +30,41 @@ public partial class WorldView
 
     // This character's home: saved, else a new character's.
     private ClientSettings.CameraHome CameraHomeNow => ClientSettings.CameraHomeOf(PlayerName) ?? NewCharacterHome;
+
+    private double _deathCameraAt = -1;   // when the death camera began (-1: not in it)
+
+    private void StartDeathCamera()
+    {
+        _deathCameraAt = _seconds;
+        SetFirstPerson(false);
+        GD.Print("[camera] death camera");
+    }
+
+    private void EndDeathCamera()
+    {
+        if (_deathCameraAt < 0)
+            return;
+        _deathCameraAt = -1;
+        ApplyCameraHome(CameraHomeNow);
+        GD.Print("[camera] death camera over: home");
+    }
+
+    // The first 5 s of the death camera: forced pitch, world direction and distance. False once it's a normal orbit.
+    private bool DeathCameraForced()
+    {
+        if (_deathCameraAt < 0)
+            return false;
+        double t = _seconds - _deathCameraAt;
+        if (t >= 5)
+            return false;
+        float units = t < 2 ? 20 + (212 - 20) * (float)(t / 2) : 192;
+        _camDistance = units * RegionMetresPerUnit;
+        _camPitch = -Mathf.DegToRad(70);   // our pitch is negative above
+        // Heading 0: the camera on the +y side of us (region coordinates), whatever way we face.
+        Vector3 away = ToGodot(0, 1, 0) - ToGodot(0, 0, 0);
+        _camOrbit = Mathf.Atan2(away.X, away.Z) - _bodyYaw;   // the arm runs along the pivot's +Z, turned by body + orbit
+        return true;
+    }
 
     // Where the camera is now, as a home.
     private ClientSettings.CameraHome CurrentCameraHome() => new ClientSettings.CameraHome(

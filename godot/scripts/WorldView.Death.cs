@@ -97,6 +97,7 @@ public partial class WorldView
             SetTarget(0);
         (_autoRun, _walkTo) = (false, 0);
         PlayOnce("death");
+        StartDeathCamera();
         _releaseButton.Disabled = false;
         _releaseButton.Text = "Release";
         _deathPanel.Visible = true;
@@ -113,6 +114,7 @@ public partial class WorldView
         _note = "";
         _bodyClip = "";   // let the frame loop pick the idle again
         PlayBodyClip("idle");
+        EndDeathCamera();
     }
 
     private void Release()
