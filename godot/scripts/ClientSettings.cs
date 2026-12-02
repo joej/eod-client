@@ -327,6 +327,15 @@ public static class ClientSettings
         set => Save("modern_lighting", value);
     }
 
+    /// <summary>Modern echo: a zone's sounds.dat [reverb] on effects and ambience (caves, dungeons). Off by default: retail
+    /// 1.127 plays caves dry on today's Windows (heard side by side in Rugnog's Haven, owner 2026-12-02; its reverb likely needs
+    /// EAX hardware, inferred).</summary>
+    public static bool ModernEcho
+    {
+        get => Load().GetValue("sound", "modern_echo", false).AsBool();
+        set => SaveIn("sound", "modern_echo", value);
+    }
+
     /// <summary>
     /// Modern particles: soft particles, fire and smoke cards fading out where they meet the ground or a wall instead of
     /// cutting a hard line through it (NifParticles). Off by default: retail's cards cut hard.

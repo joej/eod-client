@@ -278,6 +278,19 @@ public partial class SettingsDialog : AcceptDialog
         };
         grid.AddChild(sets);
         grid.AddChild(new Control());
+        grid.AddChild(new Label { Text = "Caves", CustomMinimumSize = new Vector2(160, 0) });
+        var echo = new CheckBox
+        {
+            Text = "Modern echo", ButtonPressed = ClientSettings.ModernEcho, FocusMode = Control.FocusModeEnum.None,
+            TooltipText = "Off: caves and dungeons sound dry, as the retail client plays them today. On: the zone's echo from its sound file.",
+        };
+        echo.Toggled += on =>
+        {
+            ClientSettings.ModernEcho = on;
+            GameAudio.ApplyEchoSetting();
+        };
+        grid.AddChild(echo);
+        grid.AddChild(new Control());
         return grid;
     }
 

@@ -107,7 +107,19 @@ public partial class GameAudio : Node
     // Godot's reverb has no decay time: reverb_time sets the room size, time / 5 s (ours); the rest map straight across.
     private static readonly string[] ReverbBuses = [EffectsBus, AmbientSoundBus];
 
+    private static DaocAssets.Sound.ZoneReverb? _zoneReverb;
+
+    /// <summary>The zone's reverb, applied only with the Modern echo setting on (ClientSettings.ModernEcho).</summary>
     public static void SetReverb(DaocAssets.Sound.ZoneReverb? r)
+    {
+        _zoneReverb = r;
+        ApplyReverb(ClientSettings.ModernEcho ? r : null);
+    }
+
+    /// <summary>After the setting changes: the current zone's reverb on or off.</summary>
+    public static void ApplyEchoSetting() => ApplyReverb(ClientSettings.ModernEcho ? _zoneReverb : null);
+
+    private static void ApplyReverb(DaocAssets.Sound.ZoneReverb? r)
     {
         foreach (string bus in ReverbBuses)
         {
