@@ -554,30 +554,17 @@ public partial class WorldView
     // Players' session ids (0xBA names a player by session, the rest by object id), from their 0x4B.
     private readonly Dictionary<ushort, ushort> _sessionObjects = new();
 
-    private int _attackRequests;
-
     private async System.Threading.Tasks.Task SendAttack(bool start)
     {
+        // Stopping takes effect at once: the server never refuses a stop, and our copy of the mode may have drifted from
+        // the server's (it ends the attack on death without a 0x74). Starting waits for the server's 0x74: it can refuse
+        // (no target, out of range) and says why in chat (ours; retail's key behaviour not known).
+        if (!start || _session is null)
+            OnAttackModeChanged(start);
         if (_session is null)
-        {
-            OnAttackModeChanged(start);   // offline: no server to ask, so just draw or sheathe
             return;
-        }
         try { await _session.AttackAsync(start); }
-        catch (System.Exception e) { AppendChat($"(could not send: {e.Message})", new Color(0.8f, 0.5f, 0.5f)); return; }
-        // The key toggles from our copy of the mode, so a copy that drifted from the server's would send "stop" forever.
-        // A "stop" the server doesn't answer within 1 s means it already wasn't attacking: put the weapons away here too
-        // (ours). A silent "start" is left alone: the server refused it (no target, out of range) and says why in chat.
-        int request = ++_attackRequests;
-        if (!start)
-            Later(1, () =>
-            {
-                if (_attacking && request == _attackRequests)   // not if a later press asked again
-                {
-                    GD.Print("[world] attack mode: no answer to stop, so it was already off");
-                    OnAttackModeChanged(false);
-                }
-            });
+        catch (System.Exception e) { AppendChat($"(could not send: {e.Message})", new Color(0.8f, 0.5f, 0.5f)); }
     }
 
     // Our attack mode, as the server has it: draw or sheathe the weapons, and stand in the weapon's combat idle.
