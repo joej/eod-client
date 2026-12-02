@@ -7,7 +7,7 @@
 //   in last: it sends 0xC5 with that one name.
 // - One name per line, in the order received (ours: the XML's adapter text format isn't known); the window doesn't resize
 //   yet (the XML allows it). The chat lines go out as System (ours).
-// Not built: the Social window's friends tab (0xAF type 100 TF / F records), the menu bar's FRIENDS button.
+// The Social window's friends tab (0xAF type 100 TF / F records) is WorldView.Social.
 
 using DaocProtocol.Packets;
 using Godot;

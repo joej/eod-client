@@ -338,6 +338,21 @@ public partial class WorldView
             foreach ((double wait, System.Action step) in steps)
                 GetTree().CreateTimer(siegeAt + wait).Timeout += step;
         }
+        // --social TAB [SECONDS, default 6] (live): open the Community window on that tab (news, guild, alliance, friends, lfguild).
+        int so = System.Array.IndexOf(args, "--social");
+        if (so >= 0 && so + 1 < args.Length)
+        {
+            SocialTab tab = args[so + 1].ToLowerInvariant() switch
+            {
+                "news" => SocialTab.News, "alliance" => SocialTab.Alliance, "friends" => SocialTab.Friends,
+                "lfguild" => SocialTab.LookingForGuild, _ => SocialTab.Guild,
+            };
+            double socialAt = so + 2 < args.Length && double.TryParse(args[so + 2], System.Globalization.CultureInfo.InvariantCulture, out double sAt) ? sAt : 6;
+            GetTree().CreateTimer(socialAt).Timeout += () => OpenSocial(tab);
+        }
+        // --social-demo (offline): the Community window with made-up lines (layout check only).
+        if (System.Array.IndexOf(args, "--social-demo") >= 0)
+            GetTree().CreateTimer(3).Timeout += SocialDemo;
         // --siege-demo (offline): a made-up siege window (layout check only).
         if (System.Array.IndexOf(args, "--siege-demo") >= 0)
             GetTree().CreateTimer(3).Timeout += SiegeDemo;

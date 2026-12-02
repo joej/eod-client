@@ -539,6 +539,26 @@ the marker's size and blend, and the exact /groundset geometry (ours: along the 
   Checked 2026-11-30 against our server with a 0x88 the server sent for an NPC: window, name, health and stance shown,
   commands sent and accepted (no pet, so no effect).
 
+### The Community window (0xAF type 100)
+
+0xAF lines of type 100 are never chat: they fill the Community ("Social") window. Each is comma-separated, the first field a
+key; a field in double quotes may hold commas. OpenDAoC writes:
+
+```
+P,guild,alliance,?,lfguild,0,0                           which tabs may show (/gc info 2)
+N,type,index,age,"text"                                  a news line, type 0 RvR global / 1 RvR local / 2 PvE (/news)
+I,level,bank,dues,bounty,rp,merit,house,online,banner,"motd","officer motd"      (/gc info 1)
+TE,page,total,count  then up to 10 × E,position,total,name,level,class,rank,group,"zone or last online","note"
+TA,…                 then A,…,"guild" (the alliance)       (/gc who window <sort> <page> <offline> [1])
+IA,name,motd,                                             (/gc alliance 1)
+TF  then F,index,name,level,class,"zone or last played"   (/friend window)
+TL  then L,index,name,level,class,location               (LFGuild; OpenDAoC never sends it)
+```
+
+A member page is always followed by 10 lines: the unused ones are empty. Sort ids for `/gc who window`: ±1 name, ±2 level,
+±3 class, ±4 rank, ±5 group, ±6 zone, ±7 note, ±8 guild; offline 0 / 1, or 2 for the last setting.
+*Checked live 2026-12-01*: the Guild tab of a starter guild (permissions, info, a page of members), an empty friends list.
+
 ### Siege weapons
 
 - **Taking control**: interact with the weapon (or summon one with its item, in a frontier zone). The server answers with

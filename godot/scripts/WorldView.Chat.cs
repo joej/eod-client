@@ -18,6 +18,11 @@ public partial class WorldView
     private void OnChatReceived(ChatMessage msg)
     {
         _chatReceived++;
+        if (msg.Type == ChatType.SocialInterface)
+        {
+            OnSocialLine(msg);   // the Community window's data, never a chat line
+            return;
+        }
         if (IgnoredLine(msg))
         {
             GD.Print($"[chat {(byte)msg.Type:X2}] ignored: {msg.Text}");

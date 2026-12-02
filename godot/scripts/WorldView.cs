@@ -566,6 +566,7 @@ public partial class WorldView : Node3D
         BuildTradeWindow(overlay);
         BuildPetWindow(overlay);
         BuildSiegeWindow(overlay);
+        BuildSocialWindow(overlay);
         BuildEffectWindows(overlay);
         BuildElementWindows(overlay);
         _builtScale = UiScale;

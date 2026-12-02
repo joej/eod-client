@@ -122,7 +122,7 @@ shows it, even if not yet the retail window), **—** (nothing yet).
 | dialog box | The server's questions and notices: group and guild invites, scripts' yes/no questions | 0x81 Dialog; C→S 0x82 answer | Built 2026-11-11: 320 × 128, centred, ACCEPT / DECLINE or OK (also for the client's own questions: destroy, drop, buy anyway); a new one replaces one still open | M10 |
 | `minigroup_window`, `new_group_window`, `group_buffs` | The floating group window, buffs | 0x70 GroupMemberUpdate | — | later |
 | `lfg_window`, `group_results_window`, `casual_group_finder_window`, `group_options_window` | Looking for group, finder | 0x86, 0xE7, 0xB4 | — | later |
-| `community_window`, `minifriends_window` | Guild, alliance and friends lists, MOTD, guild commands | 0xC5/0xC6 friends; guild and alliance lists (packets to identify in OpenDAoC) | — | later |
+| `community_window`, `minifriends_window` | Guild, alliance and friends lists, MOTD, guild commands | 0xC5/0xC6 friends; 0xAF type 100 records (P, N, I, TE/E, IA, TA/A, TF/F, TL/L) | Built 2026-12-01: the five tabs at the XML's places, filled from type-100 lines; opened by Interface Elements → Social Window and FRIENDS (Friends tab); tabs ask with /gc info 1\|2, /gc who window, /news, /friend window, /gc alliance 1, /lfguild window. Not built: PROMOTE, DEMOTE, NOTE, COMMANDS, DEPLOY, INVITE, money withdraw, header sorting | M13 |
 | `emblem_picker` | Guild emblem | 0xE2 | — | later |
 
 ### Quests and training (after M10)

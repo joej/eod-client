@@ -47,7 +47,7 @@ public partial class WorldView
             ]),
             ("Groups & Buffs", [
                 ("Concentration", () => _showConcentration, () => _showConcentration = Flip("concentration", _showConcentration)), ("Group Benefits", null, null), ("Floating Group", null, null),
-                ("Mini-Group", null, null), ("Social Window", null, null), ("Mini-Friends", () => _showFriends, () => _showFriends = Flip("mini_friends", _showFriends)),
+                ("Mini-Group", null, null), ("Social Window", () => _socialWindow?.Visible == true, () => OpenSocial()), ("Mini-Friends", () => _showFriends, () => _showFriends = Flip("mini_friends", _showFriends)),
             ]),
             ("Maps & Journals", [
                 ("Master Levels", null, null), ("Quest Journal", () => _showJournal, ToggleJournal),
@@ -109,7 +109,7 @@ public partial class WorldView
                 ("CLOCK", () => { FlipSetting(() => ClientSettings.ShowClock = !ClientSettings.ShowClock); ApplyElementWindows(); }),
             ],
             [
-                ("KEEPS", null), ("RELICS", () => SendLine("/relic")), ("TASK", () => SendLine("/task")), ("FRIENDS", null),
+                ("KEEPS", null), ("RELICS", () => SendLine("/relic")), ("TASK", () => SendLine("/task")), ("FRIENDS", () => OpenSocial(SocialTab.Friends)),
                 ("AFK", () => SendLine("/afk")),
                 ("COMPASS", () => { FlipSetting(() => ClientSettings.ShowCompass = !ClientSettings.ShowCompass); ApplyElementWindows(); }),
                 ("HELP", null), ("JOURNAL", ToggleJournal), ("QUIT", MenuQuit), ("KEYBOARD", () => SettingsDialog.Open(this, 1)),
