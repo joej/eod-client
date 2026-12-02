@@ -222,6 +222,16 @@ Interface additions the classic client doesn't have, off in Classic.
   3. run the client from the bundle against a server and play the live-test route.
   Optional sources (the classic and current sound sets, a second install) must be skipped cleanly when absent; the
   sound step crashed on an unmounted share until 2026-12-02.
+  - **What the player needs** (decided 2026-12-02): the OpenDAoC client (the world, matching the server) and their own
+    current retail install. With both, only the Classic zone sound set is missing (it needs a 2004 install).
+  - **What we ship:** the client, the converter and pipeline, our own data, and assets we make or that carry a clear free
+    licence. Anything others already distribute is fetched by the player's machine from its own site, when the player
+    asks; we never host or repackage it.
+  - **Optional sound pack (Insomniax, 2002):** an installer checkbox downloads it from SourceForge; the converter checks
+    the file's SHA-256, never runs its setup program (it opens as an archive) and reads its sounds and sound tables as an
+    overlay on the classic numbering. The client then offers it as a sound set.
+  - **Default sound set: Current** until a complete classic set exists. Insomniax is the default only when the player
+    asked the installer to fetch it.
 - **EoD Launcher** (`tools/Launcher/`) — built, not yet run on Windows. Finish validating once
   the client/server loop is proven.
 - **pktmon → pcap converter** — our own script (see `docs/open-questions.md`); candidate for
