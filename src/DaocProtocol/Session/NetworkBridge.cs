@@ -266,6 +266,33 @@ public sealed class NetworkBridge(Action<string>? log = null, DelveCache? delves
 
     private readonly Dictionary<byte, int> _unhandled = new();
 
+    /// <summary>Packets that failed to parse, by code: how many, and the last reason (never their bytes).</summary>
+    public IReadOnlyDictionary<byte, (int Count, string LastReason)> BadPackets => _bad;
+    private readonly Dictionary<byte, (int Count, string LastReason)> _bad = new();
+    private readonly Dictionary<byte, (long LoggedAt, int Since)> _badLog = new();
+
+    /// <summary>One log line per code at most this often (ms); failures in between are counted into the next line.</summary>
+    public const long BadPacketLogInterval = 10_000;
+
+    /// <summary>The clock for <see cref="BadPacketLogInterval"/> (ms); tests set it.</summary>
+    public Func<long> Clock { get; set; } = () => Environment.TickCount64;
+
+    private void BadPacket(byte code, int length, string reason)
+    {
+        int count = _bad.GetValueOrDefault(code).Count + 1;
+        _bad[code] = (count, reason);
+        long now = Clock();
+        if (_badLog.TryGetValue(code, out var last) && now - last.LoggedAt < BadPacketLogInterval)
+        {
+            _badLog[code] = (last.LoggedAt, last.Since + 1);
+            return;
+        }
+        int skipped = last.Since;
+        _badLog[code] = (now, 0);
+        log?.Invoke($"[bridge] 0x{code:X2} ({length} bytes) failed to parse: {reason}" +
+                    (skipped > 0 ? $" ({skipped} more since the last line, {count} in all)" : count > 1 ? $" ({count} in all)" : ""));
+    }
+
     // 0x16 carries several lists, by its first byte. Subcodes not read yet count as unhandled.
     private void VariousUpdate(ServerPacket packet)
     {
@@ -299,8 +326,9 @@ public sealed class NetworkBridge(Action<string>? log = null, DelveCache? delves
     }
 
     /// <summary>
-    /// Parse one packet and raise its event. A malformed payload is swallowed with a log line
-    /// rather than killing the frame: one bad packet must not stop the world from updating.
+    /// Parse one packet and raise its event. A malformed payload is swallowed rather than killing the frame (one bad
+    /// packet must not stop the world from updating) and counted in <see cref="BadPackets"/>; the log gets one line per
+    /// code at most every <see cref="BadPacketLogInterval"/> ms, with the count and the last reason, never the bytes.
     /// </summary>
     public void Dispatch(ServerPacket packet)
     {
@@ -556,7 +584,7 @@ public sealed class NetworkBridge(Action<string>? log = null, DelveCache? delves
         }
         catch (InvalidDataException e)
         {
-            log?.Invoke($"[bridge] 0x{packet.Code:X2} ({packet.Payload.Length} bytes) failed to parse: {e.Message}");
+            BadPacket(packet.Code, packet.Payload.Length, e.Message);
         }
     }
 }
