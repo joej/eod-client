@@ -36,6 +36,8 @@ public partial class WorldView
         public string Clip = "";              // the rider's clip, "a<slot>"
         public Vector3 FigureHome;            // the rider figure's own local position, restored on dismount
         public string HorseClip = "";
+        public ushort HorseModel;             // our own horse's model id (its creature sounds)
+        public double HorseHoldUntil;         // a horse emote plays until then (the motion clips wait)
     }
 
     private Mount? _ownMount;
@@ -123,7 +125,7 @@ public partial class WorldView
             inst.Rotation = new Vector3(0, Mathf.Pi, 0);   // figures face +Z; entities face -Z
             inst.Name = "Horse";
             node.AddChild(inst);
-            (m.Horse, m.HorseScale, m.HorseStrides) = (inst, horse.Scale, StridesOf(model, catacombs: false));
+            (m.Horse, m.HorseScale, m.HorseStrides, m.HorseModel) = (inst, horse.Scale, StridesOf(model, catacombs: false), model);
             m.HorseAnim = inst.FindChildren("*", "AnimationPlayer", true, false).FirstOrDefault() as AnimationPlayer;
             GD.Print($"[ride] {h.PlayerId} on horse {h.HorseId} (model {model}, coat {coat} not drawn; barding {h.Barding}, saddle {h.Saddle})");
         }
@@ -242,7 +244,7 @@ public partial class WorldView
     // The horse's idle / walk / run / back, at its strides' rate (as AnimateMotion does for figures).
     private void AnimateHorse(Mount m, float units)
     {
-        if (m.HorseAnim is not { } anim)
+        if (m.HorseAnim is not { } anim || (_seconds < m.HorseHoldUntil && Mathf.Abs(units) < 1))
             return;
         float runAbove = _speedPercent > 0 ? _speedPercent : 100;
         DaocAssets.Figures.Strides? s = m.HorseStrides;

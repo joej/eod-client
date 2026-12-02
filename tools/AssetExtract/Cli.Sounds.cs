@@ -60,6 +60,10 @@ internal static partial class Cli
             var sets = DaocAssets.Sound.SoundSets.FromTables(System.Text.Encoding.Latin1.GetString(g.Extract("monsters.csv")),
                 System.Text.Encoding.Latin1.GetString(g.Extract("objects.csv")));
             File.WriteAllText(Path.Combine(outDir, "soundsets.csv"), sets.ToCsv());
+            // animsound.csv: clips that play a creature sound when they start (slot,sound).
+            var animSounds = DaocAssets.Sound.AnimSounds.Parse(System.Text.Encoding.Latin1.GetString(g.Extract("animsound.csv")));
+            File.WriteAllText(Path.Combine(outDir, "animsound.csv"),
+                "slot,sound\n" + string.Concat(animSounds.OrderBy(a => a.Key).Select(a => $"{a.Key},{a.Value}\n")));
             Console.WriteLine($"sounds: {sets.Creatures} models with a creature sound set, {sets.Weapons} with a weapon sound set");
         }
         if (FindInstallFile(client, "zones/zones.mpk") is string zonesMpk)

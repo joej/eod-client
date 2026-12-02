@@ -22,25 +22,6 @@ public static partial class NifFile
     public static NifModel Read(ReadOnlySpan<byte> bytes) => Read(bytes, figure: false);
 
     /// <summary>
-    /// Every named node's world transform (lower-case names), for models that may have no geometry at all: marker
-    /// models such as a keep piece's <c>_hookpoints</c>, whose nodes are the points. <see cref="Read(ReadOnlySpan{byte})"/>
-    /// refuses those.
-    /// </summary>
-    public static IReadOnlyDictionary<string, Matrix4x4> ReadNodes(ReadOnlySpan<byte> bytes)
-    {
-        var c = new NifCursor(bytes);
-        string header = c.LineString();
-        if (!header.Contains("File Format", StringComparison.Ordinal))
-            throw new NifFormatException($"Not a NIF file (header: '{header}').");
-        uint packed = c.U32();
-        var version = new NifVersion((byte)(packed >> 24), (byte)(packed >> 16), (byte)(packed >> 8), (byte)packed);
-        if (version >= V1010 || version <= V4000)
-            return Read(bytes).NodeWorlds;
-        int blockCount = checked((int)c.U32());
-        return NodeWorlds4x(Parse4x(bytes, version, blockCount));
-    }
-
-    /// <summary>
     /// Reads a creature or character figure: as <see cref="Read(ReadOnlySpan{byte})"/>, and a 4.x figure
     /// built from rigid parts hung under its bone nodes (giant.nif: no skin at all) also gets a skeleton,
     /// each part bound wholly to its node, so the figure's animation clips move it.

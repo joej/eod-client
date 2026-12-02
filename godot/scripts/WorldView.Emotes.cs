@@ -6,11 +6,11 @@
 // column 0 of its row, as for cast clips), and a spells.csv overlay: its Buildup effect, then its Target effect 2 s later
 // (at once without a Buildup), and its Sound Set column 2.
 // - Not played on a figure moving faster than 32 units/s (ours: our own by its ground speed last physics frame), nor on one
-//   riding.
+//   riding, except the horse emotes (slots 129–135), which play on the rider's horse with animsound.csv's horse sound.
+// - The horse whistle (67) also plays the emoter's creature sound column 22 (from 0; inferred: the horse row's is Summoned).
 // - Smile (47) sets the face mood to 0 for 4 s, Angry (48) to 8 (inferred: mood slider positions, 4 neutral).
 // - Then the idle resumes (inferred).
-// Not built: the ignore list (the server already leaves out an ignored player's emotes), siege weapons' load and fire
-// frames (200, 201), and the horse whistle's creature sound (67).
+// An ignored player's emotes are dropped (WorldView.Ignore). Not built: siege weapons' load and fire frames (200, 201).
 
 using DaocAssets.Figures;
 using DaocProtocol.Packets;
@@ -21,7 +21,8 @@ namespace EodClient;
 public partial class WorldView
 {
     private const float EmoteMaxSpeed = 32;     // units/s
-    private const int EmoteSmile = 47, EmoteAngry = 48;
+    private const int EmoteSmile = 47, EmoteAngry = 48, EmoteHorseWhistle = 67;
+    private const int HorseWhistleSound = 22;   // the creature row's column 22 (counted from 0: the horse's misc08, Summoned)
     private const double MoodSeconds = 4;
 
     private float _ownSpeed;   // region units/s over the last physics frame
@@ -62,6 +63,14 @@ public partial class WorldView
             GD.Print($"[emote] {id} {emote.Name}: from an ignored player, not played");
             return;
         }
+        if (MountOf(id) is { HorseAnim: AnimationPlayer horseAnim } mount && AnimSoundOf(emote.Slot) is not null
+            && horseAnim.HasAnimation($"a{emote.Slot}"))
+        {
+            HorseEmote(id, mount, horseAnim, emote.Slot);
+            return;
+        }
+        if (emote.Id == EmoteHorseWhistle)
+            FigureSound(id, CreatureSound(id, HorseWhistleSound));
         if (IsRiding(id))
         {
             GD.Print($"[emote] {id} {emote.Name}: riding, not played");
@@ -91,6 +100,40 @@ public partial class WorldView
         AnimationPlayer? anim = e is null ? _bodyAnim : e.Player;
         GD.Print($"[emote] {id} {emote.Name}: clip {(clip == "" ? "none" : clip)}{(emote.Spell > 0 ? $", spell {emote.Spell}" : "")}" +
             (anim is null ? "" : $" (now {anim.CurrentAnimation} at {anim.CurrentAnimationPosition:0.00} s, playing {anim.IsPlaying()})"));
+    }
+
+    // A horse emote (&horse …: slots 129–135) on our own kind of horse (0x4E): its clip once, then its motion clips again,
+    // and animsound.csv's creature sound for that clip from the horse's sound row, at its start (ours: on the horse only,
+    // not a server steed; the anim set isn't checked).
+    private void HorseEmote(ushort id, Mount m, AnimationPlayer anim, int slot)
+    {
+        string clip = $"a{slot}";
+        Animation a = anim.GetAnimation(clip);
+        SetLoop(a, Animation.LoopModeEnum.None);
+        anim.SpeedScale = 1;
+        anim.Play(clip, customBlend: 0.2);
+        (m.HorseClip, m.HorseHoldUntil) = (clip, _seconds + a.Length);
+        int? column = AnimSoundOf(slot) - 1;   // animsound.csv counts the creature row's sounds from 1 (16 = misc01, Courbette)
+        string? sound = column is int c && Audio is GameAudio audio && _soundSets?.Creature(m.HorseModel) is int row
+            ? audio.Tables.Creatures.Get(row, c) : null;
+        FigureSound(id, sound);
+        GD.Print($"[emote] {id} horse {clip} ({a.Length:0.00} s){(sound is null ? "" : $", sound {sound}")}");
+    }
+
+    private Dictionary<int, int>? _animSounds;
+
+    private int? AnimSoundOf(int slot)
+    {
+        if (_animSounds is null)
+        {
+            string path = System.IO.Path.Combine(_libraryPath ?? "", "sounds", "animsound.csv");
+            _animSounds = [];
+            if (System.IO.File.Exists(path))
+                foreach (string line in System.IO.File.ReadAllLines(path).Skip(1))   // slot,sound (make sounds)
+                    if (line.Split(',') is [string sl, string so] && int.TryParse(sl, out int k) && int.TryParse(so, out int v))
+                        _animSounds[k] = v;
+        }
+        return _animSounds.TryGetValue(slot, out int s) ? s : null;
     }
 
     // A Catacombs figure's face held at a mood for 4 s, then back to its own; a later Smile or Angry restarts the time.
