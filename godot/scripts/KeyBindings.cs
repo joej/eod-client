@@ -17,6 +17,7 @@ public enum ControlAction
     Forward, Back, TurnLeft, TurnRight, StrafeLeft, StrafeRight, Jump, Sprint, AutoRun, AttackMode, Map, Torch, ResetCamera, ToggleInterface,
     TargetEnemy, TargetFriend, Consider, TargetGroup1, TargetGroup2, TargetGroup3, TargetGroup4, TargetGroup5, TargetGroup6,
     TargetGroup7, TargetGroup8, LastAttacker, Sell, NearestLoot, TargetObject, Destroy, Get, GroundTarget, QuestJournal, ChatLog,
+    ShowInventory, ShowStats, ShowGroup, ShowSpells, ShowSkills, ShowCombat,
 }
 
 public static class KeyBindings
@@ -89,6 +90,15 @@ public static class KeyBindings
             Tables[preset][ControlAction.QuestJournal] = K(Key.J);   // slot 82, J in every preset (keyboard note)
         foreach (string preset in new[] { "rpg", "classic", "mmo", "fps" })
             Tables[preset][ControlAction.ChatLog] = K(Ctrl(Key.L));   // slot 37, Ctrl+L in every preset (keyboard note)
+        // The character window's pages (slots 31, 30, 32, 28, 40, 41): press opens it at that page, again closes it.
+        foreach (string preset in new[] { "rpg", "classic" })
+            (Tables[preset][ControlAction.ShowInventory], Tables[preset][ControlAction.ShowStats], Tables[preset][ControlAction.ShowGroup],
+             Tables[preset][ControlAction.ShowSpells], Tables[preset][ControlAction.ShowSkills], Tables[preset][ControlAction.ShowCombat]) =
+                (K(Key.I), K(Key.C), K(Key.O), K(Key.K), K(Key.P), K(Key.L));
+        foreach (string preset in new[] { "mmo", "fps" })
+            (Tables[preset][ControlAction.ShowInventory], Tables[preset][ControlAction.ShowStats], Tables[preset][ControlAction.ShowGroup],
+             Tables[preset][ControlAction.ShowSpells], Tables[preset][ControlAction.ShowSkills], Tables[preset][ControlAction.ShowCombat]) =
+                (K(preset == "mmo" ? Key.B : Ctrl(Key.B)), K(Ctrl(Key.C)), K(Ctrl(Key.G)), K(Ctrl(Key.S)), K(Ctrl(Key.D)), K(Ctrl(Key.A)));
     }
 
     private static string? _preset;
@@ -120,6 +130,8 @@ public static class KeyBindings
         ControlAction.Consider => "Consider", ControlAction.LastAttacker => "Last attacker", ControlAction.Sell => "Sell",
         ControlAction.NearestLoot => "Nearest loot", ControlAction.TargetObject => "Target object", ControlAction.Destroy => "Destroy item",
         ControlAction.Get => "Get (pick up)", ControlAction.GroundTarget => "Ground target", ControlAction.QuestJournal => "Quest journal", ControlAction.ChatLog => "Chat logging",
+        ControlAction.ShowInventory => "Inventory", ControlAction.ShowStats => "Stats", ControlAction.ShowGroup => "Group",
+        ControlAction.ShowSpells => "Spells", ControlAction.ShowSkills => "Skills", ControlAction.ShowCombat => "Combat (styles)",
         >= ControlAction.TargetGroup1 and <= ControlAction.TargetGroup8 => $"Target group {a - ControlAction.TargetGroup1 + 1}",
         _ => a.ToString(),
     };

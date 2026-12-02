@@ -84,6 +84,16 @@ public partial class WorldView
         overlay.AddChild(_statsPanel);
     }
 
+    // Retail's Show keys (RPG I, C, O, K, P, L; keyboard note slots 28–41): which page a key press opens, or null.
+    // Retail's Combat page is ours Styles.
+    private static int? StatsPageKey(InputEvent e) =>
+        KeyBindings.Pressed(e, ControlAction.ShowInventory) ? StatsInventory
+        : KeyBindings.Pressed(e, ControlAction.ShowStats) ? StatsAttributes
+        : KeyBindings.Pressed(e, ControlAction.ShowGroup) ? StatsGroup
+        : KeyBindings.Pressed(e, ControlAction.ShowSpells) ? StatsSpells
+        : KeyBindings.Pressed(e, ControlAction.ShowSkills) ? StatsSkills
+        : KeyBindings.Pressed(e, ControlAction.ShowCombat) ? StatsStyles : null;
+
     // The menu bar's page buttons: open the panel at that page, or close it if that page is already showing.
     private void ToggleStatsPage(int page)
     {
@@ -92,10 +102,12 @@ public partial class WorldView
         if (_statsPanel.Visible && _statsPage == page)
         {
             _statsPanel.Visible = false;
+            GD.Print("[ui] character window closed");
             return;
         }
         _statsPanel.Visible = true;
         ShowStatsPage(page);
+        GD.Print($"[ui] character window: {StatsTabNames[page]}");
     }
 
     private void ShowStatsPage(int page)

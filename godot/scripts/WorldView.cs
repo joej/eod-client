@@ -929,6 +929,10 @@ public partial class WorldView : Node3D
         {
             ToggleMap();
         }
+        else if (!ChatInputActive && StatsPageKey(@event) is int statsPage)
+        {
+            ToggleStatsPage(statsPage);   // retail's Show keys: the character window at that page, again to close it
+        }
         else if (KeyBindings.Pressed(@event, ControlAction.ToggleInterface) && !ChatInputActive)
         {
             ToggleInterface();
