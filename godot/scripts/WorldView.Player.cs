@@ -100,6 +100,8 @@ public partial class WorldView
                 // GM may (the server snaps a player back and then kicks them). The sent 0xA9 speed stays
                 // the allowed run speed.
                 float sprint = ClientSettings.Sprint && Input.IsKeyPressed(Key.Shift) ? 4f : 1f;
+                if (sprint > 1)
+                    _sprintedAt = _seconds;
                 float metresPerSec = MoveSpeed(ahead) * RegionMetresPerUnit * sprint;
                 // The zone's edge walls (WorldView.Bounds) slide or stop the step, as retail's do.
                 Vector3 step = WallStep(_body.Position, _body.Position + move.Normalized() * metresPerSec * (float)delta);
@@ -446,6 +448,8 @@ public partial class WorldView
                 stateFlags: state);
     }
 
+    private double _sprintedAt = -10;   // when the dev fast move (×4) last moved us
+
     // The server moved us within the region (0x04). Take the position over at once — the next 0xA9
     // must carry it, or the server moves us back — then either move the body here or, in another
     // zone, hand over to a view of that zone.
@@ -462,6 +466,13 @@ public partial class WorldView
         {
             GD.PrintErr($"[world] jump not applied: {e.Message}");
             return;
+        }
+        // A move right after the dev fast move is the server's speed check pulling us back (it kicks after five): a player
+        // may not move ×4, so the toggle goes off and says why (live 2026-12-02: Quitcheck was kicked).
+        if (ClientSettings.Sprint && _seconds - _sprintedAt < 2)
+        {
+            ClientSettings.Sprint = false;
+            AppendChat("(dev) Fast move is off: the server pulled you back. Only a GM may move ×4 (F9 panel).", new Color(0.8f, 0.5f, 0.5f));
         }
         ResetOnTransition("move by the server", tellServer: true);
         GD.Print($"[world] moved by the server to {moved.Zone.Name} (zone {moved.Zone.Id}) x {moved.Position.X:0} y {moved.Position.Y:0} z {moved.Position.Z:0}");
