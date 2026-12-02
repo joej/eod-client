@@ -164,6 +164,10 @@ public partial class WorldView
             return;
         bool inView = id == 0 || id == SelfId || !_entities.TryGetValue(id, out Entity? e) || InSight(e);
         bool attacking = _attacking;
+        // Logged so the server's view of our target can be followed (owner 2026-12-02: the server attacked "the Bandit
+        // Chest" while ours showed the wolf pup; not reproduced).
+        GD.Print($"[target] 0xB0 #{id} {(id != 0 && _entities.TryGetValue(id, out Entity? t) ? t.Name : "")}" +
+                 $"{(examine ? " examine" : "")}{(inView ? "" : " not in view")}");
         _ = Send(() => _session.SetTargetAsync(id, examine, inView, attacking), "target");
     }
 
@@ -187,6 +191,7 @@ public partial class WorldView
         if (id != _target)
             return;
         _target = 0;
+        GD.Print($"[target] #{id} removed by the server: target cleared");
     }
 
     // S->C 0xF6 (/assist, /target): the server sets our target, with retail's checks and messages (RE/76). The change
