@@ -150,7 +150,7 @@ public class QuestPacketTests
         // Retail 1.127 removing journal line 1, as our server received it.
         Assert.Equal(Convert.FromHexString("0001000000000000"), RemoveQuestRequest.Payload(1));
         var r = new PayloadReader(RemoveQuestRequest.Payload(3));
-        Assert.Equal((3, 2), (r.U16BE(), r.U16BE()));   // QuestRemoveRequestHandler reads the second word
+        Assert.Equal((1, 2), (r.U16BE(), r.U16BE()));   // the first word is always 1; QuestRemoveRequestHandler reads the second
     }
 
     [Fact]

@@ -176,16 +176,14 @@ public static class QuestRewardChosen
 }
 
 /// <summary>
-/// C→S 0x4F RemoveQuestRequest, 4 × u16 BE. Retail 1.127 removing the only quest (journal line 1) against our server
-/// (2026-11-29) sent 0001 0000 0000 0000: the journal line first. OpenDAoC skips that word and takes the quest from the
-/// second, counted from 0 in its own list, so retail removes its first quest whatever line is chosen (if the second word is
-/// always 0; not seen with two quests). Ours: the line first as retail, then line − 1 in the second word, which matches the
-/// one retail packet seen and removes the right quest on OpenDAoC.
+/// C→S 0x4F RemoveQuestRequest, 4 × u16 BE: 1, journal row − 1, 0, 0 (daoc-re, 2026-12-03: the first word is always 1, not
+/// the row). Removing the only quest (row 1) sends 0001 0000 0000 0000, as retail 1.127 did against our server (2026-11-29).
+/// OpenDAoC skips the first word and takes the quest from the second, counted from 0 in its own list.
 /// </summary>
 public static class RemoveQuestRequest
 {
     public const byte Code = 0x4F;
 
     public static byte[] Payload(byte journalIndex) =>
-        new PayloadWriter().U16BE(journalIndex).U16BE((ushort)Math.Max(0, journalIndex - 1)).U16BE(0).U16BE(0).ToArray();
+        new PayloadWriter().U16BE(1).U16BE((ushort)Math.Max(0, journalIndex - 1)).U16BE(0).U16BE(0).ToArray();
 }

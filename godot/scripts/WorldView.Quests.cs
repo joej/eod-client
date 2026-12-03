@@ -12,8 +12,8 @@
 //   response 0. The close box sends nothing (ours).
 // - Journal (512 × 256, opened by J, the menu bar's JOURNAL, the command window and Interface Elements): "Current quests:",
 //   the quests as a tree (name, then its text and steps), REMOVE and the selected quest's name ("No Quest Selected").
-//   REMOVE asks "Are you sure you want to delete the following quest? <name>" first (retail's client-side question; the
-//   name after it is ours), then sends C→S 0x4F. Line 0 (the task line) can't be removed.
+//   REMOVE asks "Are you sure you want to delete\nthe following quest?\n\n\n<name>" first ("Bad Quest Slot" for a row with
+//   no name; retail's client-side question), then sends C→S 0x4F. Line 0 (the task line) can't be removed; rows 1–48.
 // Ours: the fine experience bar (the percentage's last digit), right click on a reward = delve type 29 (retail: the delve
 // key or a Delve click), the tree's text for the task line, one click selecting a journal row (retail: the radio button only
 // expands a quest; a click on its row selects it).
@@ -337,9 +337,10 @@ public partial class WorldView
 
     private void RemoveSelectedQuest()
     {
-        if (SelectedJournalIndex() is not byte index || index == 0 || !_journal.TryGetValue(index, out QuestEntry? e))
+        // Rows 0–48 only (retail); row 0 is the task line.
+        if (SelectedJournalIndex() is not byte index || index == 0 || index > 48 || !_journal.TryGetValue(index, out QuestEntry? e))
             return;
-        AskYesNo($"Are you sure you want to delete the following quest? {e.Name}", () =>
+        AskYesNo("Are you sure you want to delete\nthe following quest?\n\n\n" + (e.Name.Length > 0 ? e.Name : "Bad Quest Slot"), () =>
         {
             GD.Print($"[quest] remove journal line {index} ({e.Name})");
             if (_session is { } session)
