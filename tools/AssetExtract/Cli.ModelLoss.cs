@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// mpk modelloss: what each converted model lost between its NIF and its glb (the full audit, item 4). Owner-run; the report
+// describes the owner's files, so it goes under private/.
+
+using DaocAssets.Library;
+using DaocAssets.Nif;
+using SharpGLTF.Schema2;
+
+internal static partial class Cli
+{
+    // modelloss --index index.json --library LIBDIR --out FILE.md: for every glb in the library's models folder (and its
+    // scoped subfolders), reads its NIF again as the converter does and compares: drawn meshes and triangles, collision
+    // volumes, door and object animations, and textures named by the model but not in the library. Each difference is a line.
+    private static int ModelLossCmd(string[] args)
+    {
+        if (Options.Parse(args, 1, ["--index", "--library", "--out"]) is not { } o || o["--index"] is not { } indexPath
+            || o["--library"] is not { } libDir || o["--out"] is not { } outPath)
+            return Usage();
+        AssetIndex index = AssetIndex.Load(indexPath);
+        string models = Path.Combine(libDir, "models"), textures = Path.Combine(libDir, "textures");
+        var have = new HashSet<string>(Directory.EnumerateFiles(textures, "*", SearchOption.AllDirectories)
+            .Select(p => Path.GetFileNameWithoutExtension(p).ToLowerInvariant()));
+        var rows = new List<string>();
+        var missingTextures = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        int checkedModels = 0, noNif = 0;
+        foreach (string glb in Directory.EnumerateFiles(models, "*.glb", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
+        {
+            string rel = Path.GetRelativePath(models, glb);
+            if (rel.StartsWith("trails", StringComparison.Ordinal))
+                continue;
+            string nif = Path.GetFileNameWithoutExtension(glb) + ".nif";
+            byte[]? bytes = index.Read(nif);
+            if (bytes is null)
+            {
+                noNif++;   // figures, effects and other models named differently from their NIF
+                continue;
+            }
+            NifModel model;
+            try { model = NifFile.Read(bytes, index.ReadPatches(nif, null)); }
+            catch (Exception e) when (e is NifFormatException or InvalidOperationException) { rows.Add($"| {rel} | NIF unreadable now: {e.Message} |"); continue; }
+            ModelRoot root;
+            try { root = ModelRoot.Load(glb); }
+            catch (Exception e) { rows.Add($"| {rel} | glb unreadable: {e.Message} |"); continue; }
+            checkedModels++;
+
+            static bool IsVolume(string name) => name.StartsWith("eod", StringComparison.Ordinal);
+            int nifTris = model.Meshes.Where(m => !m.Helper).Sum(m => m.Triangles.Length);
+            int nifVolumeTris = model.Meshes.Where(m => m.Helper && (m.Collision || m.Climb != 0)).Sum(m => m.Triangles.Length);
+            int glbTris = 0, glbVolumeTris = 0;
+            foreach (Node n in root.LogicalNodes)
+                if (n.Mesh is { } mesh)
+                {
+                    int t = mesh.Primitives.Sum(p => p.GetIndices()?.Count / 3 ?? 0);
+                    if (IsVolume(n.Name ?? "")) glbVolumeTris += t; else glbTris += t;
+                }
+            int nifAnims = model.Doors.Count(d => !d.FourState && model.Movers.Any(m => m.Door == d.Name && !m.Still)) + model.Animations.Count;
+            int glbAnims = root.LogicalAnimations.Count;
+            var issues = new List<string>();
+            if (glbTris != nifTris) issues.Add($"drawn triangles {nifTris} → {glbTris}");
+            if (glbVolumeTris != nifVolumeTris) issues.Add($"volume triangles {nifVolumeTris} → {glbVolumeTris}");
+            if (glbAnims < nifAnims) issues.Add($"animations {nifAnims} → {glbAnims}");
+            if (model.Meshes.Any(m => !m.Helper && m.TextureMissing)) issues.Add($"{model.Meshes.Count(m => !m.Helper && m.TextureMissing)} mesh(es) with a texture slot but no name");
+            foreach (string t in model.Meshes.Where(m => !m.Helper)
+                .SelectMany(m => new[] { m.TextureFile, m.DarkTextureFile, m.DetailTextureFile, m.DecalTextureFile, m.GlowTextureFile })
+                .OfType<string>().Where(t => t.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase))
+                if (!have.Contains(Path.GetFileNameWithoutExtension(t).ToLowerInvariant()))
+                {
+                    if (!missingTextures.TryGetValue(t, out var users)) missingTextures[t] = users = [];
+                    if (users.Count < 5) users.Add(rel);
+                    issues.Add($"texture {t} not in the library");
+                }
+            if (issues.Count > 0)
+                rows.Add($"| {rel} | {string.Join("; ", issues)} |");
+        }
+        var md = new System.Text.StringBuilder("# Model loss: NIF against converted glb (mpk modelloss)\n\n");
+        md.AppendLine($"{checkedModels} models compared ({noNif} glbs with no NIF of the same name skipped); {rows.Count} with a difference; " +
+            $"{missingTextures.Count} textures named but not in the library.").AppendLine();
+        md.AppendLine("## Textures named by models but not in the library").AppendLine();
+        foreach ((string t, var users) in missingTextures.OrderBy(x => x.Key, StringComparer.OrdinalIgnoreCase))
+            md.AppendLine($"- {t}: {string.Join(", ", users)}");
+        md.AppendLine().AppendLine("## Models with a difference").AppendLine().AppendLine("| Model | Differences |").AppendLine("|---|---|");
+        foreach (string r in rows)
+            md.AppendLine(r);
+        File.WriteAllText(outPath, md.ToString());
+        Console.WriteLine($"{checkedModels} models, {rows.Count} with a difference, {missingTextures.Count} missing textures -> {Path.GetFullPath(outPath)}");
+        return 0;
+    }
+}
