@@ -41,9 +41,16 @@ public static partial class NifFile
                     if (p < 0 || p >= blocks.Length) continue;
                     Block prop = blocks[p];
                     if (texture is null && prop.Type == "NiTexturingProperty" && prop.BaseTextureRef >= 0 && prop.BaseTextureRef < blocks.Length)
+                    {
                         texture = blocks[prop.BaseTextureRef].TextureFile ?? blocks[prop.BaseTextureRef].Embedded;
+                        if (texture is not null)
+                            MarkTexture(blocks, p, prop.BaseTextureRef);
+                    }
                     if (alpha == 0 && prop.Type == "NiAlphaProperty")
+                    {
                         alpha = (ushort)(prop.AlphaFlags | 0x8000);   // marked present, even with blending off
+                        NifUse.Mark(p, "particle alpha");
+                    }
                 }
             return (texture, (ushort)(alpha & 0x7FFF));
         }
@@ -56,7 +63,7 @@ public static partial class NifFile
             return false;
         }
 
-        object? Raw(int i) => i >= 0 && i < blocks.Length ? blocks[i].Particle : null;
+        object? Raw(int i) { NifUse.Mark(i, "particle chain"); return i >= 0 && i < blocks.Length ? blocks[i].Particle : null; }
         int Next(int i) => i >= 0 && i < blocks.Length ? blocks[i].NextRef : -1;
         int Vis(int i)
         {
@@ -70,6 +77,7 @@ public static partial class NifFile
         for (int i = 0; i < blocks.Length; i++)
             if (NifParticleReader.IsParticleShape(blocks[i].Type) && world.TryGetValue(i, out Matrix4x4 w))
             {
+                NifUse.Mark(i, "particles");
                 (string? texture, ushort alpha) = Look(i);
                 shapes.Add(new NifParticleReader.Shape(blocks[i].Name, w, blocks[i].Controller, Hidden(i), texture, alpha, Vis(i)));
             }
@@ -142,9 +150,19 @@ public static partial class NifFile
                     if (p < 0 || p >= blocks.Length || blocks[p] is null) continue;
                     Gb10Block prop = blocks[p];
                     if (texture is null && prop.Type == "NiTexturingProperty" && prop.BaseSourceRef >= 0 && prop.BaseSourceRef < blocks.Length)
+                    {
                         texture = blocks[prop.BaseSourceRef]?.TextureFile;
+                        if (texture is not null)
+                        {
+                            NifUse.Mark(p, "particle texturing");
+                            NifUse.Mark(prop.BaseSourceRef, "particle texture");
+                        }
+                    }
                     if (alpha == 0 && prop.Type == "NiAlphaProperty")
+                    {
                         alpha = (ushort)(prop.AlphaFlags | 0x8000);
+                        NifUse.Mark(p, "particle alpha");
+                    }
                 }
             return (texture, (ushort)(alpha & 0x7FFF));
         }
@@ -157,7 +175,7 @@ public static partial class NifFile
             return false;
         }
 
-        object? Raw(int i) => i >= 0 && i < blocks.Length ? blocks[i]?.Particle : null;
+        object? Raw(int i) { NifUse.Mark(i, "particle chain"); return i >= 0 && i < blocks.Length ? blocks[i]?.Particle : null; }
         int Next(int i) => i >= 0 && i < blocks.Length && blocks[i] is { } b ? b.NextController : -1;
         int Vis(int i)
         {
@@ -171,6 +189,7 @@ public static partial class NifFile
         for (int i = 0; i < blocks.Length; i++)
             if (blocks[i] is { } b && NifParticleReader.IsParticleShape(b.Type) && world.TryGetValue(i, out Matrix4x4 w))
             {
+                NifUse.Mark(i, "particles");
                 (string? texture, ushort alpha) = Look(i);
                 shapes.Add(new NifParticleReader.Shape(b.Name, w, b.Controller, Hidden(i), texture, alpha, Vis(i)));
             }

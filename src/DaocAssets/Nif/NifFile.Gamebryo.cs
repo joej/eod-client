@@ -72,7 +72,11 @@ public static partial class NifFile
         var nodeWorlds = new Dictionary<string, Matrix4x4>(StringComparer.Ordinal);
         foreach ((int i, Matrix4x4 w) in WorldTransforms(g))
             if (!string.IsNullOrEmpty(blocks[i].Name) && blocks[i].Type is "NiNode" or "NiLODNode" or "NiBillboardNode" or "NiTriShape" or "NiTriStrips")
+            {
+                if (blocks[i].Type is not ("NiTriShape" or "NiTriStrips"))
+                    NifUse.Mark(i, "node position");
                 nodeWorlds.TryAdd(blocks[i].Name.Trim().ToLowerInvariant(), w);
+            }
         return new NifModel
         {
             Version = version, Meshes = b.Meshes, Joints = skinned ? b.Joints : [], NodeWorlds = nodeWorlds,
@@ -210,6 +214,8 @@ public static partial class NifFile
             if (index < 0 || index >= blocks.Length || !_seen.Add(index))
                 return;
             Gb10Block b = blocks[index];
+            if (b.Type is "NiNode" or "NiLODNode" or "NiBillboardNode")
+                NifUse.Mark(index, "node");
             Matrix4x4 local = ToMatrix(b.Local);
             Matrix4x4 world = local * parentWorld;
             bool underHelper = helper || IsHelperNodeName(b.Name) || IsHidden(b.Flags);
@@ -261,6 +267,7 @@ public static partial class NifFile
             if (lod.Children.Length <= 1)
                 return lod.Children;
             float[] near = lod.LodDataRef >= 0 ? blocks[lod.LodDataRef].LodNear : [];
+            NifUse.Mark(lod.LodDataRef, "lod ranges");
             if (near.Length != lod.Children.Length)
                 return [lod.Children[0]];
             int best = 0;
@@ -274,6 +281,8 @@ public static partial class NifFile
             if (shape.DataRef < 0 || blocks[shape.DataRef] is not { Vertices.Length: > 0 } data
                 || data.Triangles.Length == 0)
                 return null;
+            NifUse.Mark(shape.DataRef, "geometry");
+            NifUse.Mark(index, "shape");
 
             string? texture = null, dark = null, detail = null;
             uint uvSet = 0, darkUv = 0, detailUv = 0;
@@ -285,15 +294,28 @@ public static partial class NifFile
                 Gb10Block prop = blocks[p];
                 if (prop.Type == "NiTexturingProperty")
                 {
+                    NifUse.Mark(p, "texturing");
                     if (prop.BaseSourceRef >= 0)
+                    {
                         (texture, uvSet, baseSlot) = (blocks[prop.BaseSourceRef].TextureFile, prop.BaseUvSet, true);
+                        NifUse.Mark(prop.BaseSourceRef, "texture");
+                    }
                     if (prop.DarkSourceRef >= 0)
+                    {
                         (dark, darkUv) = (blocks[prop.DarkSourceRef].TextureFile, prop.DarkUvSet);
+                        NifUse.Mark(prop.DarkSourceRef, "texture slot");
+                    }
                     if (prop.DetailSourceRef >= 0)
+                    {
                         (detail, detailUv) = (blocks[prop.DetailSourceRef].TextureFile, prop.DetailUvSet);
+                        NifUse.Mark(prop.DetailSourceRef, "texture slot");
+                    }
                 }
                 else if (prop.Type == "NiMaterialProperty")
+                {
                     (color, emissive) = (prop.MaterialColor, prop.MaterialEmissive);
+                    NifUse.Mark(p, "material colour");
+                }
             }
             Vector2[]? Set(uint i) => i < data.UvSets.Length ? data.UvSets[i] : null;
             int vc = Find(shape.Props, "NiVertexColorProperty", vertexColor);
@@ -372,12 +394,17 @@ public static partial class NifFile
             Gb10Block data = blocks[dataRef];
             if (data.MorphVectors.Length < 2 || data.MorphVectors.Any(m => m.Length != vertexCount))
                 return null;
+            NifUse.Mark(shape.Controller, "morphs");
+            NifUse.Mark(dataRef, "morphs");
             Vector3[] baseShape = data.MorphVectors[0];
             var targets = new Vector3[data.MorphVectors.Length - 1][];
             for (int m = 1; m < data.MorphVectors.Length; m++)
                 targets[m - 1] = data.MorphVectors[m].Select((v, i) =>
                     Vector3.TransformNormal(data.RelativeMorphs ? v : v - baseShape[i], space)).ToArray();
             var codes = new int[targets.Length];
+            int labelBlock = Array.FindIndex(blocks, x => x?.Type == "NiStringExtraData"
+                && x.Strings.Any(t => System.Text.RegularExpressions.Regex.IsMatch(t, @"^[A-Z]+1\s*=")));
+            NifUse.Mark(labelBlock, "morph labels");
             string label = blocks.Where(x => x.Type == "NiStringExtraData").SelectMany(x => x.Strings)
                 .FirstOrDefault(t => System.Text.RegularExpressions.Regex.IsMatch(t, @"^[A-Z]+1\s*=")) ?? "";
             foreach (string line in label.Split('\n', '\r'))
@@ -398,6 +425,8 @@ public static partial class NifFile
                 return null;
             Gb10Block data = blocks[skin.SkinDataRef];
             string[] list = blocks.FirstOrDefault(x => x.Type == "NiStringsExtraData")?.Strings ?? [];
+            NifUse.Mark(Array.FindIndex(blocks, x => x?.Type == "NiStringsExtraData"), "bone names");
+            NifUse.Mark(skin.SkinDataRef, "skin data");
             int count = Math.Min(skin.Bones.Length, data.BoneWeights.Length);
             var names = new string[count];
             var influences = new List<(int Bone, float Weight)>[vertexCount];
@@ -424,6 +453,8 @@ public static partial class NifFile
             {
                 Gb10Block skin = blocks[blocks[shapeIndex].SkinRef];
                 Gb10Block data = blocks[skin.SkinDataRef];
+                NifUse.Mark(blocks[shapeIndex].SkinRef, "skin");
+                NifUse.Mark(skin.SkinDataRef, "skin data");
                 NifMesh mesh = Meshes[meshIndex];
                 var bones = new List<(int Joint, Matrix4x4 InverseBind)>();
                 var influences = new List<(int Bone, float Weight)>[mesh.Vertices.Length];
@@ -460,7 +491,10 @@ public static partial class NifFile
         {
             foreach (int p in props)
                 if (p >= 0 && p < blocks.Length && blocks[p].Type == type)
+                {
+                    NifUse.Mark(p, "property");
                     return p;
+                }
             return inherited;
         }
     }

@@ -310,6 +310,17 @@ public static partial class NifFile
         return (frames is > 0 ? frames.Value : DefaultDoorFrames, mid);
     }
 
+    // The block audit: a keyframe controller and its data are used when the keys they give move something.
+    private static KfaTrack MarkKeys(int controller, int data, KfaTrack keys)
+    {
+        if (keys.Rotations.Length + keys.Translations.Length + keys.Scales.Length > 0)
+        {
+            NifUse.Mark(controller, "keyframes");
+            NifUse.Mark(data, "keyframes");
+        }
+        return keys;
+    }
+
     private sealed class DoorNodes4x(byte[] bytes, Block[] blocks) : IDoorNodes
     {
         public int Count => blocks.Length;
@@ -322,8 +333,11 @@ public static partial class NifFile
         public IEnumerable<string> ExtraStrings(int i)
         {
             for (int e = blocks[i].ExtraRef, guard = 0; e >= 0 && e < blocks.Length && guard < 64; e = blocks[e].NextRef, guard++)
+            {
+                NifUse.Mark(e, "door extra data");
                 foreach (string s in blocks[e].Strings)
                     yield return s;
+            }
         }
 
         public KfaTrack? Keys(int i, string name)
@@ -331,7 +345,7 @@ public static partial class NifFile
             for (int c = blocks[i].Controller, guard = 0; c >= 0 && c < blocks.Length && guard < 16; c = blocks[c].NextRef, guard++)
                 if (blocks[c].Type == "NiKeyframeController" && blocks[c].DataRef is int d && d >= 0 && d < blocks.Length
                     && blocks[d].Type == "NiKeyframeData")
-                    try { return KfaClip.ReadKeysAt(bytes, blocks[d].Offset, name, skipType: true); }
+                    try { return MarkKeys(c, d, KfaClip.ReadKeysAt(bytes, blocks[d].Offset, name, skipType: true)); }
                     catch (NifFormatException) { return null; }
             return null;
         }
@@ -348,13 +362,14 @@ public static partial class NifFile
         public Matrix4x4 Local(int i) => ToMatrix(_b[i].Local);
 
         public IEnumerable<string> ExtraStrings(int i) =>
-            (_b[i]?.Extra ?? []).Where(e => e >= 0 && e < _b.Length && _b[e] is not null).SelectMany(e => _b[e].Strings);
+            (_b[i]?.Extra ?? []).Where(e => e >= 0 && e < _b.Length && _b[e] is not null)
+                .SelectMany(e => { NifUse.Mark(e, "door extra data"); return _b[e].Strings; });
 
         public KfaTrack? Keys(int i, string name)
         {
             for (int c = _b[i].Controller, guard = 0; c >= 0 && c < _b.Length && guard < 16; c = _b[c].NextController, guard++)
                 if (_b[c] is { Type: "NiKeyframeController" } k && k.DataRef >= 0 && k.DataRef < _b.Length && _b[k.DataRef]?.Type == "NiKeyframeData")
-                    try { return KfaClip.ReadKeysAt(bytes, _b[k.DataRef].Offset, name, skipType: false); }
+                    try { return MarkKeys(c, k.DataRef, KfaClip.ReadKeysAt(bytes, _b[k.DataRef].Offset, name, skipType: false)); }
                     catch (NifFormatException) { return null; }
             return null;
         }

@@ -370,6 +370,8 @@ public static partial class NifFile
             {
                 NifMesh? geom = ReadGeometryAt(bytes, blocks, b.DataRef);
                 if (geom is not null)
+                    NifUse.Mark(i, "shape outside the tree");
+                if (geom is not null)
                     meshes.Add(WithSurface(BakeTransform(geom, b.Local, $"mesh{i}",
                         ShapeTexture(blocks, b), ShapeMaterialColor(blocks, b)), blocks, b, -1, -1)
                         with { Helper = IsHelperNodeName(b.Name) || IsHidden(b.Flags), Collision = IsCollisionName(b.Name), Climb = ClimbOf(b.Name) });
@@ -404,6 +406,8 @@ public static partial class NifFile
             if (b.Type is not ("NiNode" or "NiLODNode" or "NiBillboardNode" or "NiTriShape" or "NiTriStrips"))
                 continue;
             Xform w = parent.Compose(b.Local);
+            if (b.Type is not ("NiTriShape" or "NiTriStrips") && !string.IsNullOrEmpty(b.Name))
+                NifUse.Mark(i, "node position");
             if (!string.IsNullOrEmpty(b.Name))
                 worlds.TryAdd(b.Name.Trim().ToLowerInvariant(), new Matrix4x4(
                     w.Rot[0] * w.Scale, w.Rot[3] * w.Scale, w.Rot[6] * w.Scale, 0,
@@ -449,6 +453,8 @@ public static partial class NifFile
         if (index < 0 || index >= blocks.Length || !seen.Add(index))
             return;
         Block b = blocks[index];
+        if (b.Type is "NiNode" or "NiLODNode" or "NiBillboardNode")
+            NifUse.Mark(index, "node");
         // The "!"-named nodes above a shape (a keep piece's !visible_damaged, !sclimb_visible_tier3_hib, ...): the client
         // shows one of them by the piece's state, so each mesh keeps the list.
         if (b.Name.StartsWith('!'))
@@ -494,6 +500,7 @@ public static partial class NifFile
             NifMesh? geom = ReadGeometryAt(bytes, blocks, b.DataRef);
             if (geom is not null)
             {
+                NifUse.Mark(index, "shape");
                 string? texture = ShapeTexture(blocks, b);
                 // A skinned shape's vertices stay in skin space: the skin's bones place them.
                 bool skinned = skeleton is not null && SelfContained4x(blocks, b);
@@ -685,7 +692,10 @@ public static partial class NifFile
                 continue;
             int src = blocks[p].BaseTextureRef;
             if (src >= 0 && src < blocks.Length && blocks[src].TextureFile is { } name)
+            {
+                MarkTexture(blocks, p, src);
                 return name;
+            }
             // An embedded texture (pixels in the file, no name; the capital cities' pieces): the
             // shape's material is named after the texture file, which the install also ships
             // (cam36's "bpalwall.tga" as bpalwall.dds). Owner, City of Camelot, 2026-11-03.
@@ -693,12 +703,35 @@ public static partial class NifFile
                 foreach (int m in shape.Props)
                     if (m >= 0 && m < blocks.Length && blocks[m].Type == "NiMaterialProperty"
                         && System.IO.Path.GetExtension(blocks[m].Name).ToLowerInvariant() is ".tga" or ".dds" or ".bmp")
+                    {
+                        MarkTexture(blocks, p, src);
+                        NifUse.Mark(m, "material name");
                         return blocks[m].Name;
+                    }
             // Else the pixels themselves (Darkness Falls' long tunnel, Tir na Nog's houses).
             if (src >= 0 && src < blocks.Length && blocks[src].Embedded is { } embedded)
+            {
+                MarkTexture(blocks, p, src);
                 return embedded;
+            }
         }
         return null;
+    }
+
+    // The block audit: a texturing property and the source texture it gives, and that texture's pixels and palette.
+    private static void MarkTexture(Block[] blocks, int property, int source)
+    {
+        if (!NifUse.On)
+            return;
+        NifUse.Mark(property, "texturing");
+        NifUse.Mark(source, "texture");
+        int px = blocks[source].PixelDataRef;
+        if (px >= 0 && px < blocks.Length && blocks[source].Embedded is not null)
+        {
+            NifUse.Mark(px, "embedded pixels");
+            if (blocks[px].Pixels is { PaletteRef: >= 0 } pixels)
+                NifUse.Mark(pixels.PaletteRef, "embedded palette");
+        }
     }
 
     // A keep piece's surface names its material in its NiMaterialProperty's name ("!nf_main_wall", "!stone_trim"): the
@@ -707,7 +740,10 @@ public static partial class NifFile
     {
         foreach (int p in shape.Props)
             if (p >= 0 && p < blocks.Length && blocks[p].Type == "NiMaterialProperty" && blocks[p].Name.Trim().StartsWith('!'))
+            {
+                NifUse.Mark(p, "keep material");
                 return blocks[p].Name.Trim();
+            }
         return null;
     }
 
@@ -721,7 +757,10 @@ public static partial class NifFile
         {
             if (p >= 0 && p < blocks.Length && blocks[p].Type == "NiMaterialProperty"
                 && blocks[p].MaterialColor is { } color)
+            {
+                NifUse.Mark(p, "material colour");
                 return color;
+            }
         }
         return null;
     }
@@ -731,7 +770,10 @@ public static partial class NifFile
     {
         foreach (int p in props)
             if (p >= 0 && p < blocks.Length && blocks[p].Type == type)
+            {
+                NifUse.Mark(p, "property");
                 return p;
+            }
         return inherited;
     }
 
@@ -778,6 +820,7 @@ public static partial class NifFile
             return (null, null);
         if (mesh.UvSets is not { } sets || uvSet < 0 || uvSet >= sets.Length)
             return (null, null);
+        NifUse.Mark(sourceRef, "texture slot");
         return (file, sets[uvSet]);
     }
 
@@ -847,7 +890,10 @@ public static partial class NifFile
         try
         {
             c.SizedString(); // skip the type string
-            return d.Type is "NiTriShapeData" or "NiTriStripsData" ? ReadGeometryData4x(ref c, d.Type, "geom") : null;
+            NifMesh? geom = d.Type is "NiTriShapeData" or "NiTriStripsData" ? ReadGeometryData4x(ref c, d.Type, "geom") : null;
+            if (geom is not null)
+                NifUse.Mark(dataRef, "geometry");
+            return geom;
         }
         catch (NifFormatException)
         {
@@ -1098,7 +1144,11 @@ public static partial class NifFile
     {
         foreach (int p in shape.Props)
             if (p >= 0 && p < blocks.Length && blocks[p].Type == "NiMaterialProperty")
+            {
+                if (blocks[p].MaterialEmissive is not null)
+                    NifUse.Mark(p, "material emissive");
                 return blocks[p].MaterialEmissive;
+            }
         return null;
     }
 
@@ -1249,6 +1299,8 @@ public static partial class NifFile
             {
                 Block skin = blocks[blocks[shapeIndex].SkinRef];
                 Block data = blocks[skin.SkinDataRef];
+                NifUse.Mark(blocks[shapeIndex].SkinRef, "skin");
+                NifUse.Mark(skin.SkinDataRef, "skin data");
                 NifMesh mesh = meshes[meshIndex];
                 var bones = new List<(int Joint, Matrix4x4 InverseBind)>();
                 var influences = new List<(int Bone, float Weight)>[mesh.Vertices.Length];

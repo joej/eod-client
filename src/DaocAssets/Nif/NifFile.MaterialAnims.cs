@@ -53,7 +53,7 @@ public static partial class NifFile
                 if (c >= 0 && c < blocks.Length)
                     parent.TryAdd(c, i);
         return MaterialAnims(meshes, blocks.Length, i => blocks[i].Type, i => blocks[i].Props, i => blocks[i].Controller,
-            i => parent.GetValueOrDefault(i, -1), i => i >= 0 && i < blocks.Length ? blocks[i].Particle : null,
+            i => parent.GetValueOrDefault(i, -1), i => { NifUse.Mark(i, "material anim"); return i >= 0 && i < blocks.Length ? blocks[i].Particle : null; },
             i => i >= 0 && i < blocks.Length ? blocks[i].NextRef : -1);
     }
 
@@ -70,7 +70,7 @@ public static partial class NifFile
                         parent.TryAdd(c, i);
         return MaterialAnims(meshes, blocks.Length, i => blocks[i]?.Type ?? "", i => blocks[i]?.Props ?? [],
             i => blocks[i]?.Controller ?? -1, i => parent.GetValueOrDefault(i, -1),
-            i => i >= 0 && i < blocks.Length ? blocks[i]?.Particle : null,
+            i => { NifUse.Mark(i, "material anim"); return i >= 0 && i < blocks.Length ? blocks[i]?.Particle : null; },
             i => i >= 0 && i < blocks.Length && blocks[i] is { } b ? b.NextController : -1);
     }
 }
