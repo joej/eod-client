@@ -110,12 +110,13 @@ internal static partial class Cli
         var md = new System.Text.StringBuilder();
         md.AppendLine("# NIF block use (mpk blockuse)").AppendLine();
         md.AppendLine($"{files} NIFs read, {patches.Count} patch files left for their bases, {unreadable.Count} unreadable.").AppendLine();
-        md.AppendLine("| Type | Instances | Used | Unused | Used as |").AppendLine("|---|---:|---:|---:|---|");
+        md.AppendLine("| Type | Instances | Used | Dropped on purpose | Unused | How |").AppendLine("|---|---:|---:|---:|---:|---|");
         foreach ((string t, int n) in total.OrderByDescending(x => x.Value - used.GetValueOrDefault(x.Key)?.Values.Sum() ?? 0).ThenBy(x => x.Key))
         {
             int u = used.TryGetValue(t, out var d) ? d.Values.Sum() : 0;
+            int dropped = d?.Where(x => x.Key.StartsWith("dropped:", StringComparison.Ordinal)).Sum(x => x.Value) ?? 0;
             string as_ = d is null ? "" : string.Join(", ", d.OrderByDescending(x => x.Value).Select(x => $"{x.Key} {x.Value}"));
-            md.AppendLine($"| {t} | {n} | {u} | {n - u} | {as_} |");
+            md.AppendLine($"| {t} | {n} | {u - dropped} | {dropped} | {n - u} | {as_} |");
         }
         md.AppendLine().AppendLine("## Unused instances by type (most files first, up to 12 per type)").AppendLine();
         foreach ((string t, var byFile) in unusedFiles.OrderByDescending(x => x.Value.Values.Sum()))

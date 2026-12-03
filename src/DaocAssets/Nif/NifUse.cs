@@ -10,16 +10,20 @@ namespace DaocAssets.Nif;
 public static class NifUse
 {
     [ThreadStatic] private static Dictionary<int, string>? _used;
+    [ThreadStatic] private static Dictionary<int, string>? _dropped;
 
     /// <summary>Starts recording the blocks the next reads use (on this thread).</summary>
-    public static void Begin() => _used = [];
+    public static void Begin() => (_used, _dropped) = ([], []);
 
-    /// <summary>Stops recording; each used block index with how it was used (the first use).</summary>
+    /// <summary>Stops recording; each block with how it was used (the first use), or "dropped: why" for one the converter
+    /// leaves out on purpose (a far LOD level, ...). A use wins over a drop.</summary>
     public static IReadOnlyDictionary<int, string> End()
     {
-        Dictionary<int, string> used = _used ?? [];
-        _used = null;
-        return used;
+        Dictionary<int, string> all = _used ?? [];
+        foreach ((int i, string why) in _dropped ?? [])
+            all.TryAdd(i, "dropped: " + why);
+        (_used, _dropped) = (null, null);
+        return all;
     }
 
     internal static bool On => _used is not null;
@@ -28,6 +32,13 @@ public static class NifUse
     {
         if (_used is { } u && block >= 0)
             u.TryAdd(block, how);
+    }
+
+    /// <summary>A block the converter leaves out on purpose, with the reason.</summary>
+    internal static void Drop(int block, string why)
+    {
+        if (_dropped is { } d && block >= 0)
+            d.TryAdd(block, why);
     }
 }
 

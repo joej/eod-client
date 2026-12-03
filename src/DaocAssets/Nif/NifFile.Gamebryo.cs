@@ -238,6 +238,9 @@ public static partial class NifFile
                 int nodeAlpha = Find(b.Props, "NiAlphaProperty", alpha);
                 int nodeStencil = Find(b.Props, "NiStencilProperty", stencil);
                 int nodeVertexColor = Find(b.Props, "NiVertexColorProperty", vertexColor);
+                if (b.Type == "NiLODNode" && NifUse.On)
+                    foreach (int far in b.Children.Except(NearLevel(b)))
+                        DropSubtree(far, "far LOD level");
                 foreach (int child in b.Type == "NiLODNode" ? NearLevel(b) : b.Children)
                     Walk(child, joint, world,
                         underHelper || (child >= 0 && child < blocks.Length && IsDungeonHelper(b.Name, blocks[child].Name)),
@@ -262,6 +265,31 @@ public static partial class NifFile
         // NiRangeLODData the child whose near extent is smallest, otherwise (screen-size LOD, or no
         // data) child 0, the highest detail. A billboard node is walked like a plain node: it keeps
         // its stored orientation instead of turning to the camera.
+        // The block audit: a subtree the converter leaves out, its shapes' data, properties and textures with it.
+        private void DropSubtree(int root, string why)
+        {
+            var stack = new Stack<int>([root]);
+            var seen = new HashSet<int>();
+            while (stack.Count > 0)
+            {
+                int i = stack.Pop();
+                if (i < 0 || i >= blocks.Length || blocks[i] is not { } b || !seen.Add(i))
+                    continue;
+                NifUse.Drop(i, why);
+                NifUse.Drop(b.DataRef, why);
+                NifUse.Drop(b.SkinRef, why);
+                foreach (int p in b.Props)
+                {
+                    NifUse.Drop(p, why);
+                    if (p >= 0 && p < blocks.Length && blocks[p] is { } prop)
+                        foreach (int t in new[] { prop.BaseSourceRef, prop.DarkSourceRef, prop.DetailSourceRef })
+                            NifUse.Drop(t, why);
+                }
+                foreach (int c in b.Children)
+                    stack.Push(c);
+            }
+        }
+
         internal int[] NearLevel(Gb10Block lod)
         {
             if (lod.Children.Length <= 1)

@@ -420,6 +420,25 @@ public static partial class NifFile
         return worlds;
     }
 
+    // The block audit: a subtree the converter leaves out, its shapes' data, properties and textures with it.
+    private static void DropSubtree4x(Block[] blocks, int root, string why)
+    {
+        foreach (int i in Descendants(blocks, root))
+        {
+            Block b = blocks[i];
+            NifUse.Drop(i, why);
+            NifUse.Drop(b.DataRef, why);
+            NifUse.Drop(b.SkinRef, why);
+            foreach (int p in b.Props)
+            {
+                NifUse.Drop(p, why);
+                if (p >= 0 && p < blocks.Length)
+                    foreach (int t in new[] { blocks[p].BaseTextureRef, blocks[p].DarkTextureRef, blocks[p].DetailTextureRef, blocks[p].GlowTextureRef })
+                        NifUse.Drop(t, why);
+            }
+        }
+    }
+
     // Every block reachable from `root` through node children, regardless of LOD selection or
     // helper/hidden rules.
     private static HashSet<int> Descendants(Block[] blocks, int root)
@@ -485,6 +504,9 @@ public static partial class NifFile
             // near and far geometry and they z-fight. Keep only the nearest level (SelectLodChildren:
             // by the node's distance ranges, by name when it has none).
             int[] children = b.Type == "NiLODNode" ? SelectLodChildren(blocks, b) : b.Children;
+            if (b.Type == "NiLODNode" && NifUse.On)
+                foreach (int far in b.Children.Except(children))
+                    DropSubtree4x(blocks, far, "far LOD level");
             int nodeAlpha = FindProperty(blocks, b.Props, "NiAlphaProperty", alpha);
             int nodeStencil = FindProperty(blocks, b.Props, "NiStencilProperty", stencil);
             int nodeVertexColor = FindProperty(blocks, b.Props, "NiVertexColorProperty", vertexColor);
