@@ -5,9 +5,10 @@
 // it keeps blocking. With Modern doors on, an opening one swings 90° about a guessed hinge, or fades when no hinge can be
 // found, and lets the player through until it has closed again, so "open" looks open and is walkable.
 // The hinge: the door's visible meshes as a box in the model's frame; it must be a slab (width at least twice its
-// thickness). Of the two vertical edges at the ends of its width, the one with a wall right beyond it is the hinge (both:
-// the first). It swings to the side with room for the leaf; with room on both, away from the character. No wall at either
-// end, or no room on either side: it fades instead.
+// thickness). Of the two vertical edges at the ends of its width, the hinge is the one away from a modelled handle (bhouse2's
+// door 601: its wall test picks the handle end). Without one (the tavern's doors are plain boxes, the handle only painted),
+// the one with a wall right beyond it (both: the first). It swings to the side with room for the leaf; with room on both,
+// away from the character. No handle and no wall at either end, or no room on either side: it fades instead.
 
 using Godot;
 
@@ -140,10 +141,15 @@ public partial class WorldView
         float reach = Mathf.Max(0.2f, width * 0.2f);
         Vector3 endA = centre - axis * (width / 2 - 0.02f), endB = centre + axis * (width / 2 - 0.02f);
         bool wallA = Hits(endA, -axis, reach), wallB = Hits(endB, axis, reach);
-        if (!wallA && !wallB)
+        // A modelled handle decides; without one, the end with a wall beyond it (both: the first).
+        int? handle = HandleEnd(part, toModel, centre, axis, across, width, size.Y);
+        if (handle is null && !wallA && !wallB)
             return null;
-        Vector3 hinge = wallA ? endA - axis * 0.02f : endB + axis * 0.02f;
-        Vector3 toFree = wallA ? axis : -axis;   // from the hinge along the leaf
+        bool hingeA = handle is int h ? h > 0 : wallA;   // the handle at the +axis end: the hinge is at the −axis end
+        if (handle is not null)
+            GD.Print("[world] door: hinge on the edge away from its handle");
+        Vector3 hinge = hingeA ? endA - axis * 0.02f : endB + axis * 0.02f;
+        Vector3 toFree = hingeA ? axis : -axis;   // from the hinge along the leaf
         // Room for the leaf on each side: a ray from the hinge across, and one from the leaf's middle, the leaf's length out.
         Vector3 mid = hinge + toFree * (width / 2);
         bool roomPlus = !Hits(hinge + toFree * 0.1f, across, width * 0.9f) && !Hits(mid, across, width * 0.5f);
@@ -157,6 +163,66 @@ public partial class WorldView
         // about the part's parent's up, which has the model's handedness (placed fixtures aren't mirrored).
         float sign = Vector3.Up.Cross(toFree).Dot(plus ? across : -across) > 0 ? 1 : -1;
         return (toWorld * hinge, sign * Mathf.Pi / 2);
+    }
+
+    // Which end of the leaf its handle is at (-1 = the −axis end, +1 = the +axis end), or null when none is clear (ours).
+    // The leaf's faces are the across planes (to 5 mm) whose points span most of the width; the handle is the piece that
+    // stands out furthest from them (at least 2 cm), small in both directions (a quarter of the width and of the height at
+    // most, so not a strap or a batten), and away from the middle.
+    private static int? HandleEnd(Node3D part, Transform3D toModel, Vector3 centre, Vector3 axis, Vector3 across, float width,
+        float height)
+    {
+        var pts = new System.Collections.Generic.List<(float Along, float Across, float Up)>();
+        foreach (Node n in Descendants(part))
+        {
+            if (n is not MeshInstance3D mi || !mi.IsVisibleInTree() || mi.Mesh is not Mesh mesh
+                || mi.Name.ToString().StartsWith("eod", System.StringComparison.Ordinal))
+                continue;
+            Transform3D t = toModel * mi.GlobalTransform;
+            for (int s = 0; s < mesh.GetSurfaceCount(); s++)
+                foreach (Vector3 v in mesh.SurfaceGetArrays(s)[(int)Mesh.ArrayType.Vertex].AsVector3Array())
+                {
+                    Vector3 p = t * v - centre;
+                    pts.Add((p.Dot(axis), p.Dot(across), p.Y));
+                }
+        }
+        const float Bin = 0.005f;
+        var spans = new System.Collections.Generic.Dictionary<int, (float Lo, float Hi)>();
+        foreach (var p in pts)
+        {
+            int k = Mathf.RoundToInt(p.Across / Bin);
+            spans[k] = spans.TryGetValue(k, out var r) ? (Mathf.Min(r.Lo, p.Along), Mathf.Max(r.Hi, p.Along)) : (p.Along, p.Along);
+        }
+        float lo = float.MaxValue, hi = float.MinValue;
+        foreach ((int k, var r) in spans)
+            if (r.Hi - r.Lo >= 0.8f * width)
+            {
+                lo = Mathf.Min(lo, k * Bin);
+                hi = Mathf.Max(hi, k * Bin);
+            }
+        if (lo > hi)
+            return null;   // no face found
+        float Out(float a) => a < lo ? lo - a : a > hi ? a - hi : 0;
+        (float Along, float Across, float Up) top = default;
+        float most = 0;
+        foreach (var p in pts)
+            if (Out(p.Across) > most)
+                (top, most) = (p, Out(p.Across));
+        if (most < 0.02f)
+            return null;
+        float aLo = top.Along, aHi = top.Along, uLo = top.Up, uHi = top.Up;
+        foreach (var p in pts)
+            if (Out(p.Across) >= most / 2 && Mathf.Abs(p.Along - top.Along) < 0.3f * width && Mathf.Abs(p.Up - top.Up) < 0.3f * height)
+            {
+                aLo = Mathf.Min(aLo, p.Along);
+                aHi = Mathf.Max(aHi, p.Along);
+                uLo = Mathf.Min(uLo, p.Up);
+                uHi = Mathf.Max(uHi, p.Up);
+            }
+        if (aHi - aLo > 0.25f * width || uHi - uLo > 0.25f * height)
+            return null;
+        float mid = (aLo + aHi) / 2;
+        return mid < -0.1f * width ? -1 : mid > 0.1f * width ? 1 : null;
     }
 
     private static System.Collections.Generic.IEnumerable<Node> Descendants(Node root)
