@@ -4,12 +4,14 @@
 // ("door001") that moves the door's parts (nodes "door001__<part>") from closed to open (GltfExporter); a dungeon's
 // doors.csv names each door's id and the zone.csv row of the model it belongs to (DungeonDoors). How retail drives them
 // (daoc-re's doors note, RE/80): S→C 0x99 opens (plays forward) or closes (plays backward) a door; a click on a door
-// sends C→S 0x99 with request 1; in a dungeon a door stops blocking as soon as it starts opening and blocks again once
-// fully closed. OpenDAoC opens a door it doesn't know (nearly every dungeon door) and closes it after a while.
-// Keep doors (WorldView.Keeps) go through the same path by their own ids. A door without keyframes (some keep pieces:
-// mainkeep_lvl*, bridges, outposts, posterns) has parts and no animation: a click still sends 0x99, and when it opens
-// nothing moves and its collision stays (outdoors a simple door blocks open or closed; what retail shows for one isn't
-// known, inferred from the doors note). Modern doors swing or fade it instead (WorldView.DoorMotion). Not built: a mid-frame hold, four-state doors.
+// sends C→S 0x99 with request 1. A simple door collides while opening, open and closed (its collision swings with it) and
+// not while closing; in a dungeon it stops blocking as soon as it starts opening and blocks again once fully closed
+// (`alwayscollide` isn't read: ours). OpenDAoC opens a door it doesn't know (nearly every dungeon door) and closes it after
+// a while. Keep doors (WorldView.Keeps) go through the same path by their own ids; retail never animates keep doors (their
+// ids go to the keep piece, and the server moves players through), so swinging them is ours. A door without keyframes
+// (some keep pieces: mainkeep_lvl*, bridges, outposts, posterns) has parts and no animation: a click still sends 0x99, and
+// when it opens nothing moves and it keeps colliding except while closing, as retail (daoc-re's keyless-doors answer).
+// Modern doors swing or fade it instead (WorldView.DoorMotion). Not built: a mid-frame hold, four-state doors.
 
 using Godot;
 
@@ -109,7 +111,10 @@ public partial class WorldView
             if (nowOpen ? _stillDoorsOpen.Add(state.DoorId) : _stillDoorsOpen.Remove(state.DoorId))
             {
                 DoorSound(state, model, nowOpen);
+                bool modern = ModernDoors || _stillDoorRest.ContainsKey(state.DoorId);
                 MoveStillDoor(state.DoorId, model, door, nowOpen);   // Modern doors only (WorldView.DoorMotion)
+                if (!modern)
+                    StillDoorCollision(state.DoorId, model, door, nowOpen);
             }
             GD.Print($"[world] door {state.DoorId} ({door}, no motion) {(nowOpen ? "opens" : "closes")}");
             return;
@@ -125,18 +130,35 @@ public partial class WorldView
         if (open)
         {
             player.Play(door);
-            SetDoorBlocking(model, door, false);   // it stops blocking as soon as it starts opening
+            // In a dungeon it stops blocking as soon as it starts opening; elsewhere it keeps colliding while opening and
+            // open (its collision swings with it), and only closing lets you through (daoc-re's keyless-doors answer).
+            SetDoorBlocking(model, door, !_inDungeon);
             _doorsBlockingAt.Remove(state.DoorId);
         }
         else
         {
             player.PlayBackwards(door);
+            SetDoorBlocking(model, door, false);   // no collision while closing (alwayscollide isn't read: ours)
             Animation anim = player.GetAnimation(door);
             double left = player.CurrentAnimation == door ? player.CurrentAnimationPosition : anim.Length;
             _doorsBlockingAt[state.DoorId] = _seconds + left;   // and blocks again once fully closed
         }
         DoorSound(state, model, open);
         GD.Print($"[world] door {state.DoorId} ({door}) {(open ? "opens" : "closes")}");
+    }
+
+    // A Classic door without keyframes: nothing moves; it blocks open or closed outdoors, not at all while open in a dungeon,
+    // and not while closing (for the default open time), as a simple door does in retail.
+    private void StillDoorCollision(uint id, Node3D model, string door, bool open)
+    {
+        if (open)
+        {
+            SetDoorBlocking(model, door, !_inDungeon);
+            _doorsBlockingAt.Remove(id);
+            return;
+        }
+        SetDoorBlocking(model, door, false);
+        _doorsBlockingAt[id] = _seconds + StillDoorSeconds;
     }
 
     private static bool IsDoorOpen(AnimationPlayer player, string door) =>
