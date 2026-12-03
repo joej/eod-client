@@ -16,7 +16,7 @@ namespace EodClient;
 
 public partial class WorldView
 {
-    private const float StillDoorSeconds = 0.5f;   // a simple door's default open time (15 frames; daoc-re's doors note)
+    private const float StillDoorSeconds = 1f;   // a simple door's default open time (15 frames at 15 per second; daoc-re)
     private const float StillDoorFade = 0.7f;      // how transparent a faded door gets (ours)
 
     // Each moved still door's part and its rest transform, so a close puts it back exactly.

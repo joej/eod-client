@@ -193,6 +193,17 @@ public sealed class DoorTests
         Assert.Equal(2, model.Meshes.Count(m => m.KeepMaterial == "!nf_door" && !m.Helper && m.Mover >= 0));
     }
 
+    [LiveFact("live-nif/Btavern.nif")]
+    public void KeysOnTheDoorNodeItselfSwingTheDoor()
+    {
+        // Cotswold's tavern: door001's two leaves carry their own keys, but door002–005 carry theirs on the door node
+        // itself; those were once read as doors without keyframes. maxframes=15 counts at 15 per second: 1 s.
+        NifModel model = NifFile.Read(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "live-nif", "Btavern.nif")));
+        foreach (string door in new[] { "door002", "door003", "door004", "door005" })
+            Assert.Contains(model.Movers, m => m.Door == door && m.Node.Trim().Equals(door, StringComparison.OrdinalIgnoreCase) && !m.Still);
+        Assert.All(model.Doors, d => Assert.Equal(1f, d.Duration, 3));
+    }
+
     private static NifMesh Tri(string name, int mover) => new()
     {
         Name = name,

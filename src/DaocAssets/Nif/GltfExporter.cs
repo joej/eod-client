@@ -183,7 +183,7 @@ public static class GltfExporter
                     continue;
                 }
                 NifDoor? door = model.Doors.FirstOrDefault(d => d.Name == m.Door);
-                Track(node, m, m.Door, door?.Duration ?? NifFile.DefaultDoorFrames / NifFile.DoorFramesPerSecond);
+                Track(node, m, m.Door, door?.Duration ?? NifFile.DefaultDoorFrames / NifFile.SimpleDoorFramesPerSecond);
             }
             else
                 foreach (NifAnimation a in model.Animations)

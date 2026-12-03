@@ -2,13 +2,13 @@
 //
 // Doors in a model (roadmap M11: dungeon doors). How the retail client finds and moves them (daoc-re's doors note,
 // RE/80, 2026-11-11): a node named "door" + digits is a door; its id comes from the name and where the model is placed
-// (DungeonDoors); a "simple" door plays its own nodes' keyframes over [0, maxframes/30] s (maxframes from the extra data
-// "maxframes" or a "-F<n>" name suffix, default 15), open forward, close backward, or with a "midframe" open 0 → mid and
+// (DungeonDoors); a "simple" door plays its own nodes' keyframes over [0, maxframes/15] s (daoc-re 2026-12-03; RE/80 had
+// /30), maxframes from the extra data "maxframes" or a "-F<n>" name suffix, default 15 (1 s), open forward, close backward, or with a "midframe" open 0 → mid and
 // hold, close mid → end and snap to 0. A "four-state" door (eighth character 's', door001s) swaps child models instead:
 // not built (two dungeon pieces in the install).
 // In the install's dungeon doors (bdungdoor01, cminedoor01, …) the door node holds "collidee" and "visible", and the
 // node under each that moves ("collision01", "door") carries its own NiKeyframeController with the same keys; the extra
-// data is a UserPropBuffer string "maxframes=45" on every node of the door (1.5 s).
+// data is a UserPropBuffer string "maxframes=45" on every node of the door (3 s).
 // Here: each node with keyframes inside a simple door's subtree is a "mover"; the meshes under it move with it (the walks
 // tag each mesh with its nearest mover); the door node itself can be one. A door with no keyframes at all is one still part, its own node. The exporter
 // turns each door that moves into a glTF animation (GltfExporter.Doors); a still door is only its named part.
@@ -96,8 +96,10 @@ public sealed record NifAnimation(string Name, float Duration, float FarUnits)
 
 public static partial class NifFile
 {
-    /// <summary>The frame rate door keyframes are counted in (maxframes/30 s), and the default frame count.</summary>
-    public const float DoorFramesPerSecond = 30, DefaultDoorFrames = 15;
+    /// <summary>The rate the door tracks are sampled at (30 per second), the rate a simple door's maxframes and midframe
+    /// count in (15: maxframes/15 s, so the default 15 frames is 1 s; daoc-re, 2026-12-03, correcting maxframes/30), a
+    /// four-state door's (30 for its Opening-N / Closing-N), and the default frame count.</summary>
+    public const float DoorFramesPerSecond = 30, SimpleDoorFramesPerSecond = 15, FourStateFramesPerSecond = 30, DefaultDoorFrames = 15;
 
     // A door node, as the client tests a name (daoc-re's door-id answer, 2026-11-17): it starts with "door" in any case, is
     // at least 7 characters long, and the number read from right after "door" (C atol: leading digits) is not 0. So
@@ -212,7 +214,8 @@ public static partial class NifFile
             // Door001S).
             bool four = name.Length >= 8 && name[7] is 's' or 'S';
             (float frames, float? mid) = DoorFrames(name, n.ExtraStrings(d));
-            doors.Add(new NifDoor(name.ToLowerInvariant(), frames / DoorFramesPerSecond, mid / DoorFramesPerSecond, four));
+            float rate = four ? FourStateFramesPerSecond : SimpleDoorFramesPerSecond;
+            doors.Add(new NifDoor(name.ToLowerInvariant(), frames / rate, mid / rate, four));
             if (four)
                 continue;
             // The nodes with keys in it, the door node itself included (Cotswold's tavern door002–005 carry their keys on
