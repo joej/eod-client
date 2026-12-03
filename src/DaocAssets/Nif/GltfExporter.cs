@@ -154,15 +154,17 @@ public static class GltfExporter
 
     // A static model's doors (NifFile.Doors): each moving part becomes a node, at rest where the meshes are baked
     // (identity), named "<door>__<node>" ("all__<node>" outside doors), and each door a glTF animation of its name
-    // ("door001") that moves its parts from
-    // rest (t = 0) to open (its duration), sampled at the doors' 30 frames per second. A part's motion is its NIF delta
-    // (rest world⁻¹ × local(t) × parent world) carried into glTF space: N⁻¹ × delta × N.
+    // ("door001") that moves its parts from rest (t = 0) to open (its duration), sampled at the doors' 30 frames per second.
+    // A part's motion is its NIF delta (rest world⁻¹ × local(t) × parent world) carried into glTF space: N⁻¹ × delta × N.
+    // A door without keyframes has its part node ("door002__door002") and no animation.
     private static NodeBuilder[] DoorNodes(NifModel model)
     {
         if (model.Movers.Count == 0)
             return [];
         Matrix4x4.Invert(NifToGltf, out Matrix4x4 toNif);
         var used = new HashSet<string>(StringComparer.Ordinal);
+        // A door whose parts are all still (no keyframes) gets no animation: its part node alone names it.
+        var moving = new HashSet<string>(model.Movers.Where(m => m.Door.Length > 0 && !m.Still).Select(m => m.Door), StringComparer.Ordinal);
         var nodes = new NodeBuilder[model.Movers.Count];
         for (int i = 0; i < nodes.Length; i++)
         {
@@ -175,6 +177,11 @@ public static class GltfExporter
             var node = new NodeBuilder(name);
             if (m.Door.Length > 0)
             {
+                if (!moving.Contains(m.Door))
+                {
+                    nodes[i] = node;
+                    continue;
+                }
                 NifDoor? door = model.Doors.FirstOrDefault(d => d.Name == m.Door);
                 Track(node, m, m.Door, door?.Duration ?? NifFile.DefaultDoorFrames / NifFile.DoorFramesPerSecond);
             }

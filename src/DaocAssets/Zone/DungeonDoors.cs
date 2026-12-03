@@ -10,7 +10,8 @@
 // (fixtures.csv column 14) in place of the room (daoc-re RE/80; OpenDAoC agrees: Cotswold's tavern, Unique Id 5, has
 // doors 502–505 in its table, and retail's click on its door001 sent 501, seen live 2026-12-02).
 // Written per zone as doors.csv: id, the zone.csv row the door's model is placed on, the door's node, and that
-// placement's position; the client plays the door's animation (GltfExporter's door parts) when 0x99 arrives.
+// placement's position; the client plays the door's animation (GltfExporter's door parts) when 0x99 arrives. A door
+// without keyframes (no animation) is listed too: a click on it still sends 0x99.
 
 using System.Buffers.Binary;
 using System.Globalization;
@@ -42,7 +43,8 @@ public static class DungeonDoors
         return n is >= 1 and <= 99 && room is >= 0 and < 10_000 && id <= uint.MaxValue ? (uint)id : null;
     }
 
-    /// <summary>The doors a converted model can open: its glb's animations named like a door node (GltfExporter).</summary>
+    /// <summary>The doors a converted model has: its glb's animations named like a door node, and the doors of its part
+    /// nodes ("door002__door002": a door without keyframes has no animation; GltfExporter).</summary>
     public static IReadOnlyList<string> InGlb(string glbPath)
     {
         try
@@ -52,10 +54,13 @@ public static class DungeonDoors
                 return [];
             int length = (int)BinaryPrimitives.ReadUInt32LittleEndian(head.AsSpan(12));
             using JsonDocument json = JsonDocument.Parse(head.AsMemory(20, length));
-            if (!json.RootElement.TryGetProperty("animations", out JsonElement anims))
-                return [];
-            return anims.EnumerateArray()
-                .Select(a => a.TryGetProperty("name", out JsonElement n) ? n.GetString() ?? "" : "")
+            static IEnumerable<string> Names(JsonElement root, string array) =>
+                root.TryGetProperty(array, out JsonElement items)
+                    ? items.EnumerateArray().Select(a => a.TryGetProperty("name", out JsonElement n) ? n.GetString() ?? "" : "")
+                    : [];
+            IEnumerable<string> parts = Names(json.RootElement, "nodes")
+                .Select(n => n.IndexOf(GltfExporter.DoorPartSeparator, StringComparison.Ordinal) is int at and > 0 ? n[..at] : "");
+            return Names(json.RootElement, "animations").Concat(parts)
                 .Where(NifFile.IsDoorNode).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         }
         catch (Exception e) when (e is IOException or JsonException or ArgumentException)

@@ -10,7 +10,8 @@
 // node under each that moves ("collision01", "door") carries its own NiKeyframeController with the same keys; the extra
 // data is a UserPropBuffer string "maxframes=45" on every node of the door (1.5 s).
 // Here: each node with keyframes inside a simple door's subtree is a "mover"; the meshes under it move with it (the walks
-// tag each mesh with its nearest mover). The exporter turns each door into a glTF animation (GltfExporter.Doors).
+// tag each mesh with its nearest mover). A door with no keyframes at all is one still part, its own node. The exporter
+// turns each door that moves into a glTF animation (GltfExporter.Doors); a still door is only its named part.
 
 using System.Globalization;
 using System.Numerics;
@@ -38,6 +39,9 @@ public sealed record NifMover(string Door, string Node, Matrix4x4 RestWorld, Mat
     /// <summary>Outside doors (<see cref="Door"/> empty): whether it is inside an "anim…" node, which a world object
     /// plays (<see cref="NifAnimation.Anims"/>); every mover outside doors is in <see cref="NifAnimation.All"/>.</summary>
     public bool InAnim { get; init; }
+
+    /// <summary>True for a part without keys of its own (a door without keyframes is one still part).</summary>
+    public bool Still => Keys.Rotations.Length + Keys.Translations.Length + Keys.Scales.Length == 0;
 
     /// <summary>The last key's time (seconds).</summary>
     public float Length => Math.Max(Math.Max(Keys.Rotations.LastOrDefault().Time, Keys.Translations.LastOrDefault().Time),
@@ -213,6 +217,7 @@ public static partial class NifFile
                 continue;
             // The nodes with keys in its whole subtree (door-named ones included: they are its geometry), each carried by
             // the nearest one above it.
+            int before = movers.Count;
             var todo = new Stack<(int Node, NifMover? Carrier)>(n.Children(d).Select(c => (c, (NifMover?)null)));
             var seen = new HashSet<int>();
             while (todo.Count > 0)
@@ -228,6 +233,15 @@ public static partial class NifFile
                 }
                 foreach (int c in n.Children(i))
                     todo.Push((c, carrier));
+            }
+            // A door without keyframes anywhere in it (Cotswold's tavern door002–005, Prydwen keep's door001/002): the door
+            // node itself becomes a still part, so its meshes and collision stay one clickable piece with the door's id.
+            // Nothing moves when it opens; outdoors it blocks open or closed, as a simple door does (daoc-re's doors note).
+            if (movers.Count == before)
+            {
+                moverOf[d] = movers.Count;
+                movers.Add(new NifMover(name.ToLowerInvariant(), n.Name(d), world[d].World, world[d].Parent, n.Local(d),
+                    new KfaTrack(n.Name(d), [], [], [])));
             }
         }
         // Outside the doors: every node with keyframes is a mover, carried by the nearest one above it; inside an "anim…"

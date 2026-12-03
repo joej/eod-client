@@ -138,6 +138,32 @@ public sealed class DoorTests
     }
 
     [Fact]
+    public void ADoorWithoutKeyframesIsAPartWithNoAnimationAndIsStillFoundInTheGlb()
+    {
+        // Cotswold's tavern door002–005 and Prydwen keep's door001/002 have no keyframes: the door node is one still part.
+        var still = new KfaTrack("door002", [], [], []);
+        var model = new NifModel
+        {
+            Version = new NifVersion(4, 2, 1, 0),
+            Meshes = [Tri("wall", -1), Tri("leaf", 0), Tri("leafcollide", 0) with { Helper = true, Collision = true }],
+            Doors = [new NifDoor("door002", 0.5f)],
+            Movers = [new NifMover("door002", "door002", Matrix4x4.Identity, Matrix4x4.Identity, Matrix4x4.Identity, still)],
+        };
+        Assert.True(model.Movers[0].Still);
+        var gltf = GltfExporter.BuildScene(model).ToGltf2();
+        var part = Assert.Single(gltf.LogicalNodes, n => n.Name == "door002__door002");
+        Assert.Equal(["eodcollide_leafcollide", "leaf"], part.VisualChildren.Select(c => c.Name).Order());
+        Assert.Empty(gltf.LogicalAnimations);
+        string path = Path.Combine(Path.GetTempPath(), $"door-{Guid.NewGuid():N}.glb");
+        try
+        {
+            GltfExporter.SaveGlb(model, path);
+            Assert.Equal(["door002"], DungeonDoors.InGlb(path));
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
     public void ADungeonsRenamedTexturesKeepThePiecesDoors()
     {
         // Zones 060, 079 and 423 convert their pieces through texproxy.csv (AssetLibrary.Renamed): the doors must come too.

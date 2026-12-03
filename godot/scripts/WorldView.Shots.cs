@@ -259,6 +259,13 @@ public partial class WorldView
         // --modern-particles draws particles as Settings → Modern particles does (soft), without saving the setting.
         if (System.Array.IndexOf(args, "--modern-particles") >= 0)
             NifParticles.ForceModern = true;
+        // --modern-doors moves doors without keyframes as Settings → Modern doors does, without saving the setting.
+        if (System.Array.IndexOf(args, "--modern-doors") >= 0)
+            _forceModernDoors = true;
+        // --door ID[,ID...] toggles those doors locally once their zone is loaded (to see one open in a --shot).
+        int doorArg = System.Array.IndexOf(args, "--door");
+        if (doorArg >= 0 && doorArg + 1 < args.Length)
+            DevToggleDoors(args[doorArg + 1].Split(',').Select(x => uint.TryParse(x, out uint v) ? v : 0).Where(v => v != 0).ToArray());
         // --torch lights the character's torch on entering (to check its look).
         if (System.Array.IndexOf(args, "--torch") >= 0)
             GetTree().CreateTimer(1).Timeout += () => SetTorch(true, announce: true);

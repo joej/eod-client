@@ -152,6 +152,16 @@ public partial class SettingsDialog : AcceptDialog
         };
         grid.AddChild(softParticles);
 
+        // Doors without their own motion: as retail (nothing moves) or swung/faded open; applies at the next opening.
+        grid.AddChild(new Label { Text = "Doors" });
+        var modernDoors = new CheckBox
+        {
+            Text = "Modern doors", ButtonPressed = ClientSettings.ModernDoors, FocusMode = Control.FocusModeEnum.None,
+            TooltipText = "Off: a door with no animation of its own stays as it is when it opens, as in the retail client. On: it swings open (or fades) and you can walk through.",
+        };
+        modernDoors.Toggled += on => ClientSettings.ModernDoors = on;
+        grid.AddChild(modernDoors);
+
         // The Manuscript look (pigments, ink outlines, vellum over the world); applies at once.
         grid.AddChild(new Label { Text = "Look" });
         var manuscript = new CheckBox

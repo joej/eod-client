@@ -6,8 +6,10 @@
 // (daoc-re's doors note, RE/80): S→C 0x99 opens (plays forward) or closes (plays backward) a door; a click on a door
 // sends C→S 0x99 with request 1; in a dungeon a door stops blocking as soon as it starts opening and blocks again once
 // fully closed. OpenDAoC opens a door it doesn't know (nearly every dungeon door) and closes it after a while.
-// Keep doors (WorldView.Keeps) go through the same path by their own ids. Not built: the door sound (0x99's sound row), a
-// mid-frame hold, four-state doors, outdoor doors.
+// Keep doors (WorldView.Keeps) go through the same path by their own ids. A door without keyframes (Cotswold's tavern
+// door002–005, Prydwen keep's door001/002) has parts and no animation: a click still sends 0x99, and when it opens
+// nothing moves and its collision stays (outdoors a simple door blocks open or closed; what retail shows for one isn't
+// known, inferred from the doors note). Modern doors swing or fade it instead (WorldView.DoorMotion). Not built: a mid-frame hold, four-state doors.
 
 using Godot;
 
@@ -17,6 +19,9 @@ public partial class WorldView
 {
     // How far from the character a door can be clicked, region units (ours: OpenDAoC accepts twice its pickup distance).
     private const float DoorReachUnits = 512f;
+
+    // Doors without keyframes that the server says are open (nothing moves; kept for toggles and the sound).
+    private readonly System.Collections.Generic.HashSet<uint> _stillDoorsOpen = new();
 
     // Doors whose collision comes back once a close has played out: the parts' bodies and when (view seconds).
     private readonly System.Collections.Generic.Dictionary<uint, double> _doorsBlockingAt = new();
@@ -37,8 +42,11 @@ public partial class WorldView
                 part.SetMeta("door_id", (long)door.Id);
                 tagged++;
             }
-            if (tagged == 0 || FindAnimationPlayer(model) is not AnimationPlayer imported || !imported.HasAnimation(door.Door))
+            if (tagged == 0)
                 continue;
+            parts.Doors[door.Id] = (model, door.Door);
+            if (FindAnimationPlayer(model) is not AnimationPlayer imported || !imported.HasAnimation(door.Door))
+                continue;   // a door without keyframes: clickable, nothing to play
             // A player of its own for each door: one player runs one animation at a time, and a model may have several
             // doors (Darkspire's room 0: door001 and door002) that open apart.
             string own = DoorPlayerPrefix + door.Door;
@@ -48,7 +56,6 @@ public partial class WorldView
                 player.AddAnimationLibrary("", imported.GetAnimationLibrary(""));
                 model.AddChild(player);
             }
-            parts.Doors[door.Id] = (model, door.Door);
         }
         if (parts.Doors.Count > 0)
             GD.Print($"[world] zone {parts.Id}: {parts.Doors.Count} door(s)");
@@ -96,7 +103,17 @@ public partial class WorldView
             return;
         }
         if (DoorPlayer(model, door) is not AnimationPlayer player || !player.HasAnimation(door))
+        {
+            // A door without keyframes: only its state and sound change.
+            bool nowOpen = state.State == DaocProtocol.Packets.DoorState.Toggle ? !_stillDoorsOpen.Contains(state.DoorId) : state.IsOpen;
+            if (nowOpen ? _stillDoorsOpen.Add(state.DoorId) : _stillDoorsOpen.Remove(state.DoorId))
+            {
+                DoorSound(state, model, nowOpen);
+                MoveStillDoor(state.DoorId, model, door, nowOpen);   // Modern doors only (WorldView.DoorMotion)
+            }
+            GD.Print($"[world] door {state.DoorId} ({door}, no motion) {(nowOpen ? "opens" : "closes")}");
             return;
+        }
         bool open = state.State == DaocProtocol.Packets.DoorState.Toggle ? !IsDoorOpen(player, door) : state.IsOpen;
         if (_keepDoors.ContainsKey(state.DoorId))
         {

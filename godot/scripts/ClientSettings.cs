@@ -351,6 +351,16 @@ public static class ClientSettings
     }
 
     /// <summary>
+    /// Modern doors: a door without keyframes (nothing moves in retail) swings open about a guessed hinge, or fades, and lets
+    /// the player through while open (WorldView.DoorMotion). Off by default: classic first.
+    /// </summary>
+    public static bool ModernDoors
+    {
+        get => Load().GetValue("graphics", "modern_doors", false).AsBool();
+        set => Save("modern_doors", value);
+    }
+
+    /// <summary>
     /// Modern particles: soft particles, fire and smoke cards fading out where they meet the ground or a wall instead of
     /// cutting a hard line through it (NifParticles). Off by default: retail's cards cut hard.
     /// </summary>
