@@ -162,7 +162,10 @@ public partial class WorldView
             NameNpc(spawned, npc);
         }
         if (!drawn)
+        {
             GD.Print($"[entity] {npc.ObjectId} \"{npc.Name}\": no figure for model {npc.ModelId} (sent {npc.Model}): a capsule");
+            Fallbacks.Note("NPC drawn as a capsule", $"model {npc.ModelId}");
+        }
     }
 
     // 0x12: a boat or siege weapon, as the retail client takes it (daoc-re RE/98): a ground object (kind 0) whose model is an

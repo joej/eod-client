@@ -568,6 +568,8 @@ public partial class WorldView
             parts.TexturedSurfaces += t;
             model = m;
         }
+        if (path is null)
+            Fallbacks.Note("zone model not in the library", glb);
         cache[glb] = model;
         return model;
     }

@@ -57,6 +57,7 @@ public partial class WorldView
             else
             {
                 GD.Print($"[world] door {id}: modern fade (no hinge found)");
+                Fallbacks.Note("door fades (no hinge)", $"{id}");
                 Tween(id, t => SetDoorFade(part, StillDoorFade * t));
             }
             return;

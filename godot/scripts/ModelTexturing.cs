@@ -22,6 +22,8 @@ public static class ModelTexturing
     /// </summary>
     public static Node3D? LoadGlb(string path, params string[] textureDirs) => LoadGlb(path, out _, textureDirs);
 
+    [System.ThreadStatic] private static string? _loading;   // the glb being textured, for --fallbacks
+
     /// <summary>As <see cref="LoadGlb(string, string[])"/>, also giving how many surfaces were textured.</summary>
     public static Node3D? LoadGlb(string path, out int textured, params string[] textureDirs)
     {
@@ -32,10 +34,13 @@ public static class ModelTexturing
         if (err != Error.Ok || doc.GenerateScene(state) is not Node3D scene)
         {
             GD.PrintErr($"[models] could not load {path} ({err})");
+            Fallbacks.Note("model won't load", path.GetFile());
             return null;
         }
         TagLayers(state);
+        _loading = path.GetFile();
         textured = Apply(scene, textureDirs);
+        _loading = null;
         // Its particle systems (fire, smoke, glows), when the converter wrote any beside it: part of the loaded model, so
         // every copy of it has them (zone objects, ground objects, keeps, monster effects, quest glyphs).
         NifParticles.Attach(scene, path, textureDirs);
@@ -365,6 +370,8 @@ public static class ModelTexturing
                 break;
         }
         cache[stem] = result;
+        if (result is null && !stem.StartsWith("eod", System.StringComparison.Ordinal))   // eod… = collision volumes, never drawn
+            Fallbacks.Note("texture not found", $"{stem} ({_loading ?? "?"})");
         return result;
     }
 
