@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// WorldView: Modern doors (Settings → Graphics, off by default), ours, not retail. A door without keyframes (Cotswold's
-// tavern door002–005, Prydwen keep's door001/002) shows nothing when it opens in retail as far as is known, and outdoors
+// WorldView: Modern doors (Settings → Graphics, off by default), ours, not retail. A door without keyframes (some keep
+// pieces: mainkeep_lvl*, bridges, outposts, posterns) shows nothing when it opens in retail as far as is known, and outdoors
 // it keeps blocking. With Modern doors on, an opening one swings 90° about a guessed hinge, or fades when no hinge can be
 // found, and lets the player through until it has closed again, so "open" looks open and is walkable.
 // The hinge: the door's visible meshes as a box in the model's frame; it must be a slab (width at least twice its
-// thickness). Of the two vertical edges at the ends of its width, the hinge is the one away from a modelled handle (bhouse2's
-// door 601: its wall test picks the handle end). Without one (the tavern's doors are plain boxes, the handle only painted),
-// the one with a wall right beyond it (both: the first). It swings to the side with room for the leaf; with room on both,
+// thickness). Of the two vertical edges at the ends of its width, the hinge is the one away from a modelled handle (a ring or
+// knob standing out of the leaf; a wall test alone can pick the handle end). Without one (a plain box, the handle only
+// painted), the one with a wall right beyond it (both: the first). It swings to the side with room for the leaf; with room on both,
 // away from the character. No handle and no wall at either end, or no room on either side: it fades instead.
 
 using Godot;

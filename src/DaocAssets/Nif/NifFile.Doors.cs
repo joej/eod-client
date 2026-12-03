@@ -10,7 +10,7 @@
 // node under each that moves ("collision01", "door") carries its own NiKeyframeController with the same keys; the extra
 // data is a UserPropBuffer string "maxframes=45" on every node of the door (1.5 s).
 // Here: each node with keyframes inside a simple door's subtree is a "mover"; the meshes under it move with it (the walks
-// tag each mesh with its nearest mover). A door with no keyframes at all is one still part, its own node. The exporter
+// tag each mesh with its nearest mover); the door node itself can be one. A door with no keyframes at all is one still part, its own node. The exporter
 // turns each door that moves into a glTF animation (GltfExporter.Doors); a still door is only its named part.
 
 using System.Globalization;
@@ -215,10 +215,11 @@ public static partial class NifFile
             doors.Add(new NifDoor(name.ToLowerInvariant(), frames / DoorFramesPerSecond, mid / DoorFramesPerSecond, four));
             if (four)
                 continue;
-            // The nodes with keys in its whole subtree (door-named ones included: they are its geometry), each carried by
-            // the nearest one above it.
+            // The nodes with keys in it, the door node itself included (Cotswold's tavern door002–005 carry their keys on
+            // the door node), and its whole subtree (door-named ones too: they are its geometry), each carried by the
+            // nearest one above it.
             int before = movers.Count;
-            var todo = new Stack<(int Node, NifMover? Carrier)>(n.Children(d).Select(c => (c, (NifMover?)null)));
+            var todo = new Stack<(int Node, NifMover? Carrier)>([(d, null)]);
             var seen = new HashSet<int>();
             while (todo.Count > 0)
             {
@@ -234,8 +235,7 @@ public static partial class NifFile
                 foreach (int c in n.Children(i))
                     todo.Push((c, carrier));
             }
-            // A door without keyframes anywhere in it (Cotswold's tavern door002–005, Prydwen keep's door001/002): the door
-            // node itself becomes a still part, so its meshes and collision stay one clickable piece with the door's id.
+            // A door without keyframes anywhere in it: the door node itself becomes a still part, so its meshes and collision stay one clickable piece with the door's id.
             // Nothing moves when it opens; outdoors it blocks open or closed, as a simple door does (daoc-re's doors note).
             if (movers.Count == before)
             {

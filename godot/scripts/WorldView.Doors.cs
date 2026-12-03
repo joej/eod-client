@@ -6,8 +6,8 @@
 // (daoc-re's doors note, RE/80): S→C 0x99 opens (plays forward) or closes (plays backward) a door; a click on a door
 // sends C→S 0x99 with request 1; in a dungeon a door stops blocking as soon as it starts opening and blocks again once
 // fully closed. OpenDAoC opens a door it doesn't know (nearly every dungeon door) and closes it after a while.
-// Keep doors (WorldView.Keeps) go through the same path by their own ids. A door without keyframes (Cotswold's tavern
-// door002–005, Prydwen keep's door001/002) has parts and no animation: a click still sends 0x99, and when it opens
+// Keep doors (WorldView.Keeps) go through the same path by their own ids. A door without keyframes (some keep pieces:
+// mainkeep_lvl*, bridges, outposts, posterns) has parts and no animation: a click still sends 0x99, and when it opens
 // nothing moves and its collision stays (outdoors a simple door blocks open or closed; what retail shows for one isn't
 // known, inferred from the doors note). Modern doors swing or fade it instead (WorldView.DoorMotion). Not built: a mid-frame hold, four-state doors.
 
