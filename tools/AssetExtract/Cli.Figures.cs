@@ -434,7 +434,9 @@ internal static partial class Cli
         int absent = 0, failed = 0;
         foreach (string nif in models.Values.Select(m => m.Model).Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            ModelResult r = library.GetModel(nif);
+            // Converted again: make runs this step only when the converter or the tables changed, and a glb kept from an
+            // earlier run would carry the old converter's output (the full audit found 304 such object models).
+            ModelResult r = library.GetModel(nif, reconvert: true);
             stems[nif] = r.GlbPath is null ? null : ModelStem(modelsDir, r.GlbPath);
             if (r.Origin == AssetOrigin.Missing) absent++;
             else if (r.GlbPath is null) { failed++; Console.Error.WriteLine($"  {nif}: {r.Error}"); }

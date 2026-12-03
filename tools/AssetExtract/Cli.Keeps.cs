@@ -63,7 +63,7 @@ internal static partial class Cli
         int absent = 0, failed = 0;
         foreach (string file in types.Values.SelectMany(t => t.Tiers).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            ModelResult r = library.GetModel(file + ".nif");
+            ModelResult r = library.GetModel(file + ".nif", reconvert: true);   // as `objects`: never keep an older converter's glb
             stems[file] = r.GlbPath is null ? null : ModelStem(modelsDir, r.GlbPath);
             if (r.Origin == AssetOrigin.Missing) { absent++; Console.Error.WriteLine($"  {file}: not in the install"); }
             else if (r.GlbPath is null) { failed++; Console.Error.WriteLine($"  {file}: {r.Error}"); }
