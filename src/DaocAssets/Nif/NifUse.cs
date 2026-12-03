@@ -69,3 +69,86 @@ public static partial class NifFile
     }
 }
 
+
+public static partial class NifFile
+{
+    /// <summary>One extra-data block: its index, type, name (10.1; empty in 4.x) and value as text.</summary>
+    public readonly record struct ExtraDatum(int Index, string Type, string Name, string Value);
+
+    /// <summary>Every extra-data block in a NIF with its value (the audit of what the files say, item 2), as far as it
+    /// can be read; blocks that don't decode are left out.</summary>
+    public static List<ExtraDatum> ExtraData(ReadOnlySpan<byte> bytes)
+    {
+        var list = new List<ExtraDatum>();
+        bool gamebryo;
+        (int Index, string Type, int Offset)[] blocks;
+        try
+        {
+            var h = new NifCursor(bytes);
+            h.LineString();
+            uint packed = h.U32();
+            var version = new NifVersion((byte)(packed >> 24), (byte)(packed >> 16), (byte)(packed >> 8), (byte)packed);
+            gamebryo = version >= V1010;
+            if (gamebryo)
+            {
+                Gb10File g = Gamebryo1010.Parse(bytes);
+                blocks = [.. g.Blocks!.Select((b, i) => (i, g.Types[i], b?.Offset ?? -1))];
+            }
+            else
+                blocks = [.. IndexBlocks4x(bytes, checked((int)h.U32())).Select((b, i) => (i, b.Type, b.Offset))];
+        }
+        catch (Exception e) when (e is NifFormatException or OverflowException or ArgumentException or IndexOutOfRangeException)
+        {
+            return list;
+        }
+        static string F(float f) => f.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+        foreach ((int i, string type, int offset) in blocks)
+        {
+            if (!type.EndsWith("ExtraData", StringComparison.Ordinal) || offset < 0)
+                continue;
+            try
+            {
+                var c = new NifCursor(bytes);
+                c.SeekTo(offset);
+                string name = "";
+                if (gamebryo)
+                    name = c.SizedString();
+                else
+                {
+                    c.SizedString();   // type
+                    c.I32();           // next extra data
+                }
+                string value = type switch
+                {
+                    "NiStringExtraData" => gamebryo ? c.SizedString() : Skip(ref c) + c.SizedString(),
+                    "NiIntegerExtraData" => c.U32().ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    "NiFloatExtraData" => F(c.F32()),
+                    "NiBooleanExtraData" => c.U8() != 0 ? "true" : "false",
+                    "NiColorExtraData" => $"{F(c.F32())} {F(c.F32())} {F(c.F32())} {F(c.F32())}",
+                    "NiIntegersExtraData" => Ints(ref c),
+                    "NiStringsExtraData" => Strings(ref c),
+                    _ => "(" + type + ")",
+                };
+                list.Add(new ExtraDatum(i, type, name, value));
+            }
+            catch (NifFormatException) { }
+        }
+        return list;
+
+        static string Skip(ref NifCursor c) { c.U32(); return ""; }   // 4.x string: bytes remaining
+        static string Ints(ref NifCursor c)
+        {
+            uint n = Math.Min(c.U32(), 64);
+            var v = new List<string>();
+            for (int k = 0; k < n; k++) v.Add(c.U32().ToString(System.Globalization.CultureInfo.InvariantCulture));
+            return string.Join(" ", v);
+        }
+        static string Strings(ref NifCursor c)
+        {
+            uint n = Math.Min(c.U32(), 64);
+            var v = new List<string>();
+            for (int k = 0; k < n; k++) v.Add(c.SizedString());
+            return string.Join(" | ", v);
+        }
+    }
+}

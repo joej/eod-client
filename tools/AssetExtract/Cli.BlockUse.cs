@@ -13,7 +13,7 @@ internal static partial class Cli
     private static int BlockUseCmd(string[] args)
     {
         string root = args[1];
-        if (Options.Parse(args, 2, ["--out", "--tsv"]) is not { } o || o["--out"] is not { } outPath || !Directory.Exists(root))
+        if (Options.Parse(args, 2, ["--out", "--tsv", "--extra"]) is not { } o || o["--out"] is not { } outPath || !Directory.Exists(root))
             return Usage();
 
         var total = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -24,6 +24,10 @@ internal static partial class Cli
         using TextWriter? tsv = o["--tsv"] is { } tsvPath ? new StreamWriter(tsvPath) : null;
         tsv?.WriteLine("file\tblock\ttype");
         int files = 0;
+        // --extra: every extra-data key (a line's "key=" or first word, digits folded; 10.1 blocks by their name), how often,
+        // how often the converter used the block, and sample values and files.
+        var extra = new Dictionary<string, (int N, int Used, Dictionary<string, int> Values, HashSet<string> Files)>(StringComparer.Ordinal);
+        static string Fold(string s) => System.Text.RegularExpressions.Regex.Replace(s.Trim().ToLowerInvariant(), @"\d+", "#");
 
         void One(string name, Func<byte[]> read)
         {
@@ -61,6 +65,25 @@ internal static partial class Cli
             }
             IReadOnlyDictionary<int, string> how = NifUse.End();
             files++;
+            if (o["--extra"] is not null)
+                foreach (NifFile.ExtraDatum x in NifFile.ExtraData(bytes))
+                {
+                    bool use = how.TryGetValue(x.Index, out string? h) && !h.StartsWith("dropped:", StringComparison.Ordinal);
+                    IEnumerable<(string Key, string Value)> pairs = x.Type is "NiStringExtraData"
+                        ? x.Value.Split('\n', '\r', ';').Where(l => l.Trim().Length > 0).Select(l =>
+                            l.Contains('=') ? (Fold(l[..l.IndexOf('=')]), l[(l.IndexOf('=') + 1)..].Trim()) : (Fold(l.Split(' ', '\t')[0]), l.Trim()))
+                        : [(x.Name.Length > 0 ? Fold(x.Name) : "", x.Value)];
+                    foreach ((string key, string value) in pairs)
+                    {
+                        string k = $"{x.Type.Replace("ExtraData", "")}: {(x.Name.Length > 0 && x.Type is "NiStringExtraData" ? Fold(x.Name) + " / " : "")}{key}";
+                        if (!extra.TryGetValue(k, out var e))
+                            extra[k] = e = (0, 0, new(StringComparer.Ordinal), new(StringComparer.Ordinal));
+                        string v = value.Length > 40 ? value[..40] + "…" : value;
+                        e.Values[v] = e.Values.GetValueOrDefault(v) + 1;
+                        if (e.Files.Count < 3) e.Files.Add(name);
+                        extra[k] = (e.N + 1, e.Used + (use ? 1 : 0), e.Values, e.Files);
+                    }
+                }
             for (int i = 0; i < types.Length; i++)
             {
                 string t = types[i];
@@ -130,6 +153,17 @@ internal static partial class Cli
         foreach (string u in unreadable)
             md.AppendLine($"- {u}");
         File.WriteAllText(outPath, md.ToString());
+        if (o["--extra"] is { } extraPath)
+        {
+            var x = new System.Text.StringBuilder();
+            x.AppendLine("# NIF extra data keys (mpk blockuse --extra)").AppendLine();
+            x.AppendLine("| Key | Count | Used | Values (top) | Files (e.g.) |").AppendLine("|---|---:|---:|---|---|");
+            foreach ((string k, var e) in extra.OrderByDescending(x => x.Value.N))
+                x.AppendLine($"| {k.Replace("|", "/")} | {e.N} | {e.Used} | " +
+                    $"{string.Join(", ", e.Values.OrderByDescending(v => v.Value).Take(6).Select(v => $"`{v.Key.Replace("|", "/").Replace("`", "'")}` {v.Value}"))} " +
+                    $"({e.Values.Count} distinct) | {string.Join(", ", e.Files)} |");
+            File.WriteAllText(extraPath, x.ToString());
+        }
         Console.WriteLine($"{files} NIFs, {total.Values.Sum()} blocks, {total.Values.Sum() - used.Values.Sum(d => d.Values.Sum())} unused -> {Path.GetFullPath(outPath)}");
         return 0;
     }
