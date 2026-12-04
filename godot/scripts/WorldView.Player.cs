@@ -55,9 +55,14 @@ public partial class WorldView
 
         float forward = 0f;
         bool forwardHeld = driving && KeyBindings.Held(ControlAction.Forward), backHeld = driving && KeyBindings.Held(ControlAction.Back);
-        if (forwardHeld || backHeld)
+        bool strafeHeld = driving && (KeyBindings.Held(ControlAction.StrafeLeft) || KeyBindings.Held(ControlAction.StrafeRight));
+        if (!forwardHeld)
+            _autoRunForwardHeld = false;
+        // Auto-run (NumLock) runs until a fresh Forward, Back or a strafe (daoc-re's keyboard note: Slide ends it; a Forward
+        // already held when it began counts only after release).
+        if ((forwardHeld && !_autoRunForwardHeld) || backHeld || strafeHeld)
         {
-            _autoRun = false;   // auto-run (NumLock) runs until forward or back is pressed
+            _autoRun = false;
             (_walkPoint, _walkTo, _follow) = (null, 0, 0);   // and a run to a map point or an NPC, or a follow, stops
         }
         if (forwardHeld || (_autoRun && driving)) forward += 1f;

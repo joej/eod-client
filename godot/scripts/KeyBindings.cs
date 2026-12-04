@@ -69,7 +69,7 @@ public static class KeyBindings
         ["rpg"] = Layout(Key.W, Key.S, [Key.A], [Key.D], Key.Q, Key.E, [Key.Numlock], Key.V, Key.Quoteleft, Key.T, Key.Kp5, Ctrl(Key.Tab), true, [Key.F7], [Key.F8], Key.G),
         // MMO and FPS: Runlock is T / Y with NumLock as the second bind (Run Lock 2).
         ["mmo"] = Layout(Key.W, Key.S, TurnL, TurnR, Key.A, Key.D, [Key.T, Key.Numlock], Key.F, Key.X, Shift(Key.Y), Key.Z, Ctrl(Key.Tab), false, [Key.H], [Shift(Key.H)], Key.G),
-        ["fps"] = Layout(Key.E, Key.D, TurnL, TurnR, Key.S, Key.F, [Key.Y, Key.Numlock], Key.G, Key.C, Shift(Key.Y), Key.X, Key.Quoteleft, false, [], [Shift(Key.Minus)], Key.Equal),
+        ["fps"] = Layout(Key.E, Key.D, TurnL, TurnR, Key.S, Key.F, [Key.Y, Key.Numlock], Key.G, Key.C, Shift(Key.Y), Key.X, Key.Quoteleft, false, [Key.Minus], [Shift(Key.Minus)], Key.Equal),   // Nearest Loot "-" is the minus key
         // 2001 manual: arrows, and the mouse buttons walk (right forward, left back); the rest as RPG.
         ["classic"] = Layout(Key.Up, Key.Down, [Key.Left], [Key.Right], Key.Q, Key.W, [Key.Numlock], Key.V, Key.Quoteleft, Key.T, Key.Kp5,
             Ctrl(Key.Tab), true, [Key.F7], [Key.F8], Key.G),

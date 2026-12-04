@@ -118,6 +118,7 @@ public partial class WorldView : Node3D
     }
     private Vector2 _panFrom;
     private bool _autoRun;                // NumLock auto-run
+    private bool _autoRunForwardHeld;     // Forward was already held when auto-run began: it counts only once released
     private const float CamMin = 1.25f;  // 50 DAoC units; game.dll cameradistance clamp
     private const float CamMax = 12.5f;  // 500 DAoC units
     private bool _lookActive;
@@ -909,7 +910,8 @@ public partial class WorldView : Node3D
         }
         else if (KeyBindings.Pressed(@event, ControlAction.AutoRun) && !ChatInputActive && _chase)
         {
-            _autoRun = !_autoRun;   // NumLock: run forward until it is pressed again, or forward or back
+            _autoRun = !_autoRun;   // NumLock: run forward until it is pressed again, or forward, back or a strafe
+            _autoRunForwardHeld = KeyBindings.Held(ControlAction.Forward);
         }
         else if (KeyBindings.Pressed(@event, ControlAction.Sprint) && !ChatInputActive)
         {
