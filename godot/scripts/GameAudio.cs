@@ -346,10 +346,14 @@ public partial class GameAudio : Node
             catch (System.IO.InvalidDataException e)
             {
                 GD.PrintErr($"[sound] {row.File}: {e.Message}");
+                Fallbacks.Note("sound won't decode", row.File);
             }
         }
         else
+        {
             GD.Print($"[sound] {row.Name}: no file {row.File}");
+            Fallbacks.Note("sound file not found", $"{row.File} ({row.Name})");
+        }
         _streams[key] = stream;
         return stream;
     }

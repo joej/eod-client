@@ -217,7 +217,10 @@ public partial class WorldView
             NamePlayer(spawned, p);
         }
         if (!drawn)
+        {
             GD.Print($"[entity] {p.ObjectId} \"{p.Name}\": no figure for model {DaocProtocol.Packets.PlayerModel.Id(p.Model)} (sent {p.Model}): a capsule");
+            Fallbacks.Note("player drawn as a capsule", $"model {DaocProtocol.Packets.PlayerModel.Id(p.Model)}");
+        }
     }
 
     // Players we heard from but never saw created: asked for by session id (0xD5, as the server expects of a client), again
