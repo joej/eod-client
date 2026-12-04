@@ -3,8 +3,9 @@
 // DAoC's sky dome from zones/sky/sky_<name>.dat (via `mpk sky` → sky.csv): a canopy gradient from the
 // zenith through four bands to the horizon, separately for the east and west halves of the sky (dawn
 // glows east, dusk west), two scrolling cloud layers tinted and faded by their own banded gradient, and
-// the sun disk on its path (sun_dir; retail's light takes a flatter one). The band elevations and the cloud projection scale are not
-// confirmed from the client: the values below are guesses to tune by eye against retail screenshots.
+// the sun disk on its path (sun_dir; retail's light takes a flatter one). The dome's rings sit 3.75°, 15°, 30° and 60° from
+// the zenith, and the east and west sets blend linearly in azimuth (daoc-re's skins-and-sky note, 2026-11-10 addendum).
+// The cloud projection scale is still a guess.
 shader_type sky;
 
 uniform vec4 zenith : source_color;
@@ -43,11 +44,12 @@ uniform vec3 sun_dir = vec3(0.0);   // toward the disk (its own path, not the li
 uniform vec4 sun_color : source_color = vec4(1.0);
 uniform float sun_size = 0.035;     // angular radius, radians (guess)
 
-// Band elevations, degrees: zenith 90, then bands 1..4 down to the horizon (guess).
-const float B1 = 55.0;
-const float B2 = 25.0;
-const float B3 = 8.0;
-const float B4 = 0.0;
+// Ring elevations, degrees: zenith 90, then rings 1..4 (3.75, 15, 30 and 60 degrees from the zenith); below ring 4, ring 4's
+// colour.
+const float B1 = 86.25;
+const float B2 = 75.0;
+const float B3 = 60.0;
+const float B4 = 30.0;
 
 vec4 band(float el, vec4 z, vec4 b1, vec4 b2, vec4 b3, vec4 b4) {
 	if (el >= B1) return mix(b1, z, (el - B1) / (90.0 - B1));
@@ -61,7 +63,8 @@ void sky() {
 	vec3 d = normalize(EYEDIR);
 	float el = degrees(asin(clamp(d.y, -1.0, 1.0)));
 	// East is +X in our world (DAoC x runs east). 1 = due east, 0 = due west.
-	float e = 0.5 + 0.5 * (length(d.xz) > 0.0001 ? normalize(d.xz).x : 0.0);
+	// Linear in azimuth (a triangle wave): the angle from due east, 0..180 degrees, to 1..0.
+	float e = length(d.xz) > 0.0001 ? 1.0 - acos(clamp(normalize(d.xz).x, -1.0, 1.0)) / PI : 0.5;
 	vec4 east = band(el, zenith, east1, east2, east3, east4);
 	vec4 west = band(el, zenith, west1, west2, west3, west4);
 	vec3 col = mix(west, east, e).rgb;
