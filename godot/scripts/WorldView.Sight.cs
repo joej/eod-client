@@ -130,6 +130,18 @@ public partial class WorldView
         return _entities.TryGetValue(id, out Entity? e) ? EyeOf(e) : null;
     }
 
-    private static Vector3? EyeOf(Entity e) =>
-        e.Node.IsInsideTree() ? e.Node.GlobalPosition + Vector3.Up * EyeUnits * e.SizeScale * RegionMetresPerUnit : null;
+    // 4/5 of the figure's own height, or 64 units when that comes out 0 (daoc-re's line-of-sight note). Its height is taken
+    // at the head bone (ours: the bone, not the model's top), measured once the figure is in the tree.
+    private static Vector3? EyeOf(Entity e)
+    {
+        if (!e.Node.IsInsideTree())
+            return null;
+        if (e.EyeMetres is null)
+        {
+            bool skeleton = e.Node.FindChildren("*", "Skeleton3D", true, false).Count > 0;
+            float head = skeleton ? HeadHeight(e.Node).Y * e.Node.Scale.Y : 0;
+            e.EyeMetres = head > 0.01f ? 0.8f * head : EyeUnits * e.SizeScale * RegionMetresPerUnit;
+        }
+        return e.Node.GlobalPosition + Vector3.Up * e.EyeMetres.Value;
+    }
 }

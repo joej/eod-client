@@ -181,6 +181,7 @@ public partial class WorldView : Node3D
         public bool Moved;            // it moved this frame (picks a moving clip)
         public DaocAssets.Figures.Strides? Strides;   // its figure's strides (clip playback rate), null: defaults
         public float SizeScale = 1f;  // its figure's size against 100 (the table's scale times the NPC's size / 50)
+        public float? EyeMetres;      // line of sight: 4/5 of the figure's height (WorldView.Sight), measured once
         public Node3D? Figure;        // a player's Catacombs figure, dressed by 0x15 (null otherwise)
         public ushort Model;
         public CharacterLook Look;
