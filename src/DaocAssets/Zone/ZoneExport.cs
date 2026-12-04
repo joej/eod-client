@@ -86,6 +86,12 @@ public static class ZoneExport
             File.WriteAllBytes(shadowPath, ZoneShadow.ToPgm(shadow));
         else if (File.Exists(shadowPath))
             File.Delete(shadowPath);
+        // The zone's steep-slope mask (SteepMask; frontier zones only): where walking up a steep slope slows down.
+        string steepPath = Path.Combine(outDir, "toosteep.pgm");
+        if (SteepMask.Read(zoneDatMpk) is Pcx steep)
+            File.WriteAllBytes(steepPath, ZoneShadow.ToPgm(steep));
+        else if (File.Exists(steepPath))
+            File.Delete(steepPath);
         // The zone's doorways (city gates, dungeon entrances): the client sends their zone point on
         // walking through one (C->S 0x90).
         File.WriteAllText(Path.Combine(outDir, "jumps.csv"), ZoneJumps.ToCsv(jumpPoints));

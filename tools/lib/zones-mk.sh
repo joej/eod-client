@@ -53,6 +53,9 @@ grep -v '^#' "$tsv" | while IFS=$'\t' read -r zone region ox oy w h name; do
     # Its ground tiles (texRR-CC.dds), copied per zone by the terrain step.
     tex=$(find "$(dirname "$dat")" -maxdepth 1 -iname "tex$n.mpk" | head -1)
     echo "zone${n}_TEX := $tex"
+    # Its steep-slope mask (toosteep.pcx; frontier zones only), written beside the zone by the zone step.
+    st=$(find "$(dirname "$dat")" -maxdepth 1 -iname "st$n.mpk" | head -1)
+    echo "zone${n}_ST := $st"
     echo "zone${n}_POS := --offset $((ox * 8192)) $((oy * 8192)) --size $w $h"
 done
 # Each outdoor zone's neighbours on its east and south edges (same region, touching the edge, corners

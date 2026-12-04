@@ -17,7 +17,7 @@ public sealed partial class ZoneAudit
     public static readonly IReadOnlySet<string> UsedFiles = new HashSet<string>
     {
         "nifs.csv", "fixtures.csv", "terrain.pcx", "offset.pcx", "sector.dat", "bound.csv", "lights.csv",
-        "shadow.pcx",
+        "shadow.pcx", "toosteep.pcx",
         // A dungeon (DungeonLayout, DungeonCheck) and its piece and texture swaps (ModelProxy, TextureProxy).
         "dungeon.chunk", "dungeon.place", "dungeon.prop", "portals.csv", "nifproxy.csv", "texproxy.csv",
         "dungeon.water", "dungeon.water.csv",
