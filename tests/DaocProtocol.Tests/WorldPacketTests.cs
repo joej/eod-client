@@ -65,8 +65,8 @@ public class WorldPacketTests
         // OpenDAoC 1.126+ (PlayerRegionChangeRequestHandler): ReadShortLowEndian, then the zonepoint table.
         // Zone point 6 is Camelot Hills' gate into Camelot City.
         Assert.Equal(0x90, RegionChangeRequest.Code);
-        Assert.Equal(new byte[] { 0x06, 0x00 }, RegionChangeRequest.Payload(6));
-        Assert.Equal(new byte[] { 0x2A, 0x01 }, RegionChangeRequest.Payload(0x012A));
+        Assert.Equal(new byte[] { 0x06, 0x00, 0x00, 0x00 }, RegionChangeRequest.Payload(6));   // retail: a u32 jump id
+        Assert.Equal(new byte[] { 0x2A, 0x01, 0x00, 0x00 }, RegionChangeRequest.Payload(0x012A));
     }
 
     [Fact]

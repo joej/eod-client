@@ -308,13 +308,13 @@ public static class CreatePlayerRequest
 /// (<c>PlayerRegionChangeRequestHandler</c>) reads the id as u16 little-endian, looks it up in its
 /// zonepoint table (for a player: of their realm or of none) and moves the player to its target: 0x04 in
 /// the same region, 0xB1 + 0xB7 for another. It does not check that the player is near the doorway.
-/// Retail's payload length is unconfirmed; we send the two bytes the server reads.
+/// Retail sends the jump id as a u32 (daoc-re's W47 answer); little-endian, so its first two bytes are what OpenDAoC reads.
 /// </summary>
 public static class RegionChangeRequest
 {
     public const byte Code = 0x90;
 
-    public static byte[] Payload(ushort zonePointId) => new PayloadWriter().U16LE(zonePointId).ToArray();
+    public static byte[] Payload(ushort zonePointId) => new PayloadWriter().U32LE(zonePointId).ToArray();
 }
 
 /// <summary>

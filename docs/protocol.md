@@ -413,7 +413,7 @@ A zone's doorways (city gates, dungeon entrances, portals) are lines in the clie
 when the player walks through one and names its zone point; the server moves the player:
 
 ```
-C→S 0x90 PlayerRegionChangeRequest   u16 LE zone point id
+C→S 0x90 PlayerRegionChangeRequest   u32 LE zone point id (retail; OpenDAoC reads the first u16 LE)
 ```
 
 OpenDAoC looks the id up in its zonepoint table (for a player: their realm's or a realm-less row) and
