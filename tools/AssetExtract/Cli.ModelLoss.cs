@@ -14,7 +14,7 @@ internal static partial class Cli
     // volumes, door and object animations, and textures named by the model but not in the library. Each difference is a line.
     private static int ModelLossCmd(string[] args)
     {
-        if (Options.Parse(args, 1, ["--index", "--library", "--out"]) is not { } o || o["--index"] is not { } indexPath
+        if (Options.Parse(args, 1, ["--index", "--library", "--out", "--known"]) is not { } o || o["--index"] is not { } indexPath
             || o["--library"] is not { } libDir || o["--out"] is not { } outPath)
             return Usage();
         AssetIndex index = AssetIndex.Load(indexPath);
@@ -23,7 +23,8 @@ internal static partial class Cli
             .Select(p => Path.GetFileNameWithoutExtension(p).ToLowerInvariant()));
         var rows = new List<string>();
         var missingTextures = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
-        int checkedModels = 0, noNif = 0;
+        int checkedModels = 0, noNif = 0, unexplained = 0;
+        KnownList known = KnownList.Load(o["--known"]);
         foreach (string glb in Directory.EnumerateFiles(models, "*.glb", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
         {
             string rel = Path.GetRelativePath(models, glb);
@@ -70,10 +71,13 @@ internal static partial class Cli
                     if (users.Count < 5) users.Add(rel);
                     issues.Add($"texture {t} not in the library");
                 }
+            issues.RemoveAll(i => known.Why("loss", $"{rel} : {i}") is not null);
+            unexplained += issues.Count;
             if (issues.Count > 0)
                 rows.Add($"| {rel} | {string.Join("; ", issues)} |");
         }
         var md = new System.Text.StringBuilder("# Model loss: NIF against converted glb (mpk modelloss)\n\n");
+        md.AppendLine($"**Unexplained: {unexplained} differences** (tools/audit-known.txt explains the rest).").AppendLine();
         md.AppendLine($"{checkedModels} models compared ({noNif} glbs with no NIF of the same name skipped); {rows.Count} with a difference; " +
             $"{missingTextures.Count} textures named but not in the library.").AppendLine();
         md.AppendLine("## Textures named by models but not in the library").AppendLine();
@@ -84,6 +88,7 @@ internal static partial class Cli
             md.AppendLine(r);
         File.WriteAllText(outPath, md.ToString());
         Console.WriteLine($"{checkedModels} models, {rows.Count} with a difference, {missingTextures.Count} missing textures -> {Path.GetFullPath(outPath)}");
+        Console.WriteLine($"UNEXPLAINED model differences {unexplained}");
         return 0;
     }
 }

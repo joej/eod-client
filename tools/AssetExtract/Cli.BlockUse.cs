@@ -13,7 +13,7 @@ internal static partial class Cli
     private static int BlockUseCmd(string[] args)
     {
         string root = args[1];
-        if (Options.Parse(args, 2, ["--out", "--tsv", "--extra"]) is not { } o || o["--out"] is not { } outPath || !Directory.Exists(root))
+        if (Options.Parse(args, 2, ["--out", "--tsv", "--extra", "--known"]) is not { } o || o["--out"] is not { } outPath || !Directory.Exists(root))
             return Usage();
 
         var total = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -24,6 +24,9 @@ internal static partial class Cli
         using TextWriter? tsv = o["--tsv"] is { } tsvPath ? new StreamWriter(tsvPath) : null;
         tsv?.WriteLine("file\tblock\ttype");
         int files = 0;
+        KnownList known = KnownList.Load(o["--known"]);
+        int unexplainedBlocks = 0, unexplainedKeys = 0;
+        var unexplainedGroups = new Dictionary<string, int>(StringComparer.Ordinal);
         // --extra: every extra-data key (a line's "key=" or first word, digits folded; 10.1 blocks by their name), how often,
         // how often the converter used the block, and sample values and files.
         var extra = new Dictionary<string, (int N, int Used, Dictionary<string, int> Values, HashSet<string> Files)>(StringComparer.Ordinal);
@@ -98,6 +101,13 @@ internal static partial class Cli
                     var byFile = unusedFiles.TryGetValue(t, out var d) ? d : unusedFiles[t] = new(StringComparer.Ordinal);
                     byFile[name] = byFile.GetValueOrDefault(name) + 1;
                     tsv?.WriteLine($"{name}\t{i}\t{t}");
+                    string subject = $"{t} @ {KnownList.Fold(name)}";
+                    if (known.Why("block", subject) is null)
+                    {
+                        unexplainedBlocks++;
+                        string g = $"{t} @ {KnownList.Fold(Path.GetDirectoryName(name.Split(':')[0]) ?? "")}";
+                        unexplainedGroups[g] = unexplainedGroups.GetValueOrDefault(g) + 1;
+                    }
                 }
             }
         }
@@ -132,6 +142,10 @@ internal static partial class Cli
 
         var md = new System.Text.StringBuilder();
         md.AppendLine("# NIF block use (mpk blockuse)").AppendLine();
+        md.AppendLine($"**Unexplained: {unexplainedBlocks} unused blocks in {unexplainedGroups.Count} groups** (tools/audit-known.txt explains the rest).").AppendLine();
+        foreach ((string g, int n) in unexplainedGroups.OrderByDescending(x => x.Value).Take(60))
+            md.AppendLine($"- {g}: {n}");
+        md.AppendLine();
         md.AppendLine($"{files} NIFs read, {patches.Count} patch files left for their bases, {unreadable.Count} unreadable.").AppendLine();
         md.AppendLine("| Type | Instances | Used | Dropped on purpose | Unused | How |").AppendLine("|---|---:|---:|---:|---:|---|");
         foreach ((string t, int n) in total.OrderByDescending(x => x.Value - used.GetValueOrDefault(x.Key)?.Values.Sum() ?? 0).ThenBy(x => x.Key))
@@ -159,12 +173,17 @@ internal static partial class Cli
             x.AppendLine("# NIF extra data keys (mpk blockuse --extra)").AppendLine();
             x.AppendLine("| Key | Count | Used | Values (top) | Files (e.g.) |").AppendLine("|---|---:|---:|---|---|");
             foreach ((string k, var e) in extra.OrderByDescending(x => x.Value.N))
-                x.AppendLine($"| {k.Replace("|", "/")} | {e.N} | {e.Used} | " +
+                if (e.Used < e.N && known.Why("extra", k) is null)
+                    unexplainedKeys++;
+            x.Insert("# NIF extra data keys (mpk blockuse --extra)\n\n".Length, $"**Unexplained: {unexplainedKeys} keys** (read less often than they appear and not in tools/audit-known.txt).\n\n");
+            foreach ((string k, var e) in extra.OrderByDescending(x => x.Value.N))
+                x.AppendLine($"| {k.Replace("|", "/")} | {e.N} | {e.Used} | {(known.Why("extra", k) is { } why ? "explained: " + why + "; " : "")}" +
                     $"{string.Join(", ", e.Values.OrderByDescending(v => v.Value).Take(6).Select(v => $"`{v.Key.Replace("|", "/").Replace("`", "'")}` {v.Value}"))} " +
                     $"({e.Values.Count} distinct) | {string.Join(", ", e.Files)} |");
             File.WriteAllText(extraPath, x.ToString());
         }
         Console.WriteLine($"{files} NIFs, {total.Values.Sum()} blocks, {total.Values.Sum() - used.Values.Sum(d => d.Values.Sum())} unused -> {Path.GetFullPath(outPath)}");
+        Console.WriteLine($"UNEXPLAINED blocks {unexplainedBlocks} ({unexplainedGroups.Count} groups), extra keys {unexplainedKeys}");
         return 0;
     }
 }

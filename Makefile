@@ -307,6 +307,17 @@ check-zones: zones
 	@! grep -q '^| [0-9].*: [1-9][0-9]* error(s)' $(ZONEDIR)/summary.md || \
 	  { grep '^| [0-9].*: [1-9][0-9]* error(s)' $(ZONEDIR)/summary.md >&2; echo "zone checks found errors" >&2; exit 1; }
 
+# --- audit: the full audit's rerunnable checks (private/audit/full-audit) ---------------------------------------------
+# Every NIF block and extra-data key the converter leaves unused, and every converted model against its NIF, each finding
+# either explained in tools/audit-known.txt or counted as UNEXPLAINED. Before handing a converter or rendering change to
+# the owner the counts should not grow. Reads the install and the current library (run make zones first).
+AUDIT := $(PRIV)/audit/full-audit
+.PHONY: audit
+audit: | $(TOOL)
+	@mkdir -p $(AUDIT)
+	$(MPK) blockuse "$(CLIENT)" --known tools/audit-known.txt --out $(AUDIT)/1-nif-blocks.md --tsv $(AUDIT)/1-nif-blocks-unused.tsv --extra $(AUDIT)/2-nif-extra.md | grep -E 'UNEXPLAINED|NIFs'
+	$(MPK) modelloss --index $(INDEX) --library $(LIB) --known tools/audit-known.txt --out $(AUDIT)/4-model-loss.md | grep -E 'UNEXPLAINED|models'
+
 # --- usage: install files a full conversion never opens ----------------------------------------------
 # Converts everything again into a scratch library and zones folder with every read logged (DAOC_FILE_LOG,
 # InstallFiles), then lists the install against the log: what is never opened, grouped, each group either

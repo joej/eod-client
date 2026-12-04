@@ -412,6 +412,10 @@ owner:
 3. When the converter starts reading a new file, column or key, add it to `ZoneAudit.UsedSectorKeys` /
    `UsedCsvColumns`, rerun `mpk worldaudit`, and work through the "Fields in the files we read" review
    list: every ignored field is understood and either used or recorded as irrelevant.
+4. `make audit`: every NIF block and extra-data key the converter leaves unused, and every converted model against its
+   NIF (`mpk blockuse`, `mpk modelloss`), each finding explained in `tools/audit-known.txt` or counted as UNEXPLAINED.
+   The counts must not grow; a new finding is understood (and explained there) or fixed. A surprise is a bug in our
+   pipeline until the raw data proves otherwise.
 The owner walking the world confirms; it is not how faults are found.
 
 Rule: nothing under `src/` may reference `GodotSharp`. If protocol code needs

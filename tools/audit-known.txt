@@ -1,0 +1,8 @@
+# The full audit's explained findings (make audit; tools/AssetExtract/KnownList.cs): "kind<TAB>pattern<TAB>why".
+# kind: block ("NiType @ path", path lower case, digit runs as #), extra (an extra-data key as --extra prints it), loss
+# ("model.glb : difference"). * matches any run of characters. Add a line only once the finding is understood; everything
+# else is counted as unexplained, and make audit wants that count at zero.
+block	NiSkinPartition @ *	a GPU split of a skin's bones; figures are skinned from NiSkinData
+block	* @ figures/fig#/fig#.mpk:*_skeleton.nif	Catacombs skeleton files: read by the Catacombs figure reader, not this one
+block	* @ frontiers/nifs/*_hookpoints*	keep hookpoint marker files: read by the keep converter (NifNodes)
+loss	dr_act#_mid_demon*.glb : animations*	its only tracks are single-key particle emitters (nothing moves)
