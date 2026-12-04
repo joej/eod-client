@@ -39,7 +39,21 @@ public sealed class DdsMipmapsTests
     }
 
     [Fact]
-    public void OneLevelAFullChainOrUncompressedStayAsTheyAre()
+    public void AnUncompressedPartialChainIsCutToo()
+    {
+        // a_lampglow_01.dds: 128 x 128 BGRA8 (DDPF_RGB | DDPF_ALPHAPIXELS, 32 bits), 5 levels of 8.
+        byte[] file = Dds(128, 128, 5, "\0\0\0\0", 65536 + 16384 + 4096 + 1024 + 256);
+        BitConverter.GetBytes(0x41u).CopyTo(file, 80);
+        BitConverter.GetBytes(32u).CopyTo(file, 88);
+        byte[] top = DdsMipmaps.TopLevelIfPartial(file);
+
+        Assert.Equal(128 + 65536, top.Length);
+        Assert.Equal(1u, BitConverter.ToUInt32(top, 28));
+        Assert.Equal(file.AsSpan(128, 65536).ToArray(), top.AsSpan(128).ToArray());
+    }
+
+    [Fact]
+    public void OneLevelAFullChainOrAnUnknownFormatStayAsTheyAre()
     {
         byte[] one = Dds(512, 256, 1, "DXT1", 65536);
         byte[] full = Dds(512, 256, 10, "DXT5", 174776);
