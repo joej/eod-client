@@ -214,6 +214,9 @@ public partial class WorldView
     private SlotPicture KindPicture(IconKind kind, int number)
     {
         _iconTable ??= LoadIconTable();
+        // An icons.csv id below 0 (but −1) or above 6199 draws icon 0, the question mark (icons note).
+        if (kind == IconKind.Icon && number != -1 && (number < 0 || number > 6199))
+            return new SlotPicture(IconTexture(0), null, []);
         if (_iconTable.Resolve(kind, number) is not IconPicture p)
             return SlotPicture.None;
         var marks = new List<(Texture2D, Vector2)>();
@@ -230,10 +233,14 @@ public partial class WorldView
         return IconTable.Parse(Read("icons.csv"), Read("spells.csv"), Read("styles.csv"), Read("objects.csv"));
     }
 
+    // Retail (icons note): base −1 draws nothing; another negative base, or one whose hundreds are 19 or more (no sheet),
+    // draws icon 0, the question mark.
     private Texture2D? IconTexture(int icon)
     {
-        if (icon < 0)
+        if (icon == -1)
             return null;
+        if (icon < 0 || icon >= 1900)
+            icon = 0;
         _iconSheets ??= LoadIconSheets();
         return IconSheets.Locate(_iconSheets, icon) is var (sheet, x, y) ? Cell(sheet, x, y) : null;
     }

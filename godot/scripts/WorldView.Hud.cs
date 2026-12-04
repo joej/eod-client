@@ -147,8 +147,10 @@ public partial class WorldView
         }
         else if (self)
         {
-            _summaryTarget.AddThemeColorOverride("font_color", Colors.White);
-            _floatTargetName.AddThemeColorOverride("font_color", Colors.White);
+            // Yourself: your own level cons yellow (the con rule applied to yourself; the note infers the trigger).
+            Color text = WindowConColour(ConColors.Of(PlayerLevel, PlayerLevel));
+            _summaryTarget.AddThemeColorOverride("font_color", text);
+            _floatTargetName.AddThemeColorOverride("font_color", text);
         }
         int health = self ? (_session?.IsDead == true ? 0 : _session?.HealthPercent ?? -1) : t?.Dead == true ? 0 : t?.Health ?? -1;
         _targetBar.Set(health);
