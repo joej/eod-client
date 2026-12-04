@@ -135,15 +135,28 @@ public sealed record Dialog(byte DialogCode, ushort Data1, ushort Data2, ushort 
         byte code = r.U8();
         ushort d1 = r.U16BE(), d2 = r.U16BE(), d3 = r.U16BE();
         r.U16BE();
-        bool yesNo = r.U8() != 0, wrap = r.U8() != 0;
-        return new Dialog(code, d1, d2, d3, yesNo, wrap, r.StringRestNulTerminated());
+        byte mode = r.U8();
+        bool wrap = r.U8() != 0;
+        return new Dialog(code, d1, d2, d3, mode == 1, wrap, r.StringRestNulTerminated()) { Help = mode >= 2 };
     }
+
+    /// <summary>Mode 2 or more: retail puts the text into the Help window instead of the dialog (daoc-re RE/85).</summary>
+    public bool Help { get; init; }
+
+    /// <summary>
+    /// What a button sends, as retail's small dialog does (daoc-re RE/85): for server codes 3–0x20, 0x22–0x25, 0x3E and 100,
+    /// C→S 0x82 with response 1 on ACCEPT and 0 on DECLINE or OK; for code 2, C→S 0x98 (one byte 0) on ACCEPT and nothing
+    /// otherwise; for codes 0, 1 and any other, nothing.
+    /// </summary>
+    public bool AnswersWith82 => DialogCode is >= 3 and <= 0x20 or >= 0x22 and <= 0x25 or 0x3E or 100;
+
+    public const byte AcceptCode2 = 0x98;
 
     public byte[] ToBytes() =>
         new PayloadWriter().U8(0).U8(DialogCode).U16BE(Data1).U16BE(Data2).U16BE(Data3).U16BE(0).U8((byte)(YesNo ? 1 : 0))
             .U8((byte)(Wrap ? 1 : 0)).Bytes(System.Text.Encoding.Latin1.GetBytes(Text)).U8(0).ToArray();
 
-    /// <summary>C→S 0x82 DialogResponse: the three data words back, the code, then the answer (1 yes / OK, 0 no).</summary>
+    /// <summary>C→S 0x82 DialogResponse: the three data words back, the code, then the answer (1 ACCEPT, 0 DECLINE or OK).</summary>
     public const byte ResponseCode = 0x82;
 
     public byte[] Response(bool yes) =>

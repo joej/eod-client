@@ -819,11 +819,16 @@ public sealed class ClientSession(DaocConnection connection, ClientVersion? vers
         return connection.SendAsync(GroupRequest.DisbandCode, [0], cancellationToken);
     }
 
-    /// <summary>Answers a server dialog (C→S 0x82): yes / OK, or no.</summary>
-    public Task AnswerDialogAsync(Dialog dialog, bool yes, CancellationToken cancellationToken = default)
+    /// <summary>Answers a server dialog as retail does (<see cref="Dialog.AnswersWith82"/>): C→S 0x82 with 1 on ACCEPT, 0 on
+    /// DECLINE or OK, for the codes that have one; code 2's ACCEPT is C→S 0x98; anything else sends nothing.</summary>
+    public Task AnswerDialogAsync(Dialog dialog, bool accept, CancellationToken cancellationToken = default)
     {
         Require(SessionState.InWorld);
-        return connection.SendAsync(Dialog.ResponseCode, dialog.Response(yes), cancellationToken);
+        if (dialog.AnswersWith82)
+            return connection.SendAsync(Dialog.ResponseCode, dialog.Response(accept), cancellationToken);
+        if (dialog.DialogCode == 2 && accept)
+            return connection.SendAsync(Dialog.AcceptCode2, [0], cancellationToken);
+        return Task.CompletedTask;
     }
 
     /// <summary>Answers a quest finish window (C→S 0x40): FINISH with the chosen optional rewards' positions, or not.</summary>

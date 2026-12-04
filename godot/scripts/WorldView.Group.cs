@@ -236,7 +236,7 @@ public partial class WorldView
         _dialogText.MaxLinesVisible = 7;
         _dialogYes = _dialogWindow.Button("ACCEPT", new Vector2(69, 76), 58, () => AnswerDialog(true), 16);
         _dialogNo = _dialogWindow.Button("DECLINE", new Vector2(129, 76), 58, () => AnswerDialog(false), 16);
-        _dialogOk = _dialogWindow.Button("OK", new Vector2(99, 76), 58, () => AnswerDialog(true), 16);
+        _dialogOk = _dialogWindow.Button("OK", new Vector2(99, 76), 58, () => AnswerDialog(false), 16);   // OK answers 0 (RE/85)
         _dialogOk.Visible = false;   // one set at a time: ACCEPT / DECLINE, or OK
         overlay.AddChild(_dialogWindow);
         if (_dialog is Dialog open)
@@ -248,6 +248,14 @@ public partial class WorldView
     {
         if (_dialogWindow is null || !IsInstanceValid(_dialogWindow))
             return;
+        if (d.Help)
+        {
+            // Retail shows a mode-2 text in the Help window and sends nothing; that window isn't built, so the text goes
+            // to the chat window (ours).
+            AddChatLine(d.Text, ChatType.Help, null);
+            GD.Print($"[world] dialog {d.DialogCode} (help text): {d.Text.Replace('\n', ' ')}");
+            return;
+        }
         _dialog = d;
         _dialogLocalYes = localYes;
         _dialogYes!.Text = yes;

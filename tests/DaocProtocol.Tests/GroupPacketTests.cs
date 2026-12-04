@@ -78,4 +78,22 @@ public class GroupPacketTests
         Assert.Equal(new byte[] { 0, 7, 0, 0, 0, 0, 5, 1 }, d.Response(true));
         Assert.Equal(new byte[] { 0, 7, 0, 0, 0, 0, 5, 0 }, d.Response(false));
     }
+
+    [Fact]
+    public void DialogButtonsAnswerAsRetail()
+    {
+        // RE/85: codes 3–0x20, 0x22–0x25, 0x3E and 100 answer with 0x82 (1 ACCEPT, 0 DECLINE or OK); code 2 and others don't.
+        Assert.True(new Dialog(Dialog.GroupInvite, 7, 0, 0, true, false, "").AnswersWith82);
+        Assert.True(new Dialog(0x3E, 0, 0, 0, false, false, "").AnswersWith82);
+        Assert.True(new Dialog(100, 0, 0, 0, false, false, "").AnswersWith82);
+        Assert.False(new Dialog(0x21, 0, 0, 0, false, false, "").AnswersWith82);
+        Assert.False(new Dialog(2, 0, 0, 0, true, false, "").AnswersWith82);
+        Assert.False(new Dialog(0, 0, 0, 0, false, false, "").AnswersWith82);
+        Assert.Equal(0, new Dialog(6, 1, 1, 0, false, false, "").Response(false)[^1]);   // OK answers 0
+        // Mode 2 or more: the Help window.
+        byte[] help = new Dialog(6, 0, 0, 0, false, false, "tip").ToBytes();
+        help[10] = 2;
+        Assert.True(Dialog.Parse(help).Help);
+        Assert.False(Dialog.Parse(new Dialog(6, 0, 0, 0, true, false, "q").ToBytes()).Help);
+    }
 }
