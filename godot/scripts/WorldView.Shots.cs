@@ -791,6 +791,8 @@ public partial class WorldView
         // captured for the eveofdarkness.org panel, and an on-screen "/Users/…" path would have to
         // be cropped out before any could be published. The full path still goes to the console log.
         _note = err == Error.Ok ? $"   saved {path.GetFile()}" : $"   screenshot failed: {err}";
+        if (err == Error.Ok && _session is not null)
+            AddChatLine("Taking Screenshot!", ChatType.System, null);   // retail's line (keyboard note, slot 85)
         GD.Print(err == Error.Ok ? $"[world] screenshot -> {path}" : $"[world] screenshot failed: {err}");
     }
 

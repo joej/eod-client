@@ -86,11 +86,17 @@ public partial class KeyboardPanel : VBoxContainer
             return;
         }
         GetViewport().SetInputAsHandled();
+        // Keys retail refuses to bind (daoc-re's keyboard note): the number row, ], Enter, ', / and F12; the capture goes on.
+        if (k.Keycode is >= Key.Key0 and <= Key.Key9 or Key.Bracketright or Key.Enter or Key.KpEnter or Key.Apostrophe
+            or Key.Slash or Key.F12)
+            return;
         _waiting = null;
+        // Home, End and the arrows bind without modifiers only.
+        bool bare = KeyBindings.IsHeldAction(action) || k.Keycode is Key.Home or Key.End or Key.Up or Key.Down or Key.Left or Key.Right;
         if (k.Keycode == Key.Backspace)
             KeyBindings.Bind(action, Key.None);
         else if (k.Keycode != Key.Escape)
-            KeyBindings.Bind(action, KeyBindings.IsHeldAction(action) ? k.Keycode : k.GetKeycodeWithModifiers());
+            KeyBindings.Bind(action, bare ? k.Keycode : k.GetKeycodeWithModifiers());
         Refresh();
     }
 

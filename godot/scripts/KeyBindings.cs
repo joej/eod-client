@@ -187,7 +187,7 @@ public static class KeyBindings
             Key code = k & (Key)KeyModifierMask.CodeMask;
             if (!Input.IsKeyPressed(code))
                 Typed.Remove(code);
-            else if (!Typed.Contains(code))
+            else if (!Typed.Contains(code) && (action != ControlAction.Jump || ModifiersMatch(k)))
                 return true;
         }
         foreach (MouseButton b in buttons)
@@ -195,6 +195,13 @@ public static class KeyBindings
                 return true;
         return false;
     }
+
+    // Jump is held like movement but, as retail, only with its exact modifiers (Shift+Space isn't Jump; daoc-re's keyboard
+    // note); the other movement keys ignore modifiers.
+    private static bool ModifiersMatch(Key k) =>
+        Input.IsKeyPressed(Key.Shift) == ((k & (Key)KeyModifierMask.MaskShift) != 0)
+        && Input.IsKeyPressed(Key.Ctrl) == ((k & (Key)KeyModifierMask.MaskCtrl) != 0)
+        && Input.IsKeyPressed(Key.Alt) == ((k & (Key)KeyModifierMask.MaskAlt) != 0);
 
     /// <summary>True when <paramref name="e"/> is a fresh press (not a repeat) of a key bound to <paramref name="action"/>.</summary>
     public static bool Pressed(InputEvent e, ControlAction action) =>
