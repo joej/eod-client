@@ -152,8 +152,12 @@ public partial class WorldView
             return;
         }
         Dismount(r.RiderId);
-        int slot = steed.GroundObject ? BoatRideSlot : RideSlotOf(steed.Model);
-        var m = new Mount { Steed = r.SteedId, Seat = r.Seat, Clip = $"a{slot}", FigureHome = figure?.Position ?? Vector3.Zero };
+        // On an object, retail seats riders at "saddleNN" (Boat Ride, clip 110) or at "siegepoint_NN", where they stand idle
+        // (daoc-re's moving-objects note).
+        bool siegeSeat = steed.GroundObject && NamedPoint(steed.Node, $"saddle{r.Seat + 1:00}") is null
+            && NamedPoint(steed.Node, $"siegepoint_{r.Seat + 1:00}") is not null;
+        string clip = siegeSeat ? "idle" : $"a{(steed.GroundObject ? BoatRideSlot : RideSlotOf(steed.Model))}";
+        var m = new Mount { Steed = r.SteedId, Seat = r.Seat, Clip = clip, FigureHome = figure?.Position ?? Vector3.Zero };
         SetMount(r.RiderId, m);
         StartRideClip(r.RiderId, m, anim);
         GD.Print($"[ride] {r.RiderId} on {r.SteedId} seat {r.Seat}, clip {m.Clip}{(SeatPoint(steed, r.Seat) is null ? " (no seat: 5 units up)" : "")}");
@@ -186,9 +190,11 @@ public partial class WorldView
             e.Clip = "";
     }
 
-    // A seat on a steed, in world space: an object's "saddle0<seat+1>" (under "saddlepoint"), else the figure's "saddle".
+    // A seat on a steed, in world space: an object's "saddle0<seat+1>" (under "saddlepoint") or "siegepoint_0<seat+1>", else
+    // the figure's "saddle".
     private static Vector3? SeatPoint(Entity steed, byte seat) =>
-        steed.GroundObject ? NamedPoint(steed.Node, $"saddle{seat + 1:00}") : NamedPoint(steed.Node, "saddle");
+        steed.GroundObject ? NamedPoint(steed.Node, $"saddle{seat + 1:00}") ?? NamedPoint(steed.Node, $"siegepoint_{seat + 1:00}")
+            : NamedPoint(steed.Node, "saddle");
 
     // Where a named point of a model is now: a node of that name, else a bone of its skeleton (a figure's "saddle" is
     // one of its bones, moving with its clip).
