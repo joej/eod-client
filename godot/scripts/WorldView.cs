@@ -441,7 +441,9 @@ public partial class WorldView : Node3D
             // height) up-and-back, so it won't jam against the ground directly under the player; the
             // body's own collider is excluded below, and CamMin floors the length so it can't collapse
             // into the pivot even against a wall or the keep floor at the Prydwen Keep spawn.
-            CollisionMask = ~NotSolid,   // not NPCs' pick shapes or water
+            // Not NPCs' pick shapes; water does stop it: retail keeps the camera at least 5 units above max(terrain,
+            // water) (daoc-re's camera note), so a swimmer's camera can't dip under the surface (the 0.5 m margin is 20 units).
+            CollisionMask = ~NotSolid | WaterLayer,
         };
         _camPivot.AddChild(_camArm);
         foreach (Node n in _body.GetChildren())
