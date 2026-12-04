@@ -491,13 +491,15 @@ public static partial class NifFile
         if (b.Type is "NiNode" or "NiLODNode" or "NiBillboardNode")
         {
             // A billboard node turns its subtree to the camera: its meshes are tagged with it (the exporter gives it a node
-            // of its own, the client turns it each frame). 4.x keeps the mode in the flags, bits 5-6. On a figure (a
+            // of its own, the client turns it each frame). 4.x keeps the mode in the flags, bits 10-12 (daoc-re's billboard
+            // answer, 2026-11-30: the loader shifts the pre-5.0 flags so the mode lands in the billboard's own byte; camwall's
+            // flame cards, flags 0x594, are mode 1, upright; its coronas, 0x1b4, mode 0). On a figure (a
             // skeleton) it stays a plain joint. In DAoC's trees it holds the far LOD level's picture card, which the LOD
             // selection leaves out.
             if (b.Type == "NiBillboardNode" && billboards is not null)
             {
                 billboard = billboards.Count;
-                billboards.Add(new NifBillboard(b.Name, (b.Flags >> 5) & 3, ToMatrix(w)));
+                billboards.Add(new NifBillboard(b.Name, (b.Flags >> 10) & 7, ToMatrix(w)));
             }
             // A NiLODNode holds alternative detail levels of the same object; the engine draws exactly
             // ONE child, by distance. We bake a single static mesh, so drawing every level stacks the
