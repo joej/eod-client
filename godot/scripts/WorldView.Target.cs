@@ -194,6 +194,13 @@ public partial class WorldView
         GD.Print($"[target] #{id} removed by the server: target cleared");
     }
 
+    // Every removal also clears it as the "last" (secondary) object (remove-object note).
+    private void ForgetSecondary(ushort id)
+    {
+        if (_secondaryObject == id)
+            _secondaryObject = 0;
+    }
+
     // S->C 0xF6 (/assist, /target): the server sets our target, with retail's checks and messages (RE/76). The change
     // goes back as 0xB0 without the examine bit, like any other change of target (inferred).
     private ushort _secondaryObject;   // mode 1; not yet reported in 0xB0's 0x2000 flag, which copies 0x4000 (ours)

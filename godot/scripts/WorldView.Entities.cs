@@ -266,6 +266,14 @@ public partial class WorldView
 
     private void OnObjectRemoved(ushort objectId, ushort type)
     {
+        // Retail (remove-object note): only types 0, 1 and 2; type 1 finds no player (nor a corpse: ours are out of _entities
+        // already), type 2 finds only players.
+        bool isPlayer = _entities.TryGetValue(objectId, out Entity? found) && found.IsPlayer;
+        if (type > RemoveObject.Player || type == RemoveObject.NonPlayer && isPlayer || type == RemoveObject.Player && !isPlayer)
+        {
+            GD.Print($"[entity] 0xA2 type {type} for #{objectId}: ignored (as retail)");
+            return;
+        }
         if (_entities.TryGetValue(objectId, out Entity? vehicle) && vehicle.Vehicle)
         {
             // A boat or siege weapon: no corpse. Type 0 leaves a player boat for 20 s, stopped, with no fade or sink (as the
@@ -353,6 +361,7 @@ public partial class WorldView
         if (_entities.Remove(objectId, out Entity? e))
             e.Node.QueueFree();
         ForgetTarget(objectId);
+        ForgetSecondary(objectId);
     }
 
     private static Color RealmColor(int realm) => realm switch
