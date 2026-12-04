@@ -147,10 +147,16 @@ public partial class WorldView
         }
     }
 
+    // Retail builds server keeps (0x69/0x6C) only in regions 163, 165, 233–242 and 254; elsewhere they're stored, not drawn
+    // (daoc-re's keep hookpoints note).
+    private bool KeepsDrawnHere => _world.Position.RegionId is 163 or 165 or (>= 233 and <= 242) or 254;
+
     private void PlaceKeepPart(Keep keep, KeepComponentInfo c)
     {
         if (keep.Nodes.Remove(c.ComponentId, out Node3D? old))
             DropKeepPart(old);
+        if (!KeepsDrawnHere)
+            return;
         if (keep.GroundY is not float ground || KeepPart(keep, c) is not Node3D node)
             return;
         KeepInfo k = keep.Info;
