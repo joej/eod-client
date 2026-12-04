@@ -11,7 +11,7 @@
 // ids go to the keep piece, and the server moves players through), so swinging them is ours. A door without keyframes
 // (some keep pieces: mainkeep_lvl*, bridges, outposts, posterns) has parts and no animation: a click still sends 0x99, and
 // when it opens nothing moves and it keeps colliding except while closing, as retail (daoc-re's keyless-doors answer).
-// Modern doors swing or fade it instead (WorldView.DoorMotion). Not built: a mid-frame hold, four-state doors.
+// Modern keep doors swing or fade it instead (WorldView.DoorMotion). Not built: a mid-frame hold, four-state doors.
 
 using Godot;
 

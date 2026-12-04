@@ -351,7 +351,7 @@ public static class ClientSettings
     }
 
     /// <summary>
-    /// Modern doors: a door without keyframes (nothing moves in retail) swings open about a guessed hinge, or fades, and lets
+    /// Modern keep doors: a door without keyframes (keep pieces, a few house exteriors) (nothing moves in retail) swings open about a guessed hinge, or fades, and lets
     /// the player through while open (WorldView.DoorMotion). Off by default: classic first.
     /// </summary>
     public static bool ModernDoors

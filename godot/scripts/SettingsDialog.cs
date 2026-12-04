@@ -156,8 +156,8 @@ public partial class SettingsDialog : AcceptDialog
         grid.AddChild(new Label { Text = "Doors" });
         var modernDoors = new CheckBox
         {
-            Text = "Modern doors", ButtonPressed = ClientSettings.ModernDoors, FocusMode = Control.FocusModeEnum.None,
-            TooltipText = "Off: a door with no animation of its own stays as it is when it opens, as in the retail client. On: it swings open (or fades) and you can walk through.",
+            Text = "Modern keep doors", ButtonPressed = ClientSettings.ModernDoors, FocusMode = Control.FocusModeEnum.None,
+            TooltipText = "Off: a keep door (or the odd house door with no animation of its own) stays shut when it opens, as in the retail client; the server moves you through it. On: it swings open (or fades) and you can walk through.",
         };
         modernDoors.Toggled += on => ClientSettings.ModernDoors = on;
         grid.AddChild(modernDoors);

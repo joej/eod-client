@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// WorldView: Modern doors (Settings → Graphics, off by default), ours, not retail. A door without keyframes (some keep
+// WorldView: Modern keep doors (Settings → Graphics, off by default), ours, not retail. A door without keyframes (some keep
 // pieces: mainkeep_lvl*, bridges, outposts, posterns) shows nothing when it opens in retail as far as is known, and outdoors
 // it keeps blocking. With Modern doors on, an opening one swings 90° about a guessed hinge, or fades when no hinge can be
 // found, and lets the player through until it has closed again, so "open" looks open and is walkable.
