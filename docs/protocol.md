@@ -274,6 +274,7 @@ recorded client then reported; live entry placed our character at its database p
 | 0xA3 PingRequest | disconnect after **150 s** without one, in every state including the character screen (`ClientService.HARD_TIMEOUT`) | every 5 s from the character screen on |
 | 0xA9 PositionUpdate | link death after **5 s** without one while playing (`PlayerMovementComponent.SOFT_LINK_DEATH_THRESHOLD`) | every 2 s in the world standing still, every 0.2 s while moving or turning |
 | Idle kick | to the character screen after 60 min, only if `kick_idle_player_status` is on (off by default) | — |
+| Server silence (client side) | — | in the world, the connection is dropped after **15 s** with nothing received ("Your client has stopped receiving messages from the server.", as the 1.127/1.130 client; whether its timer counts from the last packet received or sent is inferred); the 0x29 replies to 5 s pings keep it fed |
 
 These are the retail 1.127 client's rates, measured against our server: 0xA9 every 2.07–2.09 s
 standing still and every 0.20–0.22 s while moving, turning, jumping or swimming (plus one on each

@@ -137,6 +137,7 @@ public partial class WorldView : Node3D
     private double _seconds;
     private double _nextStatus;
     private string? _closedReason;
+    private const long ServerSilenceMs = 15_000;
     private bool _draining = true;
     private string _note = "";
 
@@ -1022,7 +1023,7 @@ public partial class WorldView : Node3D
         var lost = new AcceptDialog
         {
             Title = "Connection lost",
-            DialogText = $"The connection to the server was lost.\n({reason})",
+            DialogText = reason,   // retail's disconnect screen shows only its message (and quits on Esc; ours: back to login)
             OkButtonText = "Back to login",
             Exclusive = true,
         };
@@ -1246,9 +1247,25 @@ public partial class WorldView : Node3D
         UpdateBorderLabels();
         UpdateMap();
 
+        // Retail gives up after 15 s with nothing from the server ("stopped receiving"); the server answers our 0xA3 pings
+        // every 5 s, so silence that long means the link is gone (siege note part 3, question 18).
+        if (_closedReason is null && _connection is not null && !_connection.Completion.IsCompleted
+            && System.Environment.TickCount64 - _connection.LastReceivedMs >= ServerSilenceMs)
+        {
+            _closedReason = "Your client has stopped receiving messages from the server.";
+            GD.Print($"[world] nothing from the server for {ServerSilenceMs / 1000} s: closing");
+            _ = _connection.DisposeAsync();
+            _note = "";
+            _button.Text = "Back to login";
+            _button.Disabled = false;
+            ShowConnectionLost(_closedReason);
+        }
         if (_closedReason is null && _connection is not null && _connection.Completion.IsCompleted)
         {
-            _closedReason = _connection.Completion.Exception?.InnerException?.Message ?? "connection closed";
+            // Retail's disconnect screen texts: the server closed it, or the network error (retail: "Connection broken
+            // (recv error: %d).").
+            _closedReason = _connection.ClosedByServer ? "The server has closed your connection."
+                : $"Connection broken ({_connection.Completion.Exception?.InnerException?.Message ?? "connection closed"}).";
             _note = "";
             _button.Text = "Back to login";
             _button.Disabled = false;

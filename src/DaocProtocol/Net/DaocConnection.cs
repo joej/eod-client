@@ -43,6 +43,15 @@ public sealed class DaocConnection : IAsyncDisposable
         set => _sequencer.SessionId = value;
     }
 
+    private long _lastReceivedMs = Environment.TickCount64;
+
+    /// <summary>When bytes last arrived (<see cref="Environment.TickCount64"/>, ms): the retail client gives up after 15 s
+    /// of silence.</summary>
+    public long LastReceivedMs => Volatile.Read(ref _lastReceivedMs);
+
+    /// <summary>The server closed the socket (a read returned 0), as against a network error.</summary>
+    public bool ClosedByServer { get; private set; }
+
     /// <summary>Completes when the connection closes; faults with the reason if it failed.</summary>
     public Task Completion => _inbound.Reader.Completion;
 
@@ -102,7 +111,11 @@ public sealed class DaocConnection : IAsyncDisposable
             {
                 int read = await stream.ReadAsync(buffer.AsMemory(count), cancellationToken).ConfigureAwait(false);
                 if (read == 0)
+                {
+                    ClosedByServer = true;
                     throw new IOException("The server closed the connection.");
+                }
+                Volatile.Write(ref _lastReceivedMs, Environment.TickCount64);
                 count += read;
 
                 int offset = 0;

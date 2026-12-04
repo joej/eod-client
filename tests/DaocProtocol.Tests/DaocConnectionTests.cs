@@ -41,4 +41,35 @@ public class DaocConnectionTests
         await connection.DisposeAsync();
         await Assert.ThrowsAsync<IOException>(async () => await connection.ReceiveAsync());
     }
+
+    [Fact]
+    public async Task AServerCloseIsToldApartFromOurOwnAndStampsWhatArrived()
+    {
+        // The server's socket closing (a read of 0) is "The server has closed your connection." in the world; our own close
+        // isn't. LastReceivedMs moves when bytes arrive (the 15 s silence check).
+        using var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        listener.Start();
+        int port = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
+        await using var connection = new DaocConnection();
+        Task<System.Net.Sockets.TcpClient> accept = listener.AcceptTcpClientAsync();
+        await connection.ConnectAsync("127.0.0.1", port);
+        long before = connection.LastReceivedMs;
+        using (System.Net.Sockets.TcpClient peer = await accept)
+        {
+            await Task.Delay(50);
+            await peer.GetStream().WriteAsync(CryptKey.ToBytes());
+            ServerPacket got = await connection.ReceiveAsync();
+            Assert.Equal(CryptKey.Code, got.Code);
+            Assert.True(connection.LastReceivedMs > before);
+            Assert.False(connection.ClosedByServer);
+        }
+        await Assert.ThrowsAsync<IOException>(async () => await connection.ReceiveAsync());
+        Assert.True(connection.ClosedByServer);
+
+        await using var server = new FakeServer(_ => []);
+        var ours = new DaocConnection();
+        await ours.ConnectAsync("127.0.0.1", server.Port);
+        await ours.DisposeAsync();
+        Assert.False(ours.ClosedByServer);
+    }
 }
