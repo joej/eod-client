@@ -120,7 +120,11 @@ public sealed class MonsterTables
         string Text(string name) => mpk.TryGetEntry(name, out MpkEntry e)
             ? System.Text.Encoding.Latin1.GetString(mpk.Extract(e))
             : throw new MpkFormatException($"gamedata.mpk has no {name}.");
-        return Parse(Text("monsters.csv"), Text("monnifs.csv"), Text("skins.csv"), Text("anims.csv"), Text("animnifs.csv"))
+        // skins.csv and pskins.csv are one id space (daoc-re, W27): a figure's skin id missing from skins.csv is a pskins row
+        // (the BardRA and Dragonsworn Spy rows' 301–307, 835, ...). skins.csv wins where both have an id.
+        string skins = Text("skins.csv") + "\n" + (mpk.TryGetEntry("pskins.csv", out MpkEntry ps)
+            ? System.Text.Encoding.Latin1.GetString(mpk.Extract(ps)) : "");
+        return Parse(Text("monsters.csv"), Text("monnifs.csv"), skins, Text("anims.csv"), Text("animnifs.csv"))
             .WithFig3(Text("fig3map.csv"), Text("fig3parts.csv"), Text("fig3haircolormap.csv"))
             .WithFig3Looks(Text("fig3facemap.csv"), Text("fig3eyecolormap.csv"), Text("fig3skincolormap.csv"), Text("fig3tints.csv"))
             .WithCombatClips(Text("canims.csv"))
