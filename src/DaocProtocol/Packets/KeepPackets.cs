@@ -154,11 +154,12 @@ public sealed record KeepComponentDetail(ushort KeepId, ushort ComponentId, byte
 }
 
 /// <summary>S→C 0x67 KeepComponentUpdate: a keep's realm and level, and one byte per component (in the order they were
-/// sent): its height, plus 0x80 climbable, 0x40 dead, 0x20 levelling up, 0x10 raised.</summary>
+/// sent, which retail takes as the component id): its height, plus 0x80 climbable, 0x40 dead, 0x20 health unchanged (clear:
+/// 100 %), 0x10 raised (re86 family D).</summary>
 public sealed record KeepUpdate(ushort KeepId, byte Realm, byte Level, IReadOnlyList<byte> Components)
 {
     public const byte Code = 0x67;
-    public const byte HeightMask = 0x0F, RaisedBit = 0x10, LevelUpBit = 0x20, DeadBit = 0x40, ClimbableBit = 0x80;
+    public const byte HeightMask = 0x0F, RaisedBit = 0x10, HealthUnchangedBit = 0x20, DeadBit = 0x40, ClimbableBit = 0x80;
 
     public static KeepUpdate Parse(ReadOnlySpan<byte> payload)
     {

@@ -200,9 +200,11 @@ public partial class WorldView
             return;
         _storeTitle!.Text = $"Hookpoint {st.HookpointId}";
         _storeList!.Clear();
-        foreach (HookpointItem item in st.Items)
+        // Retail skips rows with an empty name, lists at most 30, and cuts names at 48 bytes (re86 family D addendum).
+        foreach (HookpointItem item in st.Items.Where(i => i.Name.Length > 0).Take(30))
         {
-            int row = _storeList.AddItem($"{item.Name} [{CoinText((long)item.Price * 10000)}]");
+            string name = item.Name.Length > 48 ? item.Name[..48] : item.Name;
+            int row = _storeList.AddItem($"{name} [{CoinText((long)item.Price * 10000)}]");
             _storeList.SetItemMetadata(row, (int)item.Index);
         }
         _storeWindow.Visible = true;

@@ -47,8 +47,8 @@ public partial class WorldView
         };
         _bridge.KeepComponentArrived += c =>
         {
-            if (!_keeps.TryGetValue(c.KeepId, out Keep? keep))
-                return;   // the server sends the keep first
+            if (!_keeps.TryGetValue(c.KeepId, out Keep? keep) || c.ComponentId >= 32)
+                return;   // the server sends the keep first; retail ignores component ids of 32 or more (keeps note §1)
             keep.Parts[c.ComponentId] = c;
             PlaceKeepPart(keep, c);
         };
@@ -74,16 +74,21 @@ public partial class WorldView
             if (!_keeps.TryGetValue(u.KeepId, out Keep? keep))
                 return;
             keep.Info = keep.Info with { Realm = u.Realm, Level = u.Level };
-            // One byte per component, in the order they were sent (by component id, as the server keeps them).
-            ushort[] ids = keep.Parts.Keys.Order().ToArray();
-            for (int i = 0; i < ids.Length && i < u.Components.Count; i++)
+            // One byte per component; retail takes the entry's position in the list as the component id (re86 family D).
+            // 0x20 means the health is unchanged, a clear 0x20 means 100 %; 0x80 is the climbing bit on its own.
+            for (int i = 0; i < u.Components.Count; i++)
             {
+                if (!keep.Parts.TryGetValue((ushort)i, out KeepComponentInfo? c))
+                    continue;
                 byte b = u.Components[i];
-                KeepComponentInfo c = keep.Parts[ids[i]];
                 byte flags = (byte)((b & KeepUpdate.DeadBit) != 0 ? KeepComponentInfo.Broken : 0);
                 flags |= (byte)((b & KeepUpdate.RaisedBit) != 0 ? KeepComponentInfo.Raised : 0);
-                flags |= (byte)(flags == 0 && (b & KeepUpdate.ClimbableBit) != 0 ? KeepComponentInfo.Climbable : 0);
-                keep.Parts[ids[i]] = c with { Height = (byte)(b & KeepUpdate.HeightMask), Flags = flags };
+                flags |= (byte)((b & KeepUpdate.ClimbableBit) != 0 ? KeepComponentInfo.Climbable : 0);
+                keep.Parts[(ushort)i] = c with
+                {
+                    Height = (byte)(b & KeepUpdate.HeightMask), Flags = flags,
+                    Health = (b & KeepUpdate.HealthUnchangedBit) != 0 ? c.Health : (byte)100,
+                };
             }
             RebuildKeep(keep);
         };
