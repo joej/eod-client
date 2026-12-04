@@ -111,6 +111,7 @@ internal static partial class Cli
             lines.Add(FormattableString.Invariant($"cloud{n++},{l.Texture} {l.Tile} {l.Speed}"));
         lines.Add(FormattableString.Invariant($"sun,{sky.SunTexture} {sky.SunScale} {sky.EclipticAngle}"));
         lines.Add($"sun.noon_color,{C(sky.SunDiskNoon)}");
+        lines.Add($"sun.color,{C(sky.SunDisk)}");
         foreach (string cond in SkyDefinition.Conditions)
             foreach (string time in SkyDefinition.Times)
             {

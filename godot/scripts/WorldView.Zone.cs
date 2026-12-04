@@ -507,6 +507,12 @@ public partial class WorldView
             _sun.Basis = Basis.LookingAt(-toward, Mathf.Abs(toward.Y) > 0.99f ? Vector3.Forward : Vector3.Up);
             var (de, du, ds) = DaocAssets.Zone.SkyCycle.Disk(time, _skyEcliptic);
             _skyMaterial.SetShaderParameter("sun_dir", new Vector3(de, du, ds));
+            // The disk's colour: sundisk_color near the horizon (below 11.25°), sundisk_color_noon higher, blended over
+            // the next 11.25° (daoc-re's time-of-day note; the storm blend isn't built: no weather yet).
+            float elevation = Mathf.RadToDeg(Mathf.Asin(Mathf.Clamp(du, -1f, 1f)));
+            Color horizon = _skyValues?.ContainsKey("sun.color") == true ? SkyColour("sun.color") : SkyColour("sun.noon_color");
+            _skyMaterial.SetShaderParameter("sun_color",
+                horizon.Lerp(SkyColour("sun.noon_color"), Mathf.Clamp((elevation - 11.25f) / 11.25f, 0f, 1f)));
             _skyMaterial.SetShaderParameter("sun_up", DaocAssets.Zone.SkyCycle.SunUp(time));
         }
         // Classic lighting takes the same colours in display space, summed per vertex as retail does: the light shines

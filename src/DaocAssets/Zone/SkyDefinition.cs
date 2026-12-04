@@ -59,6 +59,8 @@ public sealed class SkyDefinition
     /// <summary>Tilt of the sun's path, degrees.</summary>
     public float EclipticAngle => _ini.Float("main", "ecliptic_angle") ?? 0;
     public Vector4 SunDiskNoon => _ini.Color("main", "sundisk_color_noon") ?? Vector4.One;
+    /// <summary>The sun disk's colour near the horizon (below 11.25° of its path; daoc-re's time-of-day note).</summary>
+    public Vector4 SunDisk => _ini.Color("main", "sundisk_color") ?? SunDiskNoon;
 
     /// <summary>The sky for a weather condition ("clear", "stormy") and time ("dawn".."night").
     /// Missing values fall back to the clear/day ones, then to neutral defaults.</summary>
