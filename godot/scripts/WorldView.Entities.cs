@@ -1166,7 +1166,11 @@ public partial class WorldView
                 return;
         }
         float units = e.MoveSpeed, runAbove = _speedPercent > 0 ? _speedPercent : 100;
-        float air = e.IsPlayer && !e.Grounded ? 0f : 1f;
+        // Walk/run clips freeze (rate 0) while airborne (open-answers-3): a player by the 0xA9 grounded bit, an NPC when more than
+        // 8 units above the floor probed under it (ours: NPCs with no probe count as grounded).
+        bool airborne = e.IsPlayer ? !e.Grounded
+            : e.GroundY is float floor && e.Node.Position.Y - floor > 8 * RegionMetresPerUnit;
+        float air = airborne ? 0f : 1f;
         DaocAssets.Figures.Strides? s = e.Strides;
         float Rate(float speed, float lo, float hi, int stride, float fallback) =>
             air * Mathf.Clamp(speed, lo, hi) / (e.SizeScale * (stride > 0 ? stride : fallback));
