@@ -163,10 +163,45 @@ public partial class WorldView
         _targetWindow.Visible = (t is not null || self) && _session is not null && _showTargetWindow;
     }
 
+    // /face (targeting note): keep facing the target, refused beyond 2999 units, stopped beyond 3000, with retail's messages
+    // ("too far away to face" at the start is ours, after the follow and stick wording).
+    private ushort _face;
+
     private void FaceTarget()
     {
+        var tone = new Color(1f, 1f, 1f);
         if (_target == 0 || !_entities.TryGetValue(_target, out Entity? e))
+        {
+            _face = 0;
+            AppendChat("You are no longer auto-following your target.", tone);
             return;
+        }
+        if (e.Node.Position.DistanceTo(_body.Position) > 2999 * RegionMetresPerUnit)
+        {
+            AppendChat($"{e.Name} is too far away to face!", tone);
+            return;
+        }
+        _face = _target;
+        AppendChat($"You auto-face {e.Name}.", tone);
+        FaceStep();
+    }
+
+    // Each physics frame with the follow step: turn to the faced entity, stop when it is gone or beyond 3000 units.
+    private void FaceStep()
+    {
+        if (_face == 0)
+            return;
+        if (!_entities.TryGetValue(_face, out Entity? e) || e.Dead)
+        {
+            _face = 0;
+            return;
+        }
+        if (e.Node.Position.DistanceTo(_body.Position) > 3000 * RegionMetresPerUnit)
+        {
+            AppendChat($"{e.Name} is too far away to keep facing!", new Color(1f, 1f, 1f));
+            _face = 0;
+            return;
+        }
         Vector3 d = e.Node.Position - _body.Position;
         if (d.LengthSquared() > 0.01f)
             _bodyYaw = Mathf.Atan2(-d.X, -d.Z);   // the body faces its -Z

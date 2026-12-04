@@ -14,7 +14,7 @@ public partial class WorldView
     private void ResetOnTransition(string why, bool tellServer)
     {
         bool wasAttacking = _attacking;
-        (_autoRun, _walkTo, _walkPoint, _follow) = (false, 0, null, 0);
+        (_autoRun, _walkTo, _walkPoint, _follow, _face) = (false, 0, null, 0, 0);
         CloseMerchant();
         CloseTrainer();
         if (wasAttacking)

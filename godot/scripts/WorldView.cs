@@ -1119,6 +1119,7 @@ public partial class WorldView : Node3D
     {
         WalkToTarget();
         FollowStep();
+        FaceStep();
         long groundFrom = CrowdMeasuring ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
         GroundEntities();
         if (CrowdMeasuring)
