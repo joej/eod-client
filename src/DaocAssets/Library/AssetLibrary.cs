@@ -39,9 +39,9 @@ public sealed class AssetLibrary
     // the default one of its name is stored under models/<scope>/ or textures/<scope>/.
     private string? _scope;
     private IReadOnlyList<string>? _prefer;
-    // Models convert with the client's model texture lookup: the model's own folder, then zones/Nifs (W63). Off for
-    // figures, items and effects, whose skins go through a loader of their own (not traced): they keep the
-    // install-wide lookup preferring their folders.
+    // Models convert with the client's model texture lookup: the model's own folder, then zones/Nifs (W63; items/ too, per
+    // the texture-lookup note). Off for figures, items and effects, whose skin tables go through a loader of their own (not
+    // traced): they keep the install-wide lookup preferring their folders.
     private bool _modelFolders = true;
     // A dungeon's texture renames (texproxy.csv) and the scope a model they change is stored in; _proxied: this view
     // converts such a model (its texture names renamed).

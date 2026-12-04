@@ -423,7 +423,7 @@ public partial class WorldView
         // A dungeon (sky.csv "kind,dungeon"): no sky, black beyond the rooms and black fog (daoc-re's dungeon note, corrected
         // 2026-11-11). Its lights still come from the sky file; the sun casts no shadows there, as retail's fixed-function
         // lights don't, or the rooms' ceilings would put every floor in the dark (ours: retail's dungeon lighting is the
-        // default material fix-up, not built yet).
+        // default material fix-up: ModelTexturing.ApplyDungeonFix).
         _inDungeon = kv.GetValueOrDefault("kind") == "dungeon";
         if (_inDungeon)
         {

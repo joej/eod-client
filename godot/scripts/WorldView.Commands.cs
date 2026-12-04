@@ -4,7 +4,8 @@
 //   /loc                     where you are, in the zone's own coordinates (the ones /faceloc takes) and heading
 //   /map                     the zone map, as the M key
 //   /quickbar <bar> <on|off> show or hide a quickbar (1|0 too, as retail; also show/hide, yes/no); /qbar the same
-//   /follow, /stick, /face   on the current target (the target window's buttons; retail's ranges and messages)
+//   /follow, /stick, /face   on the current target (the target window's buttons). /follow and /stick use retail's
+//                            ranges and messages; /face turns once (retail keeps facing, within 3000: not built)
 //   /clock                   show or hide the clock
 //   /setcamera               saves the camera's distance, height, angle and tilt as this character's home (retail)
 //   /resetcamera             sets home to retail's 240 units away, height 10, behind, level, and applies it

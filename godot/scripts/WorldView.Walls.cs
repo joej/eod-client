@@ -7,7 +7,8 @@
 // v - 1.02 (v.n) n on the normal's horizontal part, as at a zone's edge walls (WorldView.Bounds). Anything under 0.8 m
 // never touches the box: kerbs, steps and low rocks are the ground-following's (Ground). A surface that faces up enough
 // to stand on (a ramp) doesn't block (ours). Creatures and other players don't block.
-// Retail's rule is for outdoor zones; cities and dungeons use another system, not traced.
+// Retail runs the same movement code everywhere, with each area's own geometry (daoc-re's player-collision note: a city
+// tile's collisionswitch, a dungeon room's collidee and pickee); our differences there are listed in W55.
 
 using Godot;
 

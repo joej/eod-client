@@ -7,8 +7,8 @@
 //   JOURNAL 284, MAP 340, WARMAP 376, ATTRIB. 437, INV. 488, SKILLS 521, SPELLS 564, STYLES 610, GROUP 656 (y 8)
 //   the meters (703, 720, 737; 16 x 16): performance, lag, frame rate (DaocProtocol.Session.Meters), once a second
 //   MENU (754)
-// What we have works: MAP (as M), MENU, and the six stats-panel pages (WorldView.StatsPanel; its inventory and group
-// pages are placeholders). WARMAP opens a window we haven't built and is dimmed until then. Retail's Exp button switches between level, realm and champion
+// What we have works: MAP (as M), MENU, and the six stats-panel pages (WorldView.StatsPanel, inventory and group
+// included). WARMAP opens a window we haven't built and is dimmed until then. Retail's Exp button switches between level, realm and champion
 // XP; ours shows level XP only, so it's a label. Performance is retail's share of packets lost or late; over TCP we
 // have no such count, so ours is good while packets arrive and bad when none have for 6 s.
 //

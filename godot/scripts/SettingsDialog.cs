@@ -304,8 +304,9 @@ public partial class SettingsDialog : AcceptDialog
         return grid;
     }
 
-    // Mouse (ours; retail's options have none of these): mouse-look speed and zoom step as multipliers on retail's own
-    // (1 = retail), and invert up/down. Applied as they change.
+    // Mouse: mouse-look speed and zoom step as multipliers on retail's own (1 = retail), and invert up/down. Retail's own
+    // mouse options are Mouse On/Off, Mouselook Up Default/Inverted/Off, Sensitivity 1–5 and Snapback (RE/82); ours differ.
+    // Applied as they change.
     private static Control MousePanel()
     {
         var grid = new GridContainer { Name = "Mouse", Columns = 3 };

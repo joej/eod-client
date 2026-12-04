@@ -12,7 +12,7 @@
 //     (what retail puts there isn't known: ours lists race, class, guild, titles and points); the six buttons (only
 //     OPTIONS works yet).
 //   Skills: Specializations with the points left, Abilities, Tradeskills (0x16 subcodes 1 and 8).
-//   Styles, Spells: retail draws these sheets itself (combstylesheet.bmp, Magicsheet.bmp); ours are lists with the
+//   Styles, Spells: XML windows in 1.130 (daoc-re RE/81, correcting RE/74's client-drawn sheets); ours are lists with the
 //     icons. Double-click uses one, drag puts it on a quickbar, right-click describes it in the item window (as retail's).
 //   Inventory: the paper doll and backpack (WorldView.Inventory).
 //   Group: the members, their bars and effect icons, and the group buttons (WorldView.Group).

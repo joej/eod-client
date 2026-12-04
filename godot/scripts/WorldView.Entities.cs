@@ -175,7 +175,8 @@ public partial class WorldView
     // floating. Left click targets it, right click interacts (0x7A). It is never a Target Enemy / Friend candidate.
     // Not built: the look bytes (emblem, figurehead at "bowsprit", hull and trim tints, the object's tint; OpenDAoC sends
     // 0 for all), its sound set, idle / run / siege load / fire animations and effect (objects.csv 21, 53-60, 55), riders
-    // (0xC8 seats), double-click pick-up (0xB5, with loot), Nearest Loot, Target Object.
+    // (0xC8 seats). Double-click pick-up (0xB5), Nearest Loot and Target Object treat it as a kind-0 object
+    // (WorldView.Loot, WorldView.TargetKeys).
     private void OnMovingObject(MovingObjectCreate o)
     {
         if (_entities.TryGetValue(o.ObjectId, out Entity? known) && known.Vehicle && known.ObjectModel == o.ModelRow)
@@ -250,7 +251,7 @@ public partial class WorldView
     // Death clip (started now if no 0xAE came), stops moving, any hover height settles to the ground over 1 s, and it
     // is dropped after CorpseSeconds. It is no longer reached by its id: a later 0xA2 can't remove it, and a new NPC
     // with the same id is a new figure beside it. Players, NPCs beyond 4000 units (retail's model unload) and objects
-    // go at once. Not done: the death sound (sound set slot 4; no audio yet). What retail does when the 20 s end
+    // go at once. The death sound (sound set slot 4) plays when no 0xAE came. What retail does when the 20 s end
     // (fade, sink or removal) isn't known; we just remove it. The nameplate goes with the id (ours).
     private const double CorpseSeconds = 20;
     private const float CorpseMaxUnits = 4000;

@@ -953,9 +953,8 @@ public partial class WorldView : Node3D
         }
         else if (KeyBindings.Pressed(@event, ControlAction.AttackMode) && !ChatInputActive)
         {
-            // H toggles attack mode: our binding, a key the install's RPG preset leaves free (F is retail's face
-            // target; retail's attack key is unconfirmed, open question W34). The server answers with 0x74, and
-            // that draws or sheathes the weapons.
+            // The attack key (retail's presets: backtick RPG, X MMO, C FPS; KeyBindings) toggles attack mode. The
+            // server answers with 0x74, and that draws or sheathes the weapons.
             _ = SendAttack(!_attacking);
         }
         else if (DevKey(@event, Ctrl(Key.F12)))
