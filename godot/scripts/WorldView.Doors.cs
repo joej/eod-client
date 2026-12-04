@@ -22,6 +22,9 @@ public partial class WorldView
     // How far from the character a door can be clicked, region units (ours: OpenDAoC accepts twice its pickup distance).
     private const float DoorReachUnits = 512f;
 
+    // Animated doors that are open (or opening): a repeated 0x99 for that state is ignored.
+    private readonly System.Collections.Generic.HashSet<uint> _doorsOpen = new();
+
     // Doors without keyframes that the server says are open (nothing moves; kept for toggles and the sound).
     private readonly System.Collections.Generic.HashSet<uint> _stillDoorsOpen = new();
 
@@ -119,7 +122,14 @@ public partial class WorldView
             GD.Print($"[world] door {state.DoorId} ({door}, no motion) {(nowOpen ? "opens" : "closes")}");
             return;
         }
-        bool open = state.State == DaocProtocol.Packets.DoorState.Toggle ? !IsDoorOpen(player, door) : state.IsOpen;
+        bool open = state.State == DaocProtocol.Packets.DoorState.Toggle ? !_doorsOpen.Contains(state.DoorId) : state.IsOpen;
+        // A 0x99 for the state the door is already in does nothing: no replay, no sound (daoc-re's doors note).
+        if (open == _doorsOpen.Contains(state.DoorId))
+            return;
+        if (open)
+            _doorsOpen.Add(state.DoorId);
+        else
+            _doorsOpen.Remove(state.DoorId);
         if (_keepDoors.ContainsKey(state.DoorId))
         {
             if (open)
@@ -160,9 +170,6 @@ public partial class WorldView
         SetDoorBlocking(model, door, false);
         _doorsBlockingAt[id] = _seconds + StillDoorSeconds;
     }
-
-    private static bool IsDoorOpen(AnimationPlayer player, string door) =>
-        player.CurrentAnimation == door && player.GetPlayingSpeed() >= 0 && player.CurrentAnimationPosition > 0;
 
     // Closed doors block again (called every frame).
     private void UpdateDoors()

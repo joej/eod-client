@@ -117,8 +117,16 @@ public partial class WorldView
     // A door's open or close sound, by the 0x99 sound byte (cc_doors row), at the door.
     private void DoorSound(DoorState state, Node3D model, bool open)
     {
+        // At the door itself (its node: the leaf's foot), not the model's origin (daoc-re's doors note: at ground height).
+        // Ours: it isn't stopped when the motion ends.
+        Vector3 at = model.GlobalPosition;
+        foreach (Node3D part in DoorParts(model, TryDoor(state.DoorId, out _, out string name) ? name : ""))
+        {
+            at = part.GlobalPosition;
+            break;
+        }
         if (Audio is GameAudio audio && audio.Tables.Doors.Get(state.Sound, open ? 0 : 1) is string sound)
-            audio.Play(sound, model.GlobalPosition);
+            audio.Play(sound, at);
     }
 
     private void CombatMusic(bool on)

@@ -207,6 +207,11 @@ public partial class WorldView
         if (!_zones.Remove(id, out ZoneParts? parts))
             return;
         parts.Root.QueueFree();
+        foreach (uint door in parts.Doors.Keys)
+        {
+            _doorsOpen.Remove(door);   // its models come back closed: the next 0x99 must apply again
+            _stillDoorsOpen.Remove(door);
+        }
         GD.Print($"[stream] zone {id} dropped ({_zones.Count} zone(s) loaded)");
     }
 
