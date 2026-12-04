@@ -26,9 +26,9 @@ public class CombatPacketTests
     [Fact]
     public void AnAttackRequestSaysStartOrStopAndThatThePlayerAsked()
     {
-        Assert.Equal(new byte[] { 1, 0 }, AttackRequest.Payload(start: true));
-        Assert.Equal(new byte[] { 0, 0 }, AttackRequest.Payload(start: false));
-        Assert.Equal(new byte[] { 0, 1 }, AttackRequest.Payload(start: false, byPlayer: false));
+        Assert.Equal(new byte[] { 1, 0, 0, 0 }, AttackRequest.Payload(start: true));
+        Assert.Equal(new byte[] { 0, 0, 0, 0 }, AttackRequest.Payload(start: false));
+        Assert.Equal(new byte[] { 0, 1, 0, 0 }, AttackRequest.Payload(start: false, byPlayer: false));
     }
 
     [Fact]

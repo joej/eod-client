@@ -20,9 +20,9 @@ public static class AttackRequest
     /// <param name="start">True to draw weapons and attack, false to stop.</param>
     /// <param name="byPlayer">True when the player asked (the key); false when the client itself stops
     /// attacking (OpenDAoC's second byte: 0 = the player, 1 = the client). The server only starts an attack
-    /// the player asked for.</param>
+    /// the player asked for. Retail sends 4 bytes (`01 00 00 00` / `00 …`; daoc-re W34), so two zero bytes follow.</param>
     public static byte[] Payload(bool start, bool byPlayer = true) =>
-        new PayloadWriter().U8(start ? (byte)1 : (byte)0).U8(byPlayer ? (byte)0 : (byte)1).ToArray();
+        new PayloadWriter().U8(start ? (byte)1 : (byte)0).U8(byPlayer ? (byte)0 : (byte)1).U8(0).U8(0).ToArray();
 }
 
 /// <summary>

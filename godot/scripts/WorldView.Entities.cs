@@ -579,6 +579,8 @@ public partial class WorldView
     // Our attack mode, as the server has it: draw or sheathe the weapons, and stand in the weapon's combat idle.
     private void OnAttackModeChanged(bool on)
     {
+        if (_session is not null)
+            _session.InAttackMode = on;   // the 0x80 bit of our 0xA9 health byte
         if (on == _attacking)
             return;
         _attacking = on;

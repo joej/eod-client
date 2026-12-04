@@ -1082,8 +1082,9 @@ its slot. At world entry a saved buff comes back as a 0x1B and a 0x7F.*
 ## Attack mode
 
 **C→S 0x74** (`PlayerAttackRequestHandler`): `u8 start` (1 attack, 0 stop), `u8 asked` (0 when the
-player pressed the key, 1 when the client itself stops). The server starts only an attack the player
-asked for; with a ranged weapon readied it refuses melee mode.
+player pressed the key, 1 when the client itself stops), then two zero bytes: retail sends 4 bytes (`01 00 00 00` to
+start), and OpenDAoC reads the first two. The server starts only an attack the player asked for; with a ranged weapon
+readied it refuses melee mode. While in attack mode, our own C→S 0xA9 health byte carries 0x80, as retail's does.
 
 **S→C 0x74 AttackMode** (`PacketLib168.SendAttackMode`): `u8 on`, then 3 zero bytes. Sent when the
 server's attack state changes: in answer to the request, and when it ends attack mode itself. No target

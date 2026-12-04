@@ -122,6 +122,10 @@ public sealed class ClientSession(DaocConnection connection, ClientVersion? vers
     /// <summary>The player's torch is lit: 0xA9 carries action bit 0x80, which the server relays to others.</summary>
     public bool TorchLit { get; set; }
 
+    /// <summary>In attack mode (the server's S→C 0x74 says so): retail ORs 0x80 into 0xA9's health byte (daoc-re's retail
+    /// 1.127 session note); others read it as weapons drawn.</summary>
+    public bool InAttackMode { get; set; }
+
     /// <summary>Our health percent from the last 0xAD, sent in each 0xA9 (the server skips it).</summary>
     public byte HealthPercent { get; set; } = 100;
 
@@ -480,7 +484,7 @@ public sealed class ClientSession(DaocConnection connection, ClientVersion? vers
                 verticalSpeed, stateFlags,
                 actionFlags: (byte)((TorchLit ? PositionUpdate.Torch : 0) | (SendsTargetInView ? PositionUpdate.TargetInView : 0)
                     | (GroundTargetInView ? PositionUpdate.GroundTargetInView : 0)),
-                health: IsDead ? (byte)0 : HealthPercent,
+                health: IsDead ? (byte)0 : (byte)(HealthPercent | (InAttackMode ? 0x80 : 0)),
                 landed: landed),
             cancellationToken);
     }
