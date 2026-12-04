@@ -98,13 +98,15 @@ public sealed record SiegeAnimation(
 }
 
 /// <summary>
-/// C→S 0xF5 SiegeWeaponCommand: u16 (unread), u8 command, u8 ammo slot (for <see cref="Load"/>). OpenDAoC checks that
-/// the sender controls a weapon within 256 units and isn't hidden, sitting or incapacitated.
+/// C→S 0xF5 SiegeWeaponCommand: u16 (unread), u8 command, u8 parameter, padded to retail's 16 bytes (daoc-re's siege
+/// answer). For <see cref="Load"/> retail sends the selected row − 1; we send the ammo slot byte, which OpenDAoC's Load reads
+/// (ours: the server's convention). OpenDAoC checks that the sender controls a weapon within 256 units and isn't hidden,
+/// sitting or incapacitated.
 /// </summary>
 public static class SiegeCommand
 {
     public const byte Code = 0xF5;
     public const byte Load = 1, Arm = 2, Aim = 3, Fire = 4, Move = 5, Repair = 6, Salvage = 7, Release = 8, Stop = 9, Swing = 10;
 
-    public static byte[] Payload(byte command, byte ammoSlot = 0) => [0, 0, command, ammoSlot];
+    public static byte[] Payload(byte command, byte ammoSlot = 0) => [0, 0, command, ammoSlot, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 }

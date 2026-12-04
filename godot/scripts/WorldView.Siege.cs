@@ -149,10 +149,19 @@ public partial class WorldView
         _siegeCondition!.Set(_entities.TryGetValue(p.WeaponId, out Entity? e) ? e.Health : 100);
     }
 
+    private double _lastSiegeCommand = -10;
+
     private void CommandSiege(byte command, byte ammoSlot = 0)
     {
         if (_session is not { } session)
             return;
+        // Retail sends at most one command a second (daoc-re's siege answer).
+        if (_seconds - _lastSiegeCommand < 1)
+        {
+            AddChatLine("You must wait one more second to interact again!", ChatType.System, null);
+            return;
+        }
+        _lastSiegeCommand = _seconds;
         GD.Print($"[siege] command {command}{(command == SiegeCommand.Load ? $" slot {ammoSlot}" : "")}");
         _ = Send(() => session.CommandSiegeAsync(command, ammoSlot), "siege command");
     }

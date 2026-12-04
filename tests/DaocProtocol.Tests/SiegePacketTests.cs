@@ -65,7 +65,7 @@ public class SiegePacketTests
     [Fact]
     public void Commands_as_the_server_reads_them()
     {
-        Assert.Equal(new byte[] { 0, 0, 3, 0 }, SiegeCommand.Payload(SiegeCommand.Aim));
-        Assert.Equal(new byte[] { 0, 0, 1, 41 }, SiegeCommand.Payload(SiegeCommand.Load, 41));
+        Assert.Equal(new byte[] { 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, SiegeCommand.Payload(SiegeCommand.Aim));   // 16 bytes
+        Assert.Equal(41, SiegeCommand.Payload(SiegeCommand.Load, 41)[3]);
     }
 }
