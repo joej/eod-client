@@ -3,7 +3,8 @@
 // WorldView: back to the player's defaults on a transition: death, revival, a move by the server within the region
 // (0x04: a release to the bind point, a portal, /jump) and a region change (0xB7). Modes set before don't carry over
 // into the new place: attack mode ends (the server is told, so its copy matches), auto-run, walk-to and follow/stick
-// stop, and the merchant and trainer windows close. The target is cleared on death only, as retail does.
+// stop, and the merchant and trainer windows close. The target is cleared on death, and on a region change (a new view), as
+// retail does (the targeting note lists both).
 // Which of these retail itself resets, and which it tells the server about, isn't known (ours; inferred).
 
 namespace EodClient;

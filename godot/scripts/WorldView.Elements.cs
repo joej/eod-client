@@ -6,7 +6,7 @@
 //   window, grouped as retail's. A button lights when its window is on; the windows we haven't built are greyed.
 // - The command window (135 x 216; Interface Elements → Command): two columns of buttons sending the commands a player
 //   would type, or doing the client's own (follow, stick, face, clock, compass, map, quit, keyboard).
-// - Toggle Interface (F12, ours: retail's key isn't known) hides every window and shows them again.
+// - Toggle Interface (Alt+Z, retail's keyboard slot 80; KeyBindings) hides every window and shows them again.
 // Each window's shown state is saved (ClientSettings.WindowShown); the command window starts hidden (ours).
 
 using Godot;

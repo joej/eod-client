@@ -145,7 +145,6 @@ public static class ClientSettings
         set => SaveIn("game", "torchmode", value);
     }
 
-    /// <summary>The clock (retail's Interface Elements → CLOCK): the game time of day. Shown by default.</summary>
     /// <summary>Music volume, 0–1 (ours: 0.7).</summary>
     public static float MusicVolume
     {
@@ -205,6 +204,7 @@ public static class ClientSettings
         set => SaveIn("sound", "effects", value);
     }
 
+    /// <summary>The clock (retail's Interface Elements → CLOCK): the game time of day. Shown by default.</summary>
     public static bool ShowClock
     {
         get => Load().GetValue("game", "clock", true).AsBool();

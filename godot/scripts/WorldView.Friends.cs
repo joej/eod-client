@@ -33,7 +33,7 @@ public partial class WorldView
     {
         if (m.Name.Length == 0)
             return;
-        // (ours) Whether the client also edits its list on 0xC6 isn't known; we keep it in step with the line.
+        // 0xC6 flag 1 adds, flag 0 removes (re86 family C), as the header says.
         _onlineFriends.RemoveAll(n => n.Equals(m.Name, StringComparison.OrdinalIgnoreCase));
         if (m.Online && _onlineFriends.Count < FriendsList.MaxNames)
             _onlineFriends.Add(m.Name);

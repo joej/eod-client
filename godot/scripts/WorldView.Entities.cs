@@ -268,8 +268,8 @@ public partial class WorldView
     {
         if (_entities.TryGetValue(objectId, out Entity? vehicle) && vehicle.Vehicle)
         {
-            // A boat or siege weapon: no corpse. Type 0 leaves a player boat for 20 s, stopped (retail: it fades or sinks
-            // meanwhile, inferred; ours: it just stays), anything else goes at once (daoc-re RE/98).
+            // A boat or siege weapon: no corpse. Type 0 leaves a player boat for 20 s, stopped, with no fade or sink (as the
+            // remove-object note found), anything else goes at once (daoc-re RE/98).
             if (type == RemoveObject.WithDeathEffect && vehicle.PlayerBoat)
             {
                 (vehicle.MoveSpeed, vehicle.Destination) = (0, null);
