@@ -109,9 +109,14 @@ public sealed class MapLayoutTests
     {
         IReadOnlyDictionary<int, IReadOnlyList<MapArea>> areas = MapLayout.ParseAreas(Areas);
         Assert.Equal("z489_01", areas[489][1].Picture);
-        Assert.True(areas[489][0].Contains(100, 100, 24000));
-        Assert.False(areas[489][0].Contains(100, 100, 12000));
-        Assert.True(areas[489][1].Contains(100, 100, 12000));
+        // As the retail client reads area_z/area_depth: above area_z, up to area_z + depth (the file's comment says "ceiling").
+        Assert.True(areas[489][0].Contains(100, 100, 27000));
+        Assert.False(areas[489][0].Contains(100, 100, 24000));
+        Assert.False(areas[489][0].Contains(100, 100, 25000));   // the floor itself belongs below
+        Assert.True(areas[489][0].Contains(100, 100, 29000));
+        Assert.True(areas[489][1].Contains(100, 100, 15000));
+        Assert.False(areas[489][1].Contains(100, 100, 12000));
+        Assert.True(new MapArea(1, 0, 0, 0, 10, 10, -1, 4000, "", "").Contains(5, 5, -99999));   // -1: height not checked
         MapArea stamford = areas[27][0];
         Assert.True(stamford.Contains(30000, 30000, 0));   // no ceiling: any height
         Assert.False(stamford.Contains(20000, 30000, 0));

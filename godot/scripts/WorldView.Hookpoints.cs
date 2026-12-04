@@ -3,9 +3,9 @@
 // WorldView: keep hookpoints (work list B12), as the retail client does them (keep-hookpoint note):
 // - Shift+left-click on a keep piece sends C→S 0x6F (response 1); the server answers S→C 0x65 with the piece's free
 //   hookpoint ids. One 0x6F a second.
-// - A marker stands at each free hookpoint, tinted by type: combatant (1–31) red, amenity (33+) blue, small and large
-//   siege (65+, 97+) green, oil (129+) yellow, siege tower (161+) purple. The points are the piece's "_hookpoints" model
-//   nodes (library/keeps/hookpoints.csv, `make keeps`), in the piece model's space.
+// - A marker stands at each free hookpoint, tinted by type in retail's colours: combatant (1–31) red, amenity (33+)
+//   blue, small siege (65+) spring green, large siege (97+) green, oil (129+) yellow, siege tower (161+) purple. The
+//   points are the piece's "_hookpoints" model nodes (library/keeps/hookpoints.csv, `make keeps`), in the piece model's space.
 // - A right click on a marker sends 0x6F (response 2, the id); the server answers 0x65 (no ids) and S→C 0x63, the store:
 //   what can be bought there and the price. BUY sends C→S 0x64 (keep, component, hookpoint, row, currency).
 // Ours: the marker (a flat tinted ring 64 units across; retail's is the ground-target circle, items.csv 544), the store
@@ -52,13 +52,15 @@ public partial class WorldView
         return _hookpointTable;
     }
 
+    // Retail's marker colours by type (siege note part 2, question 13).
     private static Color HookpointTint(int id) => id switch
     {
-        < 32 => new Color(0.9f, 0.15f, 0.1f),
-        < 64 => new Color(0.2f, 0.4f, 1f),
-        < 128 => new Color(0.2f, 0.85f, 0.25f),
-        < 160 => new Color(1f, 0.9f, 0.15f),
-        _ => new Color(0.7f, 0.3f, 0.95f),
+        < 32 => new Color(1f, 0f, 0f),                          // combatant 0xffff0000
+        < 64 => new Color(0f, 0f, 1f),                          // amenity 0xff0000ff
+        < 96 => Color.Color8(0, 255, 128),                      // small siege 0xff00ff80
+        < 128 => new Color(0f, 1f, 0f),                         // large siege 0xff00ff00
+        < 160 => new Color(1f, 1f, 0f),                         // oil 0xffffff00
+        _ => Color.Color8(0x99, 0x33, 0x99),                    // siege tower 0xff993399
     };
 
     // The keep piece under a screen point: (keep id, component id) from the piece model's tags.
