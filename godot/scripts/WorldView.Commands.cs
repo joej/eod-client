@@ -88,8 +88,7 @@ public partial class WorldView
                 MacroCommand(line);
                 return true;
             case "/ignore":
-                IgnoreCommand(words);
-                return false;   // retail updates its own list and also sends it (the server keeps one too)
+                return IgnoreCommand(words);   // with a name retail also sends it (the server keeps a list too)
             case "/snapback":
                 Reply("The camera swing-back isn't built yet (retail's default is off).");
                 return true;
@@ -97,6 +96,10 @@ public partial class WorldView
                 return false;
         }
     }
+
+    // A text window the client fills itself (retail's /qbind and /ignore lists), in the window 0xC4 text uses.
+    private void LocalTextWindow(string caption, IReadOnlyList<string> lines) =>
+        ShowDetail(new DetailWindow(0, 0, caption, lines), continues: false);
 
     // A reply in the chat window, and in the log as the server's lines are.
     private void Reply(string text)

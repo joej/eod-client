@@ -4,7 +4,9 @@
 // character's list, or takes it off when it's there, and is also sent to the server (which keeps its own list and, with
 // no name, shows it). A player's line ("@@") from an ignored name is dropped, except Staff lines; so are emotes from an
 // ignored player. Names compare case-insensitively.
-// Ours: the name is taken as typed (the server also matches part of a name); the lines saying it was added or removed;
+// /ignore alone shows the list in a text window ("Ignore List") and isn't sent; retail's added/removed lines (siege note
+// part 2, question 8).
+// Ours: the name is taken as typed (retail's partial-name lookup isn't known; the server also matches part of a name);
 // the list is kept in our settings file (retail: [ignorelist] in <name>-<n>.ign).
 
 using DaocProtocol.Packets;
@@ -18,10 +20,17 @@ public partial class WorldView
     private List<string>? _ignored;
     private List<string> Ignored => _ignored ??= ClientSettings.IgnoreListOf(PlayerName);
 
-    private void IgnoreCommand(string[] words)
+    // True when handled here only; false when the command also goes to the server.
+    private bool IgnoreCommand(string[] words)
     {
         if (words.Length < 2)
-            return;   // the server shows its list
+        {
+            var lines = new List<string> { "", "You are currently ignoring", "sends, says, emotes and", "broadcasts from:", "" };
+            lines.AddRange(Ignored);
+            lines.AddRange(["", "To add or remove players", "from the IgnoreList, use:", "/IGNORE <NAME>"]);
+            LocalTextWindow("Ignore List", lines);
+            return true;
+        }
         string name = words[1];
         int at = Ignored.FindIndex(n => n.Equals(name, System.StringComparison.OrdinalIgnoreCase));
         if (at >= 0)
@@ -30,7 +39,8 @@ public partial class WorldView
             Ignored.Add(name);
         ClientSettings.SaveIgnoreList(PlayerName, Ignored);
         GD.Print($"[chat] ignore list: {string.Join(", ", Ignored)}");
-        Reply(at >= 0 ? $"{name} is no longer ignored." : $"{name} is now ignored.");   // (ours)
+        Reply(at >= 0 ? $"[{name}] removed from your Ignore List." : $"[{name}] added to your Ignore List.");
+        return false;
     }
 
     private bool IsIgnored(string? name) =>

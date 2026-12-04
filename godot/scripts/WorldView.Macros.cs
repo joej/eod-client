@@ -4,7 +4,9 @@
 // a macro on a quickbar slot runs its text as if typed (a /command, a local one, or a line to say), text cut to 255
 // characters. A slot whose macro no longer exists does nothing.
 // Ours: a macro goes on a slot through the slot's right-click menu (retail puts the new macro on the cursor, inferred);
-// a name already used replaces that macro; /macro <name> alone deletes it; the lines /macro prints; names are one word.
+// a name already used replaces that macro; the lines a set macro prints; names are one word. Fewer than 3 words gives
+// retail's usage line (siege note part 2, question 9), so a macro can't be deleted yet (retail's way isn't known; a
+// name can be reused).
 // Kept in our settings file (retail: [Macros] Macro_<i>=<name>,<text> in the character's ini).
 
 using Godot;
@@ -18,29 +20,17 @@ public partial class WorldView
     private void MacroCommand(string line)
     {
         string[] parts = line.Split(' ', 3, System.StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length < 2 || parts[1].Contains(','))
+        if (parts.Length < 3 || parts[1].Contains(','))
         {
-            Reply("Usage: /macro <name> <text>");   // (ours)
+            Reply("To set a macro, use /macro <name> <text>");
             return;
         }
         string name = parts[1];
-        string text = parts.Length > 2 ? parts[2].Trim() : "";
+        string text = parts[2].Trim();
         if (text.Length > MacroTextMax)
             text = text[..MacroTextMax];
         var macros = ClientSettings.MacrosOf(PlayerName);
         int at = macros.FindIndex(m => m.Name.Equals(name, System.StringComparison.OrdinalIgnoreCase));
-        if (text.Length == 0)
-        {
-            if (at < 0)
-            {
-                Reply($"You have no macro named {name}.");   // (ours)
-                return;
-            }
-            macros.RemoveAt(at);
-            ClientSettings.SaveMacros(PlayerName, macros);
-            Reply($"Macro {name} deleted.");   // (ours)
-            return;
-        }
         if (at >= 0)
             macros[at] = (name, text);
         else if (macros.Count >= MaxMacros)

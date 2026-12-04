@@ -139,6 +139,15 @@ public static class KeyBindings
     /// <summary>The keys that trigger <paramref name="action"/>: the player's own, else the preset's.</summary>
     public static Key[] KeysFor(ControlAction action) => Own.TryGetValue(action, out Key[]? own) ? own : Table[action].Keys;
 
+    /// <summary>The action a key (with its modifiers) is bound to, or null.</summary>
+    public static ControlAction? ActionFor(Key key)
+    {
+        foreach (ControlAction a in Table.Keys)
+            if (System.Array.IndexOf(KeysFor(a), key) >= 0)
+                return a;
+        return null;
+    }
+
     /// <summary>Whether the player has bound <paramref name="action"/> themselves.</summary>
     public static bool IsOwn(ControlAction action) => Own.ContainsKey(action);
 
