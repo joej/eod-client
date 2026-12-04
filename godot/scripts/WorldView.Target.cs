@@ -192,6 +192,9 @@ public partial class WorldView
             return;
         _target = 0;
         GD.Print($"[target] #{id} removed by the server: target cleared");
+        // Retail also stops attacking (daoc-re's targeting note): the client's own stop, 0x74's second byte 1.
+        if (_attacking)
+            _ = SendAttack(false, byPlayer: false);
     }
 
     // Every removal also clears it as the "last" (secondary) object (remove-object note).

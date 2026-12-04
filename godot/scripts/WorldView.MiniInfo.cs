@@ -272,7 +272,7 @@ public partial class WorldView
 
     private void UseSelected(byte type)
     {
-        if (_session is null || _miniSlot is not byte slot)
+        if (_session is null || _miniSlot is not byte slot || RepeatedUse($"item.{slot}.{type}"))
             return;
         GD.Print($"[world] using slot {slot}, use type {type}");
         _ = _session.UseSlotAsync(slot, type);

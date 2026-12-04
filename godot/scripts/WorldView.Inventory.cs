@@ -189,7 +189,7 @@ public partial class WorldView
 
     private void UseInventorySlot(byte slot)
     {
-        if (_session is null || _bridge.Inventory[slot] is null)
+        if (_session is null || _bridge.Inventory[slot] is null || RepeatedUse($"item.{slot}.0"))
             return;
         GD.Print($"[world] using slot {slot}");
         _ = _session.UseSlotAsync(slot);

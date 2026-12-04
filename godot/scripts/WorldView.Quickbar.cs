@@ -138,6 +138,17 @@ public partial class WorldView
     // "cmd:<text>" (a command or a line to say), "macro:<name>" (a macro: its text runs as if typed).
     private (string Key, long Ms) _lastSlotUse = ("", 0);
 
+    // Retail ignores a second use of the same thing within 250 ms (daoc-re RE/97, the UI note): quickbar slots, inventory
+    // double-clicks and the item window's use entries alike. True when this use should be dropped.
+    private bool RepeatedUse(string key)
+    {
+        long now = System.Environment.TickCount64;
+        if (_lastSlotUse.Key == key && now - _lastSlotUse.Ms < 250)
+            return true;
+        _lastSlotUse = (key, now);
+        return false;
+    }
+
     private void UseQuickbarEntry(string entry)
     {
         if (_session is null || entry.Length == 0)
