@@ -318,6 +318,11 @@ audit: | $(TOOL)
 	$(MPK) blockuse "$(CLIENT)" --known tools/audit-known.txt --out $(AUDIT)/1-nif-blocks.md --tsv $(AUDIT)/1-nif-blocks-unused.tsv --extra $(AUDIT)/2-nif-extra.md | grep -E 'UNEXPLAINED|NIFs'
 	$(MPK) modelloss --index $(INDEX) --library $(LIB) --known tools/audit-known.txt --out $(AUDIT)/4-model-loss.md | grep -E 'UNEXPLAINED|models'
 
+# audit-runtime: the client offline in every zone with --fallbacks (about two hours; opens the client window per zone).
+.PHONY: audit-runtime
+audit-runtime:
+	tools/audit-runtime.sh
+
 # --- usage: install files a full conversion never opens ----------------------------------------------
 # Converts everything again into a scratch library and zones folder with every read logged (DAOC_FILE_LOG,
 # InstallFiles), then lists the install against the log: what is never opened, grouped, each group either
