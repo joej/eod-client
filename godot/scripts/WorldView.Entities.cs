@@ -974,11 +974,12 @@ public partial class WorldView
                        ?? GroundRay(new Vector3(at.X, top + 80f, at.Z), new Vector3(at.X, top - 40f, at.Z), TerrainLayer);
             if (y is null)
                 continue;   // nothing loaded under it yet: probe again next frame
-            // Over water (a water surface above the ground): it swims, as creatures the server didn't flag do (water snakes
-            // and eels were pulled 25 m down to the riverbed, 2026-11-10). Its own height, kept between the bed and the surface.
+            // Over water: retail raises the ground to the water level − 40 units for an entity not flagged underwater or diving
+            // (daoc-re's delve-and-movement note), so unflagged water snakes and eels stay just under the surface instead of
+            // on the riverbed (they were pulled 25 m down, 2026-11-10).
             if (GroundRay(new Vector3(at.X, top + 40f, at.Z), new Vector3(at.X, y.Value, at.Z), WaterLayer) is float water
                 && water > y.Value)
-                y = Mathf.Clamp(e.ServerY, y.Value, water);
+                y = Mathf.Max(y.Value, water - 40 * RegionMetresPerUnit);
             if (float.IsNaN(e.ProbedAt.X) && Mathf.Abs(y.Value - e.ServerY) > 1f)
                 GD.Print($"[entity] \"{e.Name}\" stood on the ground: {(y.Value - e.ServerY) / RegionMetresPerUnit:+0;-0} units from the server's height");
             (e.GroundY, e.ProbedAt) = (y, new Vector3(at.X, e.ServerY, at.Z));
