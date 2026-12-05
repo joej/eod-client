@@ -567,7 +567,10 @@ public partial class WorldView
             && ModelTexturing.LoadGlb(path, out int t, textureDirs) is Node3D m)
         {
             if (parts.Fix is { } fix)
+            {
                 ModelTexturing.ApplyDungeonFix(m, fix);
+                m.SetMeta(MaterialAnims.AllTracksMeta, true);   // a dungeon room: every track runs (MaterialAnims)
+            }
             NifParticles.AddFireLight(m);   // a fire among the zone's objects lights its surroundings (Modern particles)
             Billboards.AddGlowLights(m);   // sconce and lamp glows light the wall round them (Modern particles)
             parts.TexturedModels += t > 0 ? 1 : 0;

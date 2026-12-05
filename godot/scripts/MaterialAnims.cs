@@ -8,7 +8,8 @@
 // Scenery runs on one clock for every copy (they share their materials); an effect starts its own clock when it is shown
 // (Restart, with its rate) and gets its own copies of the materials it animates.
 // As retail: on scenery only the tracks under an "anim…" node run, the rest stay at rest; an effect runs all of its own
-// (daoc-re's trail/distbld note, 2026-11-30). A part hidden in the file and shown by its visibility controller starts hidden.
+// (daoc-re's trail/distbld note, 2026-11-30, for fixtures). A dungeon's rooms (dungeon.place, not fixtures) run all of
+// theirs until that's known for them (ours: Volcanus's lava and the sewers' water keep flowing; asked of daoc-re). A part hidden in the file and shown by its visibility controller starts hidden.
 // Ours: ambient and specular colour tracks and texture rotation aren't drawn; an opaque material's alpha has no effect.
 
 using System.Text.Json;
@@ -19,6 +20,9 @@ namespace EodClient;
 public static class MaterialAnims
 {
     public const string Group = "material_anim";
+
+    /// <summary>Meta on a model whose tracks all run as scenery (a dungeon room), not only its anim… ones.</summary>
+    public const string AllTracksMeta = "material_all_tracks";
 
     private sealed record Track(string Node, string Kind, int Target, float[] Times, float[][] Values, int Cycle, float Start, float Stop,
         bool InAnim, bool RestHidden)
@@ -121,7 +125,7 @@ public static class MaterialAnims
                 ? (float)(now - model.GetMeta("anim_born").AsDouble()) * (float)model.GetMeta("anim_rate").AsDouble()
                 : (float)now;
             Track[] tracks = Models[i];
-            bool effect = model.HasMeta("anim_born");
+            bool effect = model.HasMeta("anim_born") || model.HasMeta(AllTracksMeta);
             if (!Meshes.TryGetValue(model, out MeshInstance3D?[]? meshes))
             {
                 meshes = tracks.Select(tr => model.FindChild(tr.Node, true, false) as MeshInstance3D).ToArray();
