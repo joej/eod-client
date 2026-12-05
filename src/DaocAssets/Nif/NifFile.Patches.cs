@@ -156,12 +156,8 @@ public static partial class NifFile
             throw new NifFormatException("No geometry in the model or its patches.");
         // The base model's doors come along: its meshes keep their mover tags (KoboldRoom01 and InconnuRoom03, patched,
         // lost every door without these). A patch's own donated parts don't move (ours).
-        return new NifModel
-        {
-            Version = model.Version, Meshes = meshes, Joints = model.Joints, NodeWorlds = model.NodeWorlds,
-            Doors = model.Doors, Movers = model.Movers, Animations = model.Animations, MaterialAnims = model.MaterialAnims,
-            Billboards = model.Billboards,
-        };
+        // Everything else (particles included) as the base model has it.
+        return model with { Meshes = meshes };
     }
 
     private sealed record Donor(Tree Tree, int Node, string Name, int Patch);

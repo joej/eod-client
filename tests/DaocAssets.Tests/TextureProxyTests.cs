@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using DaocAssets.Library;
+using DaocAssets.Nif;
 
 namespace DaocAssets.Tests;
 
@@ -44,4 +45,23 @@ public sealed class TextureProxyTests
     [LiveFact("live-mpk/dat012.mpk")]
     public void AZoneWithoutOneRenamesNothing() =>
         Assert.Equal(0, TextureProxy.FromZoneArchive(Path.Combine(AppContext.BaseDirectory, "live-mpk/dat012.mpk")).Count);
+
+    [Fact]
+    public void AProxiedDungeonPieceKeepsEverythingButItsTextureNames()
+    {
+        // Zones 060, 079 and 423: the renamed copy once lost its animations, particles and billboards (a hand-made copy).
+        var model = new NifModel
+        {
+            Version = new NifVersion(4, 2, 2, 0),
+            Meshes = [new NifMesh { Name = "m", Vertices = [], Triangles = [], TextureFile = "dstonewall04.dds" }],
+            Animations = [new NifAnimation(NifAnimation.All, 1, 8000)],
+            Particles = [new NifParticleSystem { Name = "fire", Emitter = System.Numerics.Matrix4x4.Identity, Texture = "dstonewall04.dds" }],
+            Billboards = [new NifBillboard("bb", 0, System.Numerics.Matrix4x4.Identity)],
+        };
+        NifModel renamed = AssetLibrary.Renamed(model, TextureProxy.Parse("dstonewall04,dstonewall03,0\n"));
+        Assert.Equal("dstonewall03.dds", renamed.Meshes[0].TextureFile);
+        Assert.Equal("dstonewall03.dds", renamed.Particles[0].Texture);
+        Assert.Same(model.Animations, renamed.Animations);
+        Assert.Same(model.Billboards, renamed.Billboards);
+    }
 }

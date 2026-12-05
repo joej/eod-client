@@ -174,7 +174,7 @@ public enum SurfaceAlpha
 }
 
 /// <summary>A whole NIF file reduced to its static meshes.</summary>
-public sealed class NifModel
+public sealed record NifModel
 {
     public required NifVersion Version { get; init; }
     public required IReadOnlyList<NifMesh> Meshes { get; init; }

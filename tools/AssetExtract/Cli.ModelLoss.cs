@@ -5,6 +5,7 @@
 
 using DaocAssets.Library;
 using DaocAssets.Nif;
+using System.Numerics;
 using SharpGLTF.Schema2;
 
 internal static partial class Cli
@@ -60,7 +61,7 @@ internal static partial class Cli
             var issues = new List<string>();
             if (glbTris != nifTris) issues.Add($"drawn triangles {nifTris} → {glbTris}");
             if (glbVolumeTris != nifVolumeTris) issues.Add($"volume triangles {nifVolumeTris} → {glbVolumeTris}");
-            if (glbAnims < nifAnims) issues.Add($"animations {nifAnims} → {glbAnims}");
+            if (glbAnims < nifAnims) issues.Add($"animations {nifAnims} → {glbAnims} ({AnimationCause(model)})");
             if (model.Meshes.Any(m => !m.Helper && m.TextureMissing)) issues.Add($"{model.Meshes.Count(m => !m.Helper && m.TextureMissing)} mesh(es) with a texture slot but no name");
             foreach (string t in model.Meshes.Where(m => !m.Helper)
                 .SelectMany(m => new[] { m.TextureFile, m.DarkTextureFile, m.DetailTextureFile, m.DecalTextureFile, m.GlowTextureFile })
@@ -90,5 +91,25 @@ internal static partial class Cli
         Console.WriteLine($"{checkedModels} models, {rows.Count} with a difference, {missingTextures.Count} missing textures -> {Path.GetFullPath(outPath)}");
         Console.WriteLine($"UNEXPLAINED model differences {unexplained}");
         return 0;
+    }
+
+    // Why a model's animations may be missing, from its NIF: the skinned path (bones; it writes only .kfa clips), and how
+    // many of the moving nodes outside doors really move (a key that differs from the first) against tracks of one value.
+    private static string AnimationCause(NifModel model)
+    {
+        var outside = model.Movers.Where(m => m.Door.Length == 0 && !m.Still).ToList();
+        int moving = outside.Count(Moves);
+        // The moving nodes that carry a drawn mesh (a mesh's Mover is the nearest moving node above it).
+        var carried = model.Meshes.Where(m => !m.Helper && m.Mover >= 0).Select(m => model.Movers[m.Mover]).ToHashSet();
+        int drawn = outside.Count(m => Moves(m) && carried.Contains(m));
+        string what = moving == 0 ? $"{outside.Count} nodes, none moves"
+            : $"{moving} of {outside.Count} nodes move, {outside.Where(Moves).Max(m => m.Length):0.##} s, " +
+              (drawn > 0 ? $"{drawn} carry drawn meshes" : model.Particles.Count > 0 ? "no drawn mesh, particles" : "no drawn mesh");
+        return (model.Joints.Count > 0 ? "skinned path; " : "") + what;
+
+        static bool Moves(NifMover m) =>
+            m.Keys.Rotations.Any(k => Quaternion.Dot(k.Value, m.Keys.Rotations[0].Value) is < 0.99999f and > -0.99999f)
+            || m.Keys.Translations.Any(k => Vector3.DistanceSquared(k.Value, m.Keys.Translations[0].Value) > 1e-4f)
+            || m.Keys.Scales.Any(k => MathF.Abs(k.Value - m.Keys.Scales[0].Value) > 1e-4f);
     }
 }

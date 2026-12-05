@@ -157,9 +157,8 @@ internal sealed class CataConverter : IDisposable
                 if (variants[v] is not { } part) continue;
                 if (load(part) is not { } model) { missing(part.Nif); continue; }
                 if (slot == 7)
-                    model = new NifModel
+                    model = model with
                     {
-                        Version = model.Version, Joints = model.Joints,
                         Meshes = model.Meshes.Select(m => m.UvSets is { Length: > 1 } uv
                             ? m with { TexCoords = uv[1], ExtraTexCoords = uv.Length > 2 ? [uv[0], uv[2]] : [uv[0]] } : m).ToList(),
                     };

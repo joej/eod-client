@@ -335,19 +335,16 @@ public sealed class AssetLibrary
     internal static NifModel Renamed(NifModel model, TextureProxy proxy)
     {
         string? R(string? t) => string.IsNullOrEmpty(t) ? t : proxy.Apply(t);
-        return new NifModel
+        // Everything else kept as it is (a hand copy here once lost doors, then animations, particles and billboards in
+        // 060, 079 and 423); particle textures are renamed too.
+        return model with
         {
-            Version = model.Version,
             Meshes = model.Meshes.Select(m => m with
             {
                 TextureFile = R(m.TextureFile), DarkTextureFile = R(m.DarkTextureFile), DetailTextureFile = R(m.DetailTextureFile),
                 DecalTextureFile = R(m.DecalTextureFile), GlowTextureFile = R(m.GlowTextureFile),
             }).ToList(),
-            Joints = model.Joints,
-            NodeWorlds = model.NodeWorlds,
-            // A swapped dungeon piece's doors move as the original's (060, 079, 423 lost every door without these).
-            Doors = model.Doors,
-            Movers = model.Movers,
+            Particles = model.Particles.Select(p => p with { Texture = R(p.Texture) }).ToList(),
         };
     }
 
