@@ -67,7 +67,7 @@ public partial class WorldView
         _invFigure = PageLabel(figure, s, new Vector2(4, 70), new Vector2(98, 40), 9, align: HorizontalAlignment.Center, colour: caption);
         _invFigure.AutowrapMode = TextServer.AutowrapMode.WordSmart;
 
-        var labels = new List<(Vector2 At, string Text, HorizontalAlignment Align)>();
+        var labels = new List<(Vector2 At, float Width, string Text, HorizontalAlignment Align)>();
         foreach ((byte slot, int x, int y, bool big, string label) in DollSlots)
         {
             int size = big ? 32 : 14;
@@ -83,7 +83,11 @@ public partial class WorldView
                 (_, false, > 150) => (new Vector2(x + size - 50, y + size), HorizontalAlignment.Right),
                 _ => (new Vector2(x + size / 2 - 25, y + size), HorizontalAlignment.Center),
             };
-            labels.Add((at, label, align));
+            // A centred label narrowed to stay inside the page (the side columns' big slots sit 7 pixels from its edges).
+            float half = Mathf.Min(25, Mathf.Min(x + size / 2f, 192 - (x + size / 2f)));
+            if (align == HorizontalAlignment.Center)
+                at.X = x + size / 2f - half;
+            labels.Add((at, align == HorizontalAlignment.Center ? 2 * half : 50, label, align));
         }
 
         // The backpack: 8 rows of 17 pixels, an icon and the item's name.
@@ -107,8 +111,8 @@ public partial class WorldView
             _bagButtons.Add(button);
         }
         // The labels last, over the frames and rows (the art's labels touch the frame below them).
-        foreach ((Vector2 at, string text, HorizontalAlignment align) in labels)
-            PageLabel(p, s, at, new Vector2(50, 8), 6, text, align, caption);
+        foreach ((Vector2 at, float width, string text, HorizontalAlignment align) in labels)
+            PageLabel(p, s, at, new Vector2(width, 8), 6, text, align, caption);
         _invMoney = PageLabel(p, s, new Vector2(8, 386), new Vector2(176, 12), 9);
         _invWeight = PageLabel(p, s, new Vector2(8, 399), new Vector2(176, 12), 9, colour: caption);
         ShowBag(_bag);

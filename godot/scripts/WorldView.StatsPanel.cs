@@ -33,7 +33,9 @@ public partial class WorldView
     private HudWindow? _statsPanel;
     private readonly List<Button> _statsTabButtons = [];
     private readonly List<Control> _statsPages = [];
-    private int _statsPage;
+    // Retail opens the character window at the start, on its inventory page: default.ini's Stats= saves page 1 (our order
+    // matches the menu bar: ATTRIB., INV., ...), and the owner's retail screen shows the paper doll open (2026-12-02).
+    private int _statsPage = StatsInventory;
     private bool _statsDirty = true;
     private double _statsAt;
     private StatsUpdate? _stats, _resists;
@@ -54,9 +56,10 @@ public partial class WorldView
         float s = UiScale;
         _statsTabButtons.Clear();
         _statsPages.Clear();
+        bool shown = _statsPanel?.Visible ?? true;   // open at the start; a rebuild (interface size) keeps it as it was
         _statsPanel = new HudWindow("stats", new Vector2(192, 448), s, screen => new Vector2(screen.X - 192, 0))
         {
-            DragAnywhere = true, Visible = false,
+            DragAnywhere = true, Visible = shown,
         };
         for (int t = 0; t < StatsTabs.Length; t++)
         {
