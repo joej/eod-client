@@ -271,7 +271,7 @@ public sealed class AssetLibrary
             // The particle systems beside the glb (NifParticleJson), or no such file.
             string particlesPath = NifParticleJson.PathFor(glbPath);
             if (model.Particles.Count > 0)
-                WriteAtomically(particlesPath, tmp => File.WriteAllText(tmp, NifParticleJson.ToJson(model.Particles)));
+                WriteAtomically(particlesPath, tmp => File.WriteAllText(tmp, NifParticleJson.ToJson(model.Particles, GltfExporter.MoverNodeNames(model))));
             else if (File.Exists(particlesPath))
                 File.Delete(particlesPath);
             // Its material animations beside it (NifMaterialAnimJson), or no such file.

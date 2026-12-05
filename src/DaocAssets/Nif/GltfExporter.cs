@@ -97,6 +97,13 @@ public static class GltfExporter
                 : scene.AddRigidMesh(BuildMesh(mesh, nifSpace: false), mover.CreateNode(node)))
                 .WithName(node);
         }
+        // A moving node that only particles ride on (an effect's orbiting sparks): in the scene anyway, with its motion, for
+        // the client to hang the particles on. One whose meshes already brought its tree in isn't added twice.
+        var inScene = new HashSet<NodeBuilder>(model.Meshes.Where(m => m.Mover >= 0 && m.Mover < movers.Length && (!m.Helper || m.Collision || m.Climb != 0))
+            .Select(m => movers[m.Mover].Root));
+        foreach (NifParticleSystem p in model.Particles)
+            if (p.Mover >= 0 && p.Mover < movers.Length && inScene.Add(movers[p.Mover].Root))
+                scene.AddNode(movers[p.Mover].Root);
         return scene;
     }
 
@@ -149,6 +156,24 @@ public static class GltfExporter
     /// <summary>The glTF node name of a mesh with material animations: its usual name, "-anim", its block ("mesh12").</summary>
     public static string AnimatedNodeName(NifMesh mesh) => NodeName(mesh) + "-anim-" + mesh.Name;
 
+    /// <summary>Each mover's glTF node name (<see cref="NifModel.Movers"/> order): "&lt;door&gt;__&lt;node&gt;", or "all__&lt;node&gt;"
+    /// outside doors; a repeat gets "#2", "#3". A particle system riding on a mover names it (NifParticleJson).</summary>
+    public static string[] MoverNodeNames(NifModel model)
+    {
+        var used = new HashSet<string>(StringComparer.Ordinal);
+        var names = new string[model.Movers.Count];
+        for (int i = 0; i < names.Length; i++)
+        {
+            NifMover m = model.Movers[i];
+            string group = m.Door.Length > 0 ? m.Door : NifAnimation.All;
+            string name = group + DoorPartSeparator + m.Node;
+            for (int k = 2; !used.Add(name); k++)
+                name = $"{group}{DoorPartSeparator}{m.Node}#{k}";
+            names[i] = name;
+        }
+        return names;
+    }
+
     /// <summary>The separator in a door part's node name: "door001__door" (the door, then the moving NIF node).</summary>
     public const string DoorPartSeparator = "__";
 
@@ -162,19 +187,14 @@ public static class GltfExporter
         if (model.Movers.Count == 0)
             return [];
         Matrix4x4.Invert(NifToGltf, out Matrix4x4 toNif);
-        var used = new HashSet<string>(StringComparer.Ordinal);
         // A door whose parts are all still (no keyframes) gets no animation: its part node alone names it.
         var moving = new HashSet<string>(model.Movers.Where(m => m.Door.Length > 0 && !m.Still).Select(m => m.Door), StringComparer.Ordinal);
+        string[] names = MoverNodeNames(model);
         var nodes = new NodeBuilder[model.Movers.Count];
         for (int i = 0; i < nodes.Length; i++)
         {
             NifMover m = model.Movers[i];
-            // A door's part, or (outside doors) a moving node of the model's own animations.
-            string group = m.Door.Length > 0 ? m.Door : NifAnimation.All;
-            string name = group + DoorPartSeparator + m.Node;
-            for (int k = 2; !used.Add(name); k++)
-                name = $"{group}{DoorPartSeparator}{m.Node}#{k}";
-            var node = new NodeBuilder(name);
+            var node = new NodeBuilder(names[i]);
             if (m.Door.Length > 0)
             {
                 if (!moving.Contains(m.Door))

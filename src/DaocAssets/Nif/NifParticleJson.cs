@@ -15,8 +15,9 @@ public static class NifParticleJson
     /// <summary>The file name beside a model's .glb.</summary>
     public static string PathFor(string glbPath) => Path.ChangeExtension(glbPath, null) + ".particles.json";
 
-    /// <summary>The systems as JSON text, in the glTF frame.</summary>
-    public static string ToJson(IReadOnlyList<NifParticleSystem> systems)
+    /// <summary>The systems as JSON text, in the glTF frame. <paramref name="movers"/> (GltfExporter.MoverNodeNames) names
+    /// the moving node a system rides on ("mover"; its emitter is in the model's frame, which is that node's at rest).</summary>
+    public static string ToJson(IReadOnlyList<NifParticleSystem> systems, IReadOnlyList<string>? movers = null)
     {
         Matrix4x4 a = GltfExporter.NifToGltfMatrix;
         Matrix4x4.Invert(a, out Matrix4x4 toNif);
@@ -33,6 +34,7 @@ public static class NifParticleJson
             var o = new Dictionary<string, object?>
             {
                 ["name"] = s.Name,
+                ["mover"] = movers is not null && s.Mover >= 0 && s.Mover < movers.Count ? movers[s.Mover] : null,
                 ["emitter"] = new[] { e.M11, e.M12, e.M13, e.M21, e.M22, e.M23, e.M31, e.M32, e.M33, e.M41, e.M42, e.M43 },
                 ["texture"] = s.Texture,
                 ["alpha_flags"] = s.AlphaFlags,

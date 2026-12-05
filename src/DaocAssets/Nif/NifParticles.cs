@@ -58,6 +58,12 @@ public sealed record NifParticleSystem
     /// <summary>When the system is shown: the visibility keys of the NiVisController on it or its nearest animated parent
     /// (an effect's later bursts are hidden shapes shown partway in), or null: always.</summary>
     public NifVisibility? Visibility { get; init; }
+    /// <summary>The moving node it rides on (an index into <see cref="NifModel.Movers"/>: the nearest above its particle
+    /// shape, else above its emitter), or -1. Its particles then follow that node's animation (ours, when only the emitter
+    /// moves: retail leaves the particles already born where they are).</summary>
+    public int Mover { get; init; } = -1;
+    internal int ShapeBlock { get; init; } = -1;
+    internal int EmitterBlock { get; init; } = -1;
 }
 
 /// <summary>A NiVisController's keys (time in seconds, shown or not) and its controller's span and flags.</summary>
@@ -114,7 +120,7 @@ internal static class NifParticleReader
     /// <summary>A particle shape found in the tree: where it is, its first controller, whether it or a parent is hidden,
     /// the first visibility controller on it or a parent (-1 none), and what it draws with.</summary>
     internal sealed record Shape(string Name, Matrix4x4 World, int Controller, bool Hidden, string? Texture, ushort AlphaFlags,
-        int VisController = -1);
+        int VisController = -1, int Block = -1);
 
     internal static bool IsParticleShape(string type) =>
         type is "NiParticles" or "NiAutoNormalParticles" or "NiRotatingParticles" or "NiParticleMeshes";
@@ -313,7 +319,7 @@ internal static class NifParticleReader
                 EmitRate = ctl.EmitRate, Lifetime = ctl.Lifetime, LifetimeRandom = ctl.LifetimeRandom,
                 StartRandom = ctl.StartRandom, MaxParticles = ctl.Particles, EmitStart = ctl.EmitStart, EmitStop = ctl.EmitStop,
                 StartTime = ctl.StartTime, StopTime = ctl.StopTime, ControllerFlags = ctl.Flags, EmitFlags = ctl.EmitFlags,
-                Modifiers = mods, Visibility = vis,
+                Modifiers = mods, Visibility = vis, ShapeBlock = s.Block, EmitterBlock = ctl.Emitter,
             });
         }
         return systems;

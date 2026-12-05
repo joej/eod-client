@@ -383,6 +383,7 @@ public static partial class NifFile
         if (meshes.Count == 0 && particles.Count == 0)
             throw new NifFormatException("No NiTriShapeData geometry found in NIF.");
 
+        particles = WithMovers(particles, doors, i => i >= 0 && i < blocks.Length ? blocks[i].Children : []);
         return new NifModel { Version = version, Meshes = meshes, NodeWorlds = NodeWorlds4x(blocks), Particles = particles,
             Joints = skeleton is not null && meshes.Any(m => m.SkinJoints is { Length: > 0 }) ? skeleton.Joints : [],
             Doors = doors.Doors, Movers = doors.Movers, Animations = doors.Animations, MaterialAnims = materialAnims,

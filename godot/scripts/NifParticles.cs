@@ -14,6 +14,8 @@
 // The mapping of the controller's fields and of the odd blends follows the Offline DAoC / DAoC Sandbox client (GPL-3.0,
 // nif_particles.gd), as do the pool cap and the degrees in NiParticleRotation.
 //
+// A system whose particle shape or emitter sits under a moving node rides on that node's animation (all its particles
+// move with it; ours when only the emitter moves, where retail leaves the ones already born behind).
 // Ours (not traced): unlit cards; the bomb modifier and mesh particles are not drawn; play-once (clamped) systems loop
 // like the rest; systems end at 2048 units from the camera (the client's effect cull distance, RE/82).
 //
@@ -63,7 +65,11 @@ public static class NifParticles
             foreach (JsonElement s in doc.RootElement.GetProperty("systems").EnumerateArray())
                 if (Build(s, textureDirs, fire) is GpuParticles3D p)
                 {
-                    model.AddChild(p);
+                    // On the moving node it rides on, when it has one (an effect's orbiting sparks): that node is the model's
+                    // frame at rest, so the emitter's placement stays as it is.
+                    Node parent = s.TryGetProperty("mover", out JsonElement mv) && mv.ValueKind == JsonValueKind.String
+                        && model.FindChild(mv.GetString()!.ValidateNodeName(), true, false) is Node3D carrier ? carrier : model;
+                    parent.AddChild(p);
                     added++;
                 }
             if (fire.Count > 0)

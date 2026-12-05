@@ -79,7 +79,7 @@ public static partial class NifFile
             {
                 NifUse.Mark(i, "particles");
                 (string? texture, ushort alpha) = Look(i);
-                shapes.Add(new NifParticleReader.Shape(blocks[i].Name, w, blocks[i].Controller, Hidden(i), texture, alpha, Vis(i)));
+                shapes.Add(new NifParticleReader.Shape(blocks[i].Name, w, blocks[i].Controller, Hidden(i), texture, alpha, Vis(i), i));
             }
 
         // A mesh particle's card: the shape's geometry spans, its texture and blend.
@@ -191,7 +191,7 @@ public static partial class NifFile
             {
                 NifUse.Mark(i, "particles");
                 (string? texture, ushort alpha) = Look(i);
-                shapes.Add(new NifParticleReader.Shape(b.Name, w, b.Controller, Hidden(i), texture, alpha, Vis(i)));
+                shapes.Add(new NifParticleReader.Shape(b.Name, w, b.Controller, Hidden(i), texture, alpha, Vis(i), i));
             }
         var seenMesh = new HashSet<int>();
         NifParticleMeshLook? MeshLook(int i)
@@ -214,5 +214,30 @@ public static partial class NifFile
             return null;
         }
         return NifParticleReader.Assemble(shapes, Raw, Next, i => world.TryGetValue(i, out Matrix4x4 m) ? m : null, MeshLook);
+    }
+
+    // Each system's moving node: the nearest mover at or above its particle shape, else at or above its emitter.
+    private static List<NifParticleSystem> WithMovers(List<NifParticleSystem> systems, DoorScan doors, Func<int, int[]> children)
+    {
+        if (systems.Count == 0 || doors.MoverOf.Count == 0)
+            return systems;
+        var parent = new Dictionary<int, int>();
+        // Parents of every block reachable from a mover (a mover's subtree is where its riders are).
+        var todo = new Stack<int>(doors.MoverOf.Keys);
+        while (todo.Count > 0)
+        {
+            int n = todo.Pop();
+            foreach (int c in children(n))
+                if (c >= 0 && parent.TryAdd(c, n))
+                    todo.Push(c);
+        }
+        int At(int block)
+        {
+            for (int n = block, guard = 0; n >= 0 && guard++ < 256; n = parent.GetValueOrDefault(n, -1))
+                if (doors.MoverOf.TryGetValue(n, out int m))
+                    return m;
+            return -1;
+        }
+        return systems.Select(s => s with { Mover = At(s.ShapeBlock) is >= 0 and var m ? m : At(s.EmitterBlock) }).ToList();
     }
 }

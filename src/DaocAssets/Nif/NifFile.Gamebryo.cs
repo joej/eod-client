@@ -62,7 +62,8 @@ public static partial class NifFile
         var b = new Gb10Builder(blocks) { Movers = doors.MoverOf };
         foreach (int root in g.Roots.Length > 0 ? g.Roots : [0])
             b.Walk(root, -1, Matrix4x4.Identity, helper: false, alpha: -1, stencil: -1);
-        List<NifParticleSystem> particles = ParticlesGamebryo(g);
+        List<NifParticleSystem> particles = WithMovers(ParticlesGamebryo(g), doors,
+            i => i >= 0 && i < blocks.Length && blocks[i] is { } x ? x.Children : []);
         if (b.Meshes.Count == 0 && particles.Count == 0)
             throw new NifFormatException("10.1 NIF has no geometry.");
         // A skeleton only when something is skinned to it: a static 10.1 object exports as baked
