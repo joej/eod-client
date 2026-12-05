@@ -7,3 +7,4 @@ block	* @ figures/fig#/fig#.mpk:*_skeleton.nif	Catacombs skeleton files: read by
 block	* @ frontiers/nifs/*_hookpoints*	keep hookpoint marker files: read by the keep converter (NifNodes)
 loss	dr_act#_mid_demon*.glb : animations*	its only tracks are single-key particle emitters (nothing moves)
 loss	* : animations*none moves)	every keyed node holds one value (a single key, or keys that never differ): nothing visible moves
+loss	* : animations*nothing visible rides on them)	the moving nodes carry no drawn mesh and no particle system (hidden coronas with no visibility controller, a helix guide): nothing visible moves

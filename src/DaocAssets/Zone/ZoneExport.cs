@@ -141,8 +141,11 @@ public static class ZoneExport
             // A piece renamed by the dungeon's own tables is stored in its scope, and a piece whose zones/Dnifs copy isn't
             // the install-wide one in models/dnifs/; the Makefile's per-model steps (mpk model, no view) make neither: this
             // step remakes them, so a converter change reaches them too.
-            if (dungeon && r.GlbPath is not null
-                && (library.ManifestName(r.GlbPath).StartsWith(scoped, StringComparison.OrdinalIgnoreCase) || library.OpensOtherCopy(nif)))
+            // The same for a zone view's own copies (the tutorial's, whose Tutorial/zones/nifs file differs): tutorial/
+            // Nblacksmith kept a glb from 2026-11-25 through two converter changes.
+            if (r.GlbPath is not null
+                && ((dungeon && (library.ManifestName(r.GlbPath).StartsWith(scoped, StringComparison.OrdinalIgnoreCase) || library.OpensOtherCopy(nif)))
+                    || (!dungeon && library.Scope is { } own && library.ManifestName(r.GlbPath).StartsWith(own + "/", StringComparison.OrdinalIgnoreCase))))
                 r = library.GetModel(nif, reconvert: true);
             if (r.Origin == AssetOrigin.Failed)
             {

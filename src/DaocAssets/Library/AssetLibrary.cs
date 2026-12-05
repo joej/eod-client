@@ -100,6 +100,9 @@ public sealed class AssetLibrary
     /// <summary>True when this view opens a different copy of <paramref name="nifName"/> than the install-wide lookup
     /// (a dungeon piece whose zones/Dnifs file isn't the one listed first): the Makefile's per-model step, which has no
     /// view, doesn't make it, so the zone step remakes it.</summary>
+    /// <summary>The scope this view stores its own copies in ("tutorial", "zone026", ...), or null for the shared view.</summary>
+    public string? Scope => _scope;
+
     public bool OpensOtherCopy(string nifName)
     {
         string name = _modelProxy?.Apply(nifName) ?? nifName;

@@ -32,14 +32,17 @@ internal static partial class Cli
             if (rel.StartsWith("trails", StringComparison.Ordinal))
                 continue;
             string nif = Path.GetFileNameWithoutExtension(glb) + ".nif";
-            byte[]? bytes = index.Read(nif);
+            // A glb in a scope's folder was converted from that scope's copy of the NIF (items/PScogship is the items folder's
+            // ship, not the zones' one of the same name).
+            string[]? folders = ScopeFolders(rel);
+            byte[]? bytes = index.Read(nif, folders);
             if (bytes is null)
             {
                 noNif++;   // figures, effects and other models named differently from their NIF
                 continue;
             }
             NifModel model;
-            try { model = NifFile.Read(bytes, index.ReadPatches(nif, null)); }
+            try { model = NifFile.Read(bytes, index.ReadPatches(nif, folders)); }
             catch (Exception e) when (e is NifFormatException or InvalidOperationException) { rows.Add($"| {rel} | NIF unreadable now: {e.Message} |"); continue; }
             ModelRoot root;
             try { root = ModelRoot.Load(glb); }
@@ -93,6 +96,22 @@ internal static partial class Cli
         return 0;
     }
 
+    // The install folders a library subfolder's models come from (AssetLibrary.Scoped / ZoneScoped), or null for the root.
+    private static string[]? ScopeFolders(string relativeGlb)
+    {
+        int slash = relativeGlb.IndexOfAny(['/', '\\']);
+        if (slash < 0)
+            return null;
+        string scope = relativeGlb[..slash];
+        return scope switch
+        {
+            "items" => ItemFolders, "effects" => EffectFolders, "figures" => FigureFolders, "keeps" or "frontiers" => KeepFolders,
+            "tutorial" => ["tutorial/"], "dnifs" => ["zones/dnifs/"],
+            _ when scope.StartsWith("zone", StringComparison.Ordinal) => [$"zones/{scope}/"],
+            _ => null,
+        };
+    }
+
     // Why a model's animations may be missing, from its NIF: the skinned path (bones; it writes only .kfa clips), and how
     // many of the moving nodes outside doors really move (a key that differs from the first) against tracks of one value.
     private static string AnimationCause(NifModel model)
@@ -102,9 +121,12 @@ internal static partial class Cli
         // The moving nodes that carry a drawn mesh (a mesh's Mover is the nearest moving node above it).
         var carried = model.Meshes.Where(m => !m.Helper && m.Mover >= 0).Select(m => model.Movers[m.Mover]).ToHashSet();
         int drawn = outside.Count(m => Moves(m) && carried.Contains(m));
+        var ridden = model.Particles.Where(p => p.Mover >= 0 && p.Mover < model.Movers.Count).Select(p => model.Movers[p.Mover]).ToHashSet();
+        bool particles = outside.Any(m => Moves(m) && ridden.Contains(m));
         string what = moving == 0 ? $"{outside.Count} nodes, none moves"
-            : $"{moving} of {outside.Count} nodes move, {outside.Where(Moves).Max(m => m.Length):0.##} s, " +
-              (drawn > 0 ? $"{drawn} carry drawn meshes" : model.Particles.Count > 0 ? "no drawn mesh, particles" : "no drawn mesh");
+            : $"{moving} of {outside.Count} nodes move ({string.Join(", ", outside.Where(Moves).Select(m => m.Node).Take(4))}), " +
+              $"{outside.Where(Moves).Max(m => m.Length):0.##} s, " +
+              (drawn > 0 ? $"{drawn} carry drawn meshes" : particles ? "particles ride on them" : "nothing visible rides on them");
         return (model.Joints.Count > 0 ? "skinned path; " : "") + what;
 
         static bool Moves(NifMover m) =>
