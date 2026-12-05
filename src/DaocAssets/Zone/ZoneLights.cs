@@ -3,9 +3,15 @@
 // A zone's fixed coloured lights: torches, fires, lamps (daoc-re RE/69). Each zone's lights.csv (csv archive first,
 // ZoneArchive) lists "x, y, z, type" in zone units; type -1 is skipped. The type is a row of the install's
 // zones/textures/LIGHTDEF.CSV: two header lines, then "id, name, r, g, b, c5, range, c7" ("9,fire-light,255,100,0,
-// 10,256,1"); the range is 256, 512 (BIG…) or 1024 (GIANT…) units, 256 when empty or 0. c7 set = attenuation 1/(d/r)^2,
-// else 1/(d/r) (RE/82); every row of the install's file has it set, so only the quadratic one is carried. c5 (always
-// 10) isn't known. The client makes one light per row as the area loads; they are night lamps, lit 17:00-7:00.
+// 10,256,1"); the range is 256, 512 (BIG…) or 1024 (GIANT…) units, 256 when below 1. c7 set = attenuation 1/(d/r)^2,
+// else 1/(d/r) (RE/82; daoc-re's lightdef note 2026-12-05); every row of every file has it set, so only the quadratic
+// one is carried. c5 (always 10) is stored and never read; the name is never used; an id outside 0–255 is ignored. The
+// client makes one light per row as the area loads; they are night lamps, lit 17:00-7:00.
+//
+// Types 39–51 (the "UBER" tier: ToA zones 074, 077, 085, 089, 485 use them) are missing from the OpenDAoC install's
+// table, so those lamps were dropped. Ours: each is its colour family's light from the install's own rows (the default,
+// blue, red, ... families, which already come at 256, 512 and 1024), at UberRange. The same rows are what the
+// client-data tool writes into a player's file.
 
 using System.Globalization;
 
@@ -18,14 +24,36 @@ public static class ZoneLights
 {
     public const float DefaultRange = 256;
 
+    /// <summary>Our range for the UBER tier (types 39–51): the families' next step after 256, 512 and 1024 (ours).</summary>
+    public const float UberRange = 2048;
+
+    /// <summary>Each UBER type and the install's row whose colour it takes (its family's base light).</summary>
+    public static readonly IReadOnlyDictionary<int, int> UberFamilies = new Dictionary<int, int>
+    {
+        [39] = 30, [40] = 0, [41] = 1, [42] = 2, [43] = 3, [44] = 4, [45] = 5, [46] = 6, [47] = 7, [48] = 8, [49] = 9,
+        [50] = 33, [51] = 36,
+    };
+
+    /// <summary>The UBER types (39–51) a table lacks, made from its own family rows (<see cref="UberFamilies"/>) at
+    /// <see cref="UberRange"/>; types it has are left as they are.</summary>
+    public static Dictionary<int, (byte R, byte G, byte B, float Range)> WithUberTier(
+        IReadOnlyDictionary<int, (byte R, byte G, byte B, float Range)> defs)
+    {
+        var all = new Dictionary<int, (byte, byte, byte, float)>(defs);
+        foreach ((int uber, int family) in UberFamilies)
+            if (!all.ContainsKey(uber) && defs.TryGetValue(family, out var f))
+                all[uber] = (f.R, f.G, f.B, UberRange);
+        return all;
+    }
+
     /// <summary>The light kinds of LIGHTDEF.CSV: id → colour and range.</summary>
     public static Dictionary<int, (byte R, byte G, byte B, float Range)> ParseDefinitions(string lightdefCsv)
     {
         var defs = new Dictionary<int, (byte, byte, byte, float)>();
         foreach (string[] c in Rows(lightdefCsv))
-            if (c.Length >= 5 && Int(c[0]) is int id && Int(c[2]) is int r && Int(c[3]) is int g && Int(c[4]) is int b)
+            if (c.Length >= 5 && Int(c[0]) is int id and >= 0 and <= 255 && Int(c[2]) is int r && Int(c[3]) is int g && Int(c[4]) is int b)
             {
-                float range = c.Length > 6 && Int(c[6]) is int v && v > 0 ? v : DefaultRange;
+                float range = c.Length > 6 && Float(c[6]) is float v && v >= 1 ? v : DefaultRange;
                 defs.TryAdd(id, ((byte)Math.Clamp(r, 0, 255), (byte)Math.Clamp(g, 0, 255), (byte)Math.Clamp(b, 0, 255), range));
             }
         return defs;

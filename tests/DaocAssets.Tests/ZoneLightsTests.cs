@@ -23,4 +23,25 @@ public sealed class ZoneLightsTests
         Assert.Equal(ZoneLights.DefaultRange, lights[2].Range); // no range given: 256
         Assert.Equal(lights, ZoneLights.ReadCsv(ZoneLights.ToCsv(lights)));
     }
+
+    [Fact]
+    public void TheUberTierIsMadeFromTheTablesOwnFamiliesWhenItIsMissing()
+    {
+        // The OpenDAoC install stops at type 38: its ToA lamps of types 39–51 take their family's colour at our range.
+        var defs = ZoneLights.WithUberTier(ZoneLights.ParseDefinitions(Defs));
+        Assert.Equal(((byte)255, (byte)100, (byte)0, ZoneLights.UberRange), defs[49]);   // UBERfire-light: fire-light's colour
+        Assert.Equal(((byte)10, (byte)20, (byte)30, ZoneLights.UberRange), defs[39]);    // UBERDeepRed-light: row 30's
+        Assert.False(defs.ContainsKey(41));                                              // no blue row to take it from
+        // A table that has the tier keeps its own rows.
+        var full = ZoneLights.WithUberTier(ZoneLights.ParseDefinitions(Defs + "49,mine,1,2,3,10,700,1\r\n"));
+        Assert.Equal(((byte)1, (byte)2, (byte)3, 700f), full[49]);
+    }
+
+    [Fact]
+    public void AnIdOutside0To255IsIgnored()
+    {
+        var defs = ZoneLights.ParseDefinitions(Defs + "256,too high,1,1,1,10,256,1\r\n-1,negative,1,1,1,10,256,1\r\n");
+        Assert.False(defs.ContainsKey(256));
+        Assert.False(defs.ContainsKey(-1));
+    }
 }
