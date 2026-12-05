@@ -55,3 +55,11 @@ dellcryst06.glb     | sunk into the ground | crystal set into the ground (tilt a
 # buried in retail; open question W56.
 stone10.glb           | under the ground | csv copy: not On Ground, stored Z near 0 (Lyonesse; W56, unverified)
 rock_formation6.glb   | under the ground | csv copy's position, Atlantis sea floor (Mesothalassa; W56, unverified)
+
+# Buried by their own stored height (On Ground 0), checked against the raw fixtures.csv 2026-12-05: retail draws them there too.
+b-fence1.glb @ 538096 561710 | under the ground | zone165 row 371 (z 6237): an old fence left about 1,000 units under its replacement row 828 (Instance 54, z 7217) at the same spot
+b-fence1.glb @ 537647 562457 | under the ground | zone165 row 372 (z 6330): the same old fence line, replaced by the Instance rows above it
+b-fence1.glb @ 538372 562953 | under the ground | zone165 row 373 (z 6776): the same old fence line
+b-fence1.glb @ 537501 560286 | under the ground | zone165: the same old fence line (stored z 4745, On Ground 0)
+spikes.glb @ 278649 301148 | under the ground | zone254 row 19 (z 10094, On Ground 0): set into the ground by its own height
+outcrop1.glb @ 303642 287500 | under the ground | zone254 row 82 (z 9823, On Ground 0): a rock 1 m under by its own height
