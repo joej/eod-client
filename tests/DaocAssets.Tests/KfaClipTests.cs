@@ -102,6 +102,35 @@ public sealed class KfaClipTests
     }
 
     [Fact]
+    public void ARiggedModelsOwnKeysBecomeItsAllAnimation()
+    {
+        // A siege engine on Bip01 bones (Catapult_G): its arm's keys sit in the NIF, not in a .kfa.
+        var arm = new KfaTrack("Bip01 Ext01", [(0f, Quaternion.Identity), (1f, Quaternion.CreateFromAxisAngle(Vector3.UnitX, 1))], [], []);
+        var model = new NifModel
+        {
+            Version = new NifVersion(4, 2, 2, 0),
+            Joints =
+            [
+                new NifJoint { Name = "Bip01", Parent = -1, Local = Matrix4x4.Identity },
+                new NifJoint { Name = "Bip01 Ext01", Parent = 0, Local = Matrix4x4.Identity },
+            ],
+            Meshes =
+            [
+                new NifMesh
+                {
+                    Name = "arm", Vertices = [Vector3.Zero, Vector3.UnitX, Vector3.UnitY], Triangles = [(0, 1, 2)],
+                    SkinJoints = [(1, Matrix4x4.Identity)], Skin = [[(0, 1f)], [(0, 1f)], [(0, 1f)]],
+                },
+            ],
+            Movers = [new NifMover("", "Bip01 Ext01", Matrix4x4.Identity, Matrix4x4.Identity, Matrix4x4.Identity, arm)],
+            Animations = [new NifAnimation(NifAnimation.All, 1, 8000)],
+        };
+        var all = Assert.Single(GltfExporter.BuildScene(model).ToGltf2().LogicalAnimations);
+        Assert.Equal(NifAnimation.All, all.Name);
+        Assert.Contains(all.Channels, c => c.TargetNode.Name == "Bip01 Ext01" && c.TargetNodePath == SharpGLTF.Schema2.PropertyPath.rotation);
+    }
+
+    [Fact]
     public void AClipWhoseChainsDisagreeIsRefused()
     {
         // Three bone names but two controllers: the pairing by order would be wrong, so the clip fails.

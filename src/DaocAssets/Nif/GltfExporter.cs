@@ -264,34 +264,41 @@ public static class GltfExporter
 
         // Animation clips: keys are bone-local in NIF space, like the joints' own transforms, so each
         // track drives its joint directly (the root's NIF -> glTF conversion applies above them).
+        var byName = new Dictionary<string, NodeBuilder>(StringComparer.OrdinalIgnoreCase);
+        for (int j = 0; j < nodes.Length; j++)
+            byName.TryAdd(model.Joints[j].Name, nodes[j]);
+        // The model's own keys (a 4.x siege engine or ship rigged on Bip01 bones: the catapult's throw, the longship's
+        // oars), as its "all" animation (and "anims" for nodes under an anim… node), like a static model's.
+        foreach (NifAnimation a in model.Animations)
+            foreach (NifMover m in model.Movers)
+                if (m.Door.Length == 0 && !m.Still && (a.Name == NifAnimation.All || m.InAnim)
+                    && byName.TryGetValue(m.Node, out NodeBuilder? node))
+                    Keys(node, a.Name, m.Keys);
         if (clips is not null)
-        {
-            var byName = new Dictionary<string, NodeBuilder>(StringComparer.OrdinalIgnoreCase);
-            for (int j = 0; j < nodes.Length; j++)
-                byName.TryAdd(model.Joints[j].Name, nodes[j]);
             foreach ((string clip, KfaClip kfa) in clips)
                 foreach (KfaTrack track in kfa.Tracks)
-                {
-                    if (!byName.TryGetValue(track.Bone, out NodeBuilder? node))
-                        continue;
-                    if (track.Rotations.Length > 0)
-                    {
-                        var curve = node.UseRotation(clip);
-                        foreach ((float t, Quaternion q) in track.Rotations) curve.SetPoint(t, q);
-                    }
-                    if (track.Translations.Length > 0)
-                    {
-                        var curve = node.UseTranslation(clip);
-                        foreach ((float t, Vector3 v) in track.Translations) curve.SetPoint(t, v);
-                    }
-                    if (track.Scales.Length > 0)
-                    {
-                        var curve = node.UseScale(clip);
-                        foreach ((float t, float v) in track.Scales) curve.SetPoint(t, new Vector3(v));
-                    }
-                }
-        }
+                    if (byName.TryGetValue(track.Bone, out NodeBuilder? node))
+                        Keys(node, clip, track);
         return scene;
+
+        static void Keys(NodeBuilder node, string clip, KfaTrack track)
+        {
+            if (track.Rotations.Length > 0)
+            {
+                var curve = node.UseRotation(clip);
+                foreach ((float t, Quaternion q) in track.Rotations) curve.SetPoint(t, q);
+            }
+            if (track.Translations.Length > 0)
+            {
+                var curve = node.UseTranslation(clip);
+                foreach ((float t, Vector3 v) in track.Translations) curve.SetPoint(t, v);
+            }
+            if (track.Scales.Length > 0)
+            {
+                var curve = node.UseScale(clip);
+                foreach ((float t, float v) in track.Scales) curve.SetPoint(t, new Vector3(v));
+            }
+        }
     }
 
     // NIF (Z-up, NIF units) -> glTF (Y-up, metres), as a row-vector matrix: p' = p * M.
