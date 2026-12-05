@@ -66,6 +66,15 @@ public sealed record NifMesh
     /// <summary>The camera-facing node it hangs under (an index into <see cref="NifModel.Billboards"/>), or -1.</summary>
     public int Billboard { get; init; } = -1;
 
+    /// <summary>Hidden in the file (the Hidden flag on it or a node above it) but switched on and off by a visibility
+    /// controller there: drawn, starting hidden, and shown only while that controller runs (an effect's arrow or rune ring).
+    /// A hidden part with no such controller is a helper.</summary>
+    public bool RestHidden { get; init; }
+
+    /// <summary>Under an "anim…" node: on scenery, the only parts whose controllers run (daoc-re's trail/distbld note,
+    /// 2026-11-30); an effect runs all of its own.</summary>
+    public bool InAnim { get; init; }
+
     /// <summary>Transparency from the shape's (or an ancestor's) <c>NiAlphaProperty</c>.</summary>
     public SurfaceAlpha Alpha { get; init; }
 

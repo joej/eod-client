@@ -189,8 +189,10 @@ public sealed class DoorTests
         NifModel model = NifFile.Read(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "live-nif", "gatehouse_lvl4.nif")));
         Assert.Equal(["door001"], model.Doors.Select(d => d.Name));
         Assert.Equal(["collision01", "collision02", "vis1", "vis1_damaged", "vis2", "vis2_damaged"], model.Movers.Select(m => m.Node).Order());
-        // The visible leaves (the "!nf_door" surfaces that aren't hidden) move with it.
-        Assert.Equal(2, model.Meshes.Count(m => m.KeepMaterial == "!nf_door" && !m.Helper && m.Mover >= 0));
+        // The visible leaves (the "!nf_door" surfaces that aren't hidden) move with it; the hidden _damaged twins, which
+        // their visibility controllers switch, are drawn but start hidden.
+        Assert.Equal(2, model.Meshes.Count(m => m.KeepMaterial == "!nf_door" && !m.Helper && !m.RestHidden && m.Mover >= 0));
+        Assert.Equal(2, model.Meshes.Count(m => m.KeepMaterial == "!nf_door" && m.RestHidden && m.Mover >= 0));
     }
 
     [LiveFact("live-nif/Btavern.nif")]

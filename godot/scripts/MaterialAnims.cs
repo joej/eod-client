@@ -7,6 +7,8 @@
 // and forth, or clamped (played once, then held).
 // Scenery runs on one clock for every copy (they share their materials); an effect starts its own clock when it is shown
 // (Restart, with its rate) and gets its own copies of the materials it animates.
+// As retail: on scenery only the tracks under an "anim…" node run, the rest stay at rest; an effect runs all of its own
+// (daoc-re's trail/distbld note, 2026-11-30). A part hidden in the file and shown by its visibility controller starts hidden.
 // Ours: ambient and specular colour tracks and texture rotation aren't drawn; an opaque material's alpha has no effect.
 
 using System.Text.Json;
@@ -18,7 +20,8 @@ public static class MaterialAnims
 {
     public const string Group = "material_anim";
 
-    private sealed record Track(string Node, string Kind, int Target, float[] Times, float[][] Values, int Cycle, float Start, float Stop)
+    private sealed record Track(string Node, string Kind, int Target, float[] Times, float[][] Values, int Cycle, float Start, float Stop,
+        bool InAnim, bool RestHidden)
     {
         public float[] At(float t)
         {
@@ -67,12 +70,18 @@ public static class MaterialAnims
                     continue;
                 tracks.Add(new Track(t.GetProperty("node").GetString() ?? "", t.GetProperty("kind").GetString() ?? "",
                     t.GetProperty("target").GetInt32(), keys.Select(k => k[0]).ToArray(), keys.Select(k => k[1..]).ToArray(),
-                    (t.GetProperty("flags").GetInt32() >> 1) & 3, t.GetProperty("start").GetSingle(), t.GetProperty("stop").GetSingle()));
+                    (t.GetProperty("flags").GetInt32() >> 1) & 3, t.GetProperty("start").GetSingle(), t.GetProperty("stop").GetSingle(),
+                    // Older files have neither: every track ran, nothing started hidden.
+                    !t.TryGetProperty("anim", out JsonElement a) || a.GetBoolean(),
+                    t.TryGetProperty("restHidden", out JsonElement h) && h.GetBoolean()));
             }
             if (tracks.Count == 0)
                 return;
             Models.Add([.. tracks]);
             model.SetMeta("material_anims", Models.Count - 1);
+            foreach (Track t in tracks.Where(t => t.RestHidden))
+                if (model.FindChild(t.Node, true, false) is MeshInstance3D hidden)
+                    hidden.Visible = false;   // until its controller shows it (from the first frame on)
             model.AddToGroup(Group, persistent: true);
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException)
@@ -112,6 +121,7 @@ public static class MaterialAnims
                 ? (float)(now - model.GetMeta("anim_born").AsDouble()) * (float)model.GetMeta("anim_rate").AsDouble()
                 : (float)now;
             Track[] tracks = Models[i];
+            bool effect = model.HasMeta("anim_born");
             if (!Meshes.TryGetValue(model, out MeshInstance3D?[]? meshes))
             {
                 meshes = tracks.Select(tr => model.FindChild(tr.Node, true, false) as MeshInstance3D).ToArray();
@@ -119,7 +129,8 @@ public static class MaterialAnims
             }
             for (int k = 0; k < tracks.Length; k++)
                 if (meshes[k] is { } mi && GodotObject.IsInstanceValid(mi))
-                    Apply(mi, tracks[k], tracks[k].At(t));
+                    if (effect || tracks[k].InAnim)   // otherwise its controller never runs: it stays as stored
+                        Apply(mi, tracks[k], tracks[k].At(t));
         }
     }
 

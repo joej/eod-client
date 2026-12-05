@@ -467,7 +467,7 @@ public static partial class NifFile
         HashSet<int> seen, List<NifMesh> meshes, bool helper = false, int alpha = -1, int stencil = -1,
         bool numberedHelper = false, int vertexColor = -1, Skeleton4x? skeleton = null, int parentJoint = -1, bool collision = false,
         bool keepsMaterial = false, IReadOnlyDictionary<int, int>? movers = null, int mover = -1, string? branches = null, byte climb = 0,
-        List<NifBillboard>? billboards = null, int billboard = -1)
+        List<NifBillboard>? billboards = null, int billboard = -1, bool restHidden = false, bool inAnim = false)
     {
         if (index < 0 || index >= blocks.Length || !seen.Add(index))
             return;
@@ -482,7 +482,12 @@ public static partial class NifFile
         int joint = -1;
         if (skeleton is not null && b.Type is "NiNode" or "NiLODNode" or "NiBillboardNode")
             joint = skeleton.Add(index, b.Name, parentJoint, ToMatrix(b.Local));
-        bool underHelper = helper || IsHelperNodeName(b.Name) || IsHidden(b.Flags);
+        // Hidden in the file: a helper, unless a visibility controller on it switches it on (RestHidden).
+        bool shown = IsHidden(b.Flags) && NifParticleReader.FindVisController(b.Controller,
+            i => i >= 0 && i < blocks.Length ? blocks[i].Particle : null, i => i >= 0 && i < blocks.Length ? blocks[i].NextRef : -1) >= 0;
+        bool underHelper = helper || IsHelperNodeName(b.Name) || (IsHidden(b.Flags) && !shown);
+        bool underRestHidden = restHidden || shown;
+        bool underAnim = inAnim || IsAnimNode(b.Name);
         bool underNumbered = numberedHelper || IsNumberedHelperName(b.Name);
         bool underCollision = collision || IsCollisionName(b.Name);
         bool keeps = keepsMaterial || KeepsMaterialName(b.Name);
@@ -517,7 +522,8 @@ public static partial class NifFile
                     underHelper || (child >= 0 && child < blocks.Length && IsDungeonHelper(b.Name, blocks[child].Name)),
                     nodeAlpha, nodeStencil, underNumbered,
                     nodeVertexColor, skeleton, joint, collision: underCollision, keepsMaterial: keeps, movers: movers, mover: moves,
-                    branches: branches, climb: climbs, billboards: billboards, billboard: billboard);
+                    branches: branches, climb: climbs, billboards: billboards, billboard: billboard,
+                    restHidden: underRestHidden, inAnim: underAnim);
         }
         else if (b.Type is "NiTriShape" or "NiTriStrips")
         {
@@ -539,6 +545,7 @@ public static partial class NifFile
                         Helper = underHelper || (underNumbered && texture is null), Collision = underCollision, Climb = climbs,
                         Emissive = ShapeEmissive(blocks, b), KeepsMaterial = keeps, Mover = moves, Branches = branches,
                         KeepMaterial = ShapeKeepMaterial(blocks, b), Billboard = billboard,
+                        RestHidden = underRestHidden, InAnim = underAnim,
                     });
             }
         }

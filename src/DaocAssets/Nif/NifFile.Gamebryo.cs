@@ -209,7 +209,7 @@ public static partial class NifFile
 
         public void Walk(int index, int parentJoint, Matrix4x4 parentWorld, bool helper, int alpha, int stencil,
             bool numberedHelper = false, int vertexColor = -1, bool collision = false, bool keepsMaterial = false, int mover = -1, byte climb = 0,
-            int billboard = -1)
+            int billboard = -1, bool restHidden = false, bool inAnim = false)
         {
             if (index < 0 || index >= blocks.Length || !_seen.Add(index))
                 return;
@@ -218,7 +218,13 @@ public static partial class NifFile
                 NifUse.Mark(index, "node");
             Matrix4x4 local = ToMatrix(b.Local);
             Matrix4x4 world = local * parentWorld;
-            bool underHelper = helper || IsHelperNodeName(b.Name) || IsHidden(b.Flags);
+            // Hidden in the file: a helper, unless a visibility controller on it switches it on (RestHidden).
+            bool shown = IsHidden(b.Flags) && NifParticleReader.FindVisController(b.Controller,
+                i => i >= 0 && i < blocks.Length ? blocks[i]?.Particle : null,
+                i => i >= 0 && i < blocks.Length && blocks[i] is { } n ? n.NextController : -1) >= 0;
+            bool underHelper = helper || IsHelperNodeName(b.Name) || (IsHidden(b.Flags) && !shown);
+            bool underRestHidden = restHidden || shown;
+            bool underAnim = inAnim || IsAnimNode(b.Name);
             bool underNumbered = numberedHelper || IsNumberedHelperName(b.Name);
             bool underCollision = collision || IsCollisionName(b.Name);
             bool keeps = keepsMaterial || KeepsMaterialName(b.Name);
@@ -244,7 +250,8 @@ public static partial class NifFile
                 foreach (int child in b.Type == "NiLODNode" ? NearLevel(b) : b.Children)
                     Walk(child, joint, world,
                         underHelper || (child >= 0 && child < blocks.Length && IsDungeonHelper(b.Name, blocks[child].Name)),
-                        nodeAlpha, nodeStencil, underNumbered, nodeVertexColor, underCollision, keeps, moves, climbs, billboard);
+                        nodeAlpha, nodeStencil, underNumbered, nodeVertexColor, underCollision, keeps, moves, climbs, billboard,
+                        underRestHidden, underAnim);
                 if (parentJoint < 0)
                     BindSkins();
             }
@@ -256,7 +263,7 @@ public static partial class NifFile
                 Meshes.Add(mesh with
                 {
                     Helper = underHelper || (underNumbered && mesh.TextureFile is null), Collision = underCollision, KeepsMaterial = keeps,
-                    Mover = moves, Climb = climbs, Billboard = billboard,
+                    Mover = moves, Climb = climbs, Billboard = billboard, RestHidden = underRestHidden, InAnim = underAnim,
                 });
             }
         }

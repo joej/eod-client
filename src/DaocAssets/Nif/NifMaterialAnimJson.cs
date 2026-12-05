@@ -16,9 +16,13 @@ public static class NifMaterialAnimJson
     public static string ToJson(NifModel model)
     {
         var meshes = model.Meshes.ToDictionary(m => m.Name, m => GltfExporter.AnimatedNodeName(m));
+        var byName = model.Meshes.ToDictionary(m => m.Name);
         var tracks = model.MaterialAnims.Where(a => meshes.ContainsKey(a.Mesh)).Select(a => new Dictionary<string, object>
         {
             ["node"] = meshes[a.Mesh],
+            // Under an "anim…" node (scenery runs only those), and a part hidden until its controller shows it.
+            ["anim"] = byName[a.Mesh].InAnim,
+            ["restHidden"] = byName[a.Mesh].RestHidden,
             ["kind"] = a.Kind,
             ["target"] = a.Target,
             ["keys"] = a.Keys.Select(k => new[] { k.Time }.Concat(k.Value).ToArray()).ToArray(),
