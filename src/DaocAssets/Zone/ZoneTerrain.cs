@@ -80,10 +80,12 @@ public sealed class ZoneTerrain
         // SECTOR.DAT as the client reads it (the csv archive's copy first; ZoneArchive).
         string sector = zone.Text("SECTOR.DAT") ?? throw new MpkFormatException("Zone archive has no member 'SECTOR.DAT'.");
 
-        (int scale, int off) = ParseFactors(sector);
-        return new ZoneTerrain(terrain, offset, scale, off, sizeX, sizeY)
+        // Only the [terrain] section: seven dungeons comment its header out (";[terrain]"), leaving scalefactor and
+        // offsetfactor under [fog]; they have no heightmap, so nothing reads them there.
+        IniFile ini = IniFile.Parse(sector);
+        return new ZoneTerrain(terrain, offset, Ini(ini, "scalefactor") ?? 1, Ini(ini, "offsetfactor") ?? 0, sizeX, sizeY)
         {
-            FlipX = Ini(sector, "flip_x") == 1, FlipY = Ini(sector, "flip_y") == 1, UseTexture = Ini(sector, "use_texture"),
+            FlipX = Ini(ini, "flip_x") == 1, FlipY = Ini(ini, "flip_y") == 1, UseTexture = Ini(ini, "use_texture"),
         };
     }
 
@@ -319,29 +321,9 @@ public sealed class ZoneTerrain
         };
     }
 
-    private static (int scale, int offset) ParseFactors(string ini)
-    {
-        int scale = Ini(ini, "scalefactor") ?? 1;
-        int offset = Ini(ini, "offsetfactor") ?? 0;
-        return (scale, offset);
-    }
-
-    // First "key=value" (case-insensitive key) whose value parses as an int, anywhere in the INI.
-    private static int? Ini(string ini, string key)
-    {
-        foreach (string line in ini.Split('\n'))
-        {
-            string s = line.Trim();
-            int eq = s.IndexOf('=');
-            if (eq <= 0)
-                continue;
-            if (!s[..eq].Trim().Equals(key, StringComparison.OrdinalIgnoreCase))
-                continue;
-            if (int.TryParse(s[(eq + 1)..].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int v))
-                return v;
-        }
-        return null;
-    }
+    // A [terrain] key as an int, or null when absent or not a number.
+    private static int? Ini(IniFile ini, string key) =>
+        int.TryParse(ini.Get("terrain", key), NumberStyles.Integer, CultureInfo.InvariantCulture, out int v) ? v : null;
 
     private static byte[] ReadMember(MpkArchive mpk, string name)
     {

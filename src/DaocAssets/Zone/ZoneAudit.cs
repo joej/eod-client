@@ -34,6 +34,7 @@ public sealed partial class ZoneAudit
         "river#.name", "river#.type", "river#.height", "river#.texture", "river#.multitexture",
         "river#.flow", "river#.color", "river#.left#", "river#.right#", "river#.bankpoints",
         "fog.clip", "fog.amount", "fog.red", "fog.green", "fog.blue",
+        "dungeonfix.catacombs_material_emittance", "dungeonfix.catacombs_usevertex_emittance",
     };
 
     /// <summary>CSV columns the converter reads, by file pattern: column index -> what it is used
@@ -44,7 +45,7 @@ public sealed partial class ZoneAudit
             ["fixtures.csv"] = new Dictionary<int, string>
             {
                 [1] = "model (NIF #)", [3] = "x", [4] = "y", [5] = "z (unless On Ground)", [6] = "angle",
-                [7] = "scale", [8] = "Collide (0: not solid)", [11] = "On Ground", [15] = "3D Angle", [16] = "3D Axis X",
+                [7] = "scale", [8] = "Collide (0: not solid)", [11] = "On Ground", [14] = "Unique Id (its doors' ids)", [15] = "3D Angle", [16] = "3D Axis X",
                 [17] = "3D Axis Y", [18] = "3D Axis Z",
             },
             ["nifs.csv"] = new Dictionary<int, string> { [0] = "NIF #", [1] = "label", [2] = "model file" },
