@@ -9,7 +9,7 @@ render_mode blend_mix, cull_disabled, depth_draw_never;
 
 uniform sampler2D albedo_tex : source_color, repeat_enable, filter_linear_mipmap;
 uniform float flow = 0.0;          // texture repeats per second along the river
-uniform float opacity = 0.75;
+uniform float opacity = 0.85;    // retail Classic water: vertex alpha 0.85 (0.5 seen from under the surface, not built: no diving)
 uniform vec3 tint : source_color = vec3(0.85, 0.92, 1.0);
 uniform float specular = 0.7;      // 0 in a dungeon: no sun to glint on it
 

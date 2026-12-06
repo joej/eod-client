@@ -943,7 +943,8 @@ public sealed class ClientSession(DaocConnection connection, ClientVersion? vers
             return Task.CompletedTask;
         PositionAndObjectId p = world.Position;
         // OpenDAoC reads "target in view" from the flag word; retail sent 0 without a target (C12).
-        ushort flags = (ushort)((SendsTargetInView ? UseRequest.TargetInView : 0) | (GroundTargetInView ? UseRequest.GroundTargetInView : 0));
+        ushort flags = (ushort)((SendsTargetInView ? UseRequest.TargetInView : 0) | (GroundTargetInView ? UseRequest.GroundTargetInView : 0)
+            | (MoveSpeed != 0 ? UseRequest.Moving : 0));
         return connection.SendAsync(code, UseRequest.Payload(p.X, p.Y, p.Z, MoveSpeed, p.Heading, flags, first, second),
             cancellationToken);
     }

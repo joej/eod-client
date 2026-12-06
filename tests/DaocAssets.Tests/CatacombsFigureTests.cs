@@ -209,6 +209,19 @@ public sealed class CatacombsFigureTests
         Assert.Equal(12, CatacombsFigure.MorphWeights([4, 4, 4, 4, 4]).Count);
     }
 
+    [Theory]
+    [InlineData(0, 9)]   // Smile: the expression's low end, target 10
+    [InlineData(8, 8)]   // Angry: the high end, target 9
+    public void SmileAndAngrySetTheExpressionAndSkipTheMood(int expression, int target)
+    {
+        float[] w = new float[12];
+        foreach ((int morph, float weight) in CatacombsFigure.MorphWeights([4, 4, 4, 4, 0], expression))
+            w[morph] = weight;
+        float[] expected = new float[12];
+        expected[target] = 1;   // and the mood (0, target 11) is skipped while the expression shows
+        Assert.Equal(expected, w);
+    }
+
     public static IEnumerable<object[]> BritonHead()
     {
         if (File.Exists(Live("bri_m_head01-1010.nif")))

@@ -9,9 +9,9 @@ using DaocProtocol.Net;
 namespace DaocProtocol.Packets;
 
 /// <summary>
-/// S→C 0xEF RegionSound: u16 player object id, a type and a value. Type 1 plays the level-up fanfare of realm = value
-/// (CC_events "Raise Level"); type 2 is the music of the region or area just entered (a cc_music row = value; OpenDAoC
-/// sends it as you enter an area that has a sound).
+/// S→C 0xEF RegionSound: u16 player object id, a type and a value. Type 1 plays the level-up sound
+/// (CC_events row = value); type 2 refreshes the music for where you are and the retail client ignores its value (OpenDAoC
+/// sends it as you enter an area that has a sound). The client acts only on its own object id.
 /// </summary>
 public sealed record RegionSound(ushort ObjectId, byte Type, byte Value)
 {

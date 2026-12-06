@@ -8,7 +8,8 @@
 // - Not played on a figure moving faster than 32 units/s (ours: our own by its ground speed last physics frame), nor on one
 //   riding, except the horse emotes (slots 129–135), which play on the rider's horse with animsound.csv's horse sound.
 // - The horse whistle (67) also plays the emoter's creature sound column 22 (from 0; inferred: the horse row's is Summoned).
-// - Smile (47) sets the face mood to 0 for 4 s, Angry (48) to 8 (inferred: mood slider positions, 4 neutral).
+// - Smile (47) sets the face's expression channel to 0 for 4 s, Angry (48) to 8 (4 none): morph targets 10 and 9, the mood
+//   pair skipped meanwhile (daoc-re 2026-12-05).
 // - Then the idle resumes (inferred).
 // An ignored player's emotes are dropped (WorldView.Ignore). Not built: siege weapons' load and fire frames (200, 201).
 
@@ -136,19 +137,19 @@ public partial class WorldView
         return _animSounds.TryGetValue(slot, out int s) ? s : null;
     }
 
-    // A Catacombs figure's face held at a mood for 4 s, then back to its own; a later Smile or Angry restarts the time.
+    // A Catacombs figure's face held at an expression for 4 s, then back to none; a later Smile or Angry restarts the time.
     private void Mood(ushort id, Entity? e, int mood)
     {
         Node3D? figure = e is null ? _ownFigure : e.Figure;
         CharacterLook look = e is null ? PlayerLook : e.Look;
         if (figure is null || !IsInstanceValid(figure))
             return;
-        FigureLook.SetMood(figure, look, mood);
+        FigureLook.SetExpression(figure, look, mood);
         int run = _moodRuns[id] = _moodRuns.GetValueOrDefault(id) + 1;
         Later(MoodSeconds, () =>
         {
             if (_moodRuns.GetValueOrDefault(id) == run && IsInstanceValid(figure))
-                FigureLook.SetMood(figure, look, look.Mood);
+                FigureLook.SetExpression(figure, look, 4);
         });
     }
 }

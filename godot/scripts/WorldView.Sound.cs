@@ -4,7 +4,8 @@
 //   - entering a region plays its entry music (zones.dat entry_music, a cc_mp3s id; RegionMusic);
 //   - the zone's ambience (its sounds.dat; DaocAssets.Sound.Ambience) at the character's position and the game time;
 //   - its [reverb] (caves, dungeons) on the effects and ambient-sound buses while you are in that zone (GameAudio.SetReverb);
-//   - S→C 0xEF type 2: the area's music (cc_music row); type 1: the realm's level-up fanfare (CC_events "Raise Level");
+//   - S→C 0xEF, for your own object only: type 1 the level-up sound (CC_events row = the value); type 2 ignores its value
+//     and refreshes the music for where you are (daoc-re 2026-12-05; ours: the region's entry music, inferred);
 //   - S→C 0xD3: a crafting result's sound, or a cc_sounds id; 0xC9: a cc_sounds id, at its spot when it has a radius;
 //   - S→C 0x99: the door's open or close sound (cc_doors row = the packet's sound byte), at the door;
 //   - attack mode on: combat music (mp3_Combat1 or 2 at random; not in region 27, the tutorial, nor while it already
@@ -76,14 +77,14 @@ public partial class WorldView
         PlayEntryMusic(audio);
     }
 
-    private void PlayEntryMusic(GameAudio audio)
+    private void PlayEntryMusic(GameAudio audio, bool restart = true)
     {
         string datPath = System.IO.Path.Combine(_libraryPath ?? "", "sounds", "zones.dat");
         if (_zonesDat is null && System.IO.File.Exists(datPath))
             _zonesDat = IniFile.Parse(System.IO.File.ReadAllText(datPath, System.Text.Encoding.Latin1));
         ushort region = _world.Position.RegionId;
         if (_zonesDat is not null && RegionMusic.EntryMusic(_zonesDat, region) is int id && audio.Tables.Mp3Name(id) is string music)
-            audio.PlayMusic(music, restart: true);
+            audio.PlayMusic(music, restart: restart);
         else
             audio.StopMusic();
     }
@@ -92,8 +93,10 @@ public partial class WorldView
     {
         if (Audio is not GameAudio audio)
             return;
-        if (s.Type == RegionSound.AreaMusic && audio.Tables.Music.Get(s.Value, 0) is string music)
-            audio.PlayMusic(music);
+        if (s.ObjectId != _world.Position.ObjectId)
+            return;
+        if (s.Type == RegionSound.AreaMusic)
+            PlayEntryMusic(audio, restart: false);
         else if (s.Type == RegionSound.LevelUp && audio.Tables.Events.Get(s.Value, 0) is string fanfare)
             audio.Play(fanfare);
         GD.Print($"[sound] 0xEF type {s.Type} value {s.Value}");

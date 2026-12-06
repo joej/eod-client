@@ -164,22 +164,31 @@ public static partial class CatacombsFigure
     // eyes, lips, jaw for a Briton); the last pair is the mood.
     private static readonly (int Low, int High)[] SliderTargets = [(4, 3), (2, 1), (6, 5), (8, 7), (11, 12)];
 
+    // The expression channel the Smile and Angry emotes set (daoc-re 2026-12-05): targets 9 and 10, low end (Smile, 0)
+    // on target 10, high end (Angry, 8) on target 9. While it isn't neutral the mood pair is skipped.
+    private static readonly (int Low, int High) ExpressionTargets = (10, 9);
+
     /// <summary>
     /// The head's morph weights for slider positions <paramref name="sliders"/> (sliders 0-3, then the
-    /// mood; each 0..8 with 4 neutral): per slider, its low target weighs 1 - v/4 below 4, its high
+    /// mood; each 0..8 with 4 neutral) and the emote <paramref name="expression"/> (0..8, 4 none): per slider, its low target weighs 1 - v/4 below 4, its high
     /// target (v - 4)/4 above. Pairs are (morph index from 0, i.e. position - 1, weight); every target
     /// of the 12 the sliders use is listed, unused ones at 0, so stale weights get cleared.
     /// </summary>
-    public static IReadOnlyList<(int Morph, float Weight)> MorphWeights(IReadOnlyList<int> sliders)
+    public static IReadOnlyList<(int Morph, float Weight)> MorphWeights(IReadOnlyList<int> sliders, int expression = 4)
     {
         var weights = new float[12];
-        for (int k = 0; k < SliderTargets.Length && k < sliders.Count; k++)
+        void Pair((int Low, int High) t, float v)
         {
-            float v = Math.Clamp(sliders[k], 0, 8);
-            (int low, int high) = SliderTargets[k];
-            weights[low - 1] = Math.Max(0, (4 - v) / 4);
-            weights[high - 1] = Math.Max(0, (v - 4) / 4);
+            v = Math.Clamp(v, 0, 8);
+            weights[t.Low - 1] = Math.Max(0, (4 - v) / 4);
+            weights[t.High - 1] = Math.Max(0, (v - 4) / 4);
         }
+        bool expressing = expression != 4;
+        for (int k = 0; k < SliderTargets.Length && k < sliders.Count; k++)
+            if (!(expressing && k == SliderTargets.Length - 1))
+                Pair(SliderTargets[k], sliders[k]);
+        if (expressing)
+            Pair(ExpressionTargets, expression);
         return weights.Select((w, i) => (i, w)).ToList();
     }
 

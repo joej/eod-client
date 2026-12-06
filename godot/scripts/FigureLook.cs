@@ -320,15 +320,15 @@ public static class FigureLook
     private static readonly System.Collections.Generic.Dictionary<string, System.Text.Json.JsonElement?> Looks = new();
 
     /// <summary>
-    /// Sets a dressed Catacombs figure's face to mood position <paramref name="mood"/> (0..8, 4 neutral), the look's
-    /// face sliders kept: the head's morph targets as <see cref="Apply"/> sets them. The Smile and Angry emotes.
+    /// Sets a dressed Catacombs figure's expression to <paramref name="expression"/> (0..8, 4 none), the look's face
+    /// sliders and mood kept: the head's morph targets as <see cref="Apply"/> sets them. The Smile and Angry emotes.
     /// </summary>
-    public static void SetMood(Node3D figure, CharacterLook look, int mood)
+    public static void SetExpression(Node3D figure, CharacterLook look, int expression)
     {
-        int[] sliders = [look.Slider(0), look.Slider(1), look.Slider(2), look.Slider(3), mood];
+        int[] sliders = [look.Slider(0), look.Slider(1), look.Slider(2), look.Slider(3), look.Mood];
         foreach (Node n in figure.FindChildren("*", "MeshInstance3D", true, false))
             if (n is MeshInstance3D mi && (mi.Name == "head" || mi.Name.ToString().StartsWith("head_", StringComparison.Ordinal)))
-                foreach ((int morph, float weight) in DaocAssets.Figures.CatacombsFigure.MorphWeights(sliders))
+                foreach ((int morph, float weight) in DaocAssets.Figures.CatacombsFigure.MorphWeights(sliders, expression))
                     if (morph < mi.GetBlendShapeCount())
                         mi.SetBlendShapeValue(morph, weight);
     }

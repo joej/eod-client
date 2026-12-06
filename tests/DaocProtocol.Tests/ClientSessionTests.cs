@@ -613,6 +613,33 @@ public class ClientSessionTests
     }
 
     [Fact]
+    public async Task AUseWhileMovingSaysSo()
+    {
+        // Retail sets 0x4000 in the use packets' flag word whenever the player moves (OpenDAoC reads it as strafing).
+        await using var server = new FakeServer(Recording(p => WorldEntry(p) ?? (p.Code is PlayerInitRequest.Code or PositionUpdate.Code
+            or UseRequest.SlotCode ? [] : null)));
+        var (connection, session) = await Connect(server);
+        await using (connection)
+        {
+            await session.LoginAsync("rustdaoc", "secret");
+            await session.OpenCharacterScreenAsync();
+            await session.GetCharactersAsync(Realm.Albion);
+            await session.EnterWorldAsync(Realm.Albion, slot: 0);
+
+            await session.MoveToAsync(561000f, 511700f, 2344f, heading: 2048, speed: 191);
+            await session.UseSlotAsync(40);
+            await session.MoveToAsync(561010f, 511700f, 2344f, heading: 2048);
+            await session.UseSlotAsync(40);
+        }
+
+        await server.ClosedAsync();
+        Assert.Null(server.Error);
+        var uses = server.Received.Where(p => p.Code == UseRequest.SlotCode).ToList();
+        Assert.Equal(UseRequest.Moving, (uses[0].Payload[18] << 8) | uses[0].Payload[19]);
+        Assert.Equal(0, (uses[1].Payload[18] << 8) | uses[1].Payload[19]);
+    }
+
+    [Fact]
     public async Task WhileDeadEachPositionUpdateSaysSoAndReleaseIsACommand()
     {
         await using var server = new FakeServer(Recording(p => WorldEntry(p) ?? (p.Code is PlayerInitRequest.Code or PositionUpdate.Code

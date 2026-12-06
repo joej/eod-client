@@ -24,10 +24,11 @@ public static class UseRequest
     /// <summary>C→S 0x7D: a list spell (its level, its line's number), or a style or ability listed in a line.</summary>
     public const byte SpellCode = 0x7D;
 
-    /// <summary>Flag word bits as OpenDAoC reads them (a big-endian u16): strafing, a target in view, a ground target in
-    /// view. OpenDAoC accepts 0x2000 or 0x8000 for a target in view; retail sets both (daoc-re, 2026-11-09), so we do.
+    /// <summary>Flag word bits (a big-endian u16 on the wire): moving, a target in view, a ground target in view.
+    /// OpenDAoC accepts 0x2000 or 0x8000 for a target in view; retail sets both (daoc-re, 2026-11-09), so we do.
+    /// Retail sets 0x4000 whenever the player moves (daoc-re 2026-12-05); OpenDAoC reads it as "strafing".
     /// Not yet seen in a recording with a target (open question C12).</summary>
-    public const ushort Strafing = 0x4000, TargetInView = 0xA000, GroundTargetInView = 0x1000;
+    public const ushort Moving = 0x4000, TargetInView = 0xA000, GroundTargetInView = 0x1000;
 
     public static byte[] Payload(float x, float y, float z, float speed, ushort heading, ushort flags, byte first, byte second) =>
         new PayloadWriter().F32LE(x).F32LE(y).F32LE(z).F32LE(speed).U16BE((ushort)(heading & 0x0FFF)).U16BE(flags)

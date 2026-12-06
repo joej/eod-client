@@ -328,12 +328,10 @@ public partial class WorldView
                 mat.SetShaderParameter("albedo_tex", tex);
             // DAoC's flow is about -50..50; as texture repeats per second, /1000 reads as a slow drift.
             mat.SetShaderParameter("flow", row.Flow / 1000f);
-            // A dungeon's water (dungeon.water planes): retail's 0.85 alpha above the surface, and no sun to glint on it.
+            // Water is retail's Classic-mode 0.85 alpha above the surface, outdoors and in dungeons alike (daoc-re 2026-12-05;
+            // the shader's default). A dungeon's water (dungeon.water planes) has no sun to glint on it.
             if (parts.Fix is not null && !lava)
-            {
-                mat.SetShaderParameter("opacity", 0.85f);
                 mat.SetShaderParameter("specular", 0f);
-            }
             mi.MaterialOverride = mat;
             parts.WaterBodies++;
             // Its surface, for the swim check (WaterLayer only: nothing stands on it). Lava too: retail puts LAVA bodies in
