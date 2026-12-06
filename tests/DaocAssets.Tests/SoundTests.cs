@@ -21,6 +21,7 @@ public sealed class SoundTests
         Assert.Equal(new ZoneReverb(4f, 0.2f, 0.4f, 0.15f, 1f), r);
         Assert.Null(ZoneSounds.ParseReverb("[reverb]\nenable_reverb=0\nreverb_time=4.0\n"));
         Assert.Null(ZoneSounds.ParseReverb("[SoundRegion00]\nzone_wide_sounds=1\n"));
+        Assert.Null(ZoneSounds.ParseReverb("[reverb]\nenable_reverb=1\nreverb_time=4.0\nreverb_pre_delay=0\nreverb_damping=0.4\n"));   // any 0 = off
     }
 
     private const string Sounds = """

@@ -40,13 +40,13 @@ public sealed record KeepHookpoints(ushort KeepId, ushort ComponentId, byte Sele
 }
 
 /// <summary>
-/// C→S 0x64 BuyHookpoint: keep id, component id, hookpoint id, the store row (all u16 BE), the currency (1 gold, 2 bounty
-/// points; OpenDAoC's HookPointItem.Invoke), 3 bytes the server skips. Which currency retail sends isn't known.
+/// C→S 0x64 BuyHookpoint, 12 bytes as retail sends them (siege note part 4): keep id, component id, hookpoint id, the store
+/// row (all u16 BE), the payment type (1 gold, 2 bounty points, 3 guild bounty points, 4 contract), 3 bytes padding.
 /// </summary>
 public static class BuyHookpoint
 {
     public const byte Code = 0x64;
-    public const byte Gold = 1, BountyPoints = 2;
+    public const byte Gold = 1, BountyPoints = 2, GuildBountyPoints = 3, Contract = 4;
 
     public static byte[] Payload(ushort keepId, ushort componentId, ushort hookpoint, ushort row, byte currency) =>
         new Net.PayloadWriter().U16BE(keepId).U16BE(componentId).U16BE(hookpoint).U16BE(row).U8(currency).U8(0).U8(0).U8(0).ToArray();
@@ -67,7 +67,7 @@ public sealed record HookpointStore(ushort KeepId, ushort ComponentId, ushort Ho
     public static HookpointStore Parse(ReadOnlySpan<byte> payload)
     {
         var r = new Net.PayloadReader(payload);
-        byte count = r.U8();
+        byte count = System.Math.Min(r.U8(), (byte)30);   // retail reads at most 30 rows (siege note part 4)
         r.Skip(4);
         ushort keep = r.U16LE(), component = r.U16LE(), hookpoint = r.U16LE();
         var items = new List<HookpointItem>(count);

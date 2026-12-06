@@ -6,8 +6,9 @@
 // ignored player. Names compare case-insensitively.
 // /ignore alone shows the list in a text window ("Ignore List") and isn't sent; retail's added/removed lines (siege note
 // part 2, question 8).
-// Ours: the name is taken as typed (retail's partial-name lookup isn't known; the server also matches part of a name);
-// the list is kept in our settings file (retail: [ignorelist] in <name>-<n>.ign).
+// As retail (siege note part 4): the whole name only, lower-cased with its first letter upper-cased ("tHOR" -> "Thor"),
+// not checked against players in view or that it exists.
+// Ours: the list is kept in our settings file (retail: [ignorelist] in <name>-<n>.ign).
 
 using DaocProtocol.Packets;
 using DaocProtocol.Session;
@@ -31,7 +32,8 @@ public partial class WorldView
             LocalTextWindow("Ignore List", lines);
             return true;
         }
-        string name = words[1];
+        string name = words[1].ToLowerInvariant();
+        name = name.Length > 0 ? char.ToUpperInvariant(name[0]) + name[1..] : name;
         int at = Ignored.FindIndex(n => n.Equals(name, System.StringComparison.OrdinalIgnoreCase));
         if (at >= 0)
             Ignored.RemoveAt(at);

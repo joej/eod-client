@@ -100,7 +100,10 @@ public partial class WorldView
     {
         if (_ownFigure is null || !IsInstanceValid(_ownFigure))
             return;
-        float see = _ownModelType is ModelTypeChange.Stealthed or ModelTypeChange.Wireframe ? 0.6f : 0f;   // (ours)
+        // Retail (siege note part 4): 3 = see-through (alpha blend, no depth writes; its alpha level isn't known: 0.6 is ours),
+        // 2 = back to normal; 1 = wireframe, 0 = off. Ours: wireframe is drawn see-through too (Godot has no per-object
+        // wireframe), and the two states share one value.
+        float see = _ownModelType is ModelTypeChange.Stealthed or ModelTypeChange.Wireframe ? 0.6f : 0f;
         foreach (GeometryInstance3D g in _ownFigure.FindChildren("*", "GeometryInstance3D", true, false).Cast<GeometryInstance3D>())
             g.Transparency = see;
     }

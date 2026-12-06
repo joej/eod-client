@@ -8,7 +8,8 @@
 // Logging Disabled"; a name with special characters is refused with retail's line.
 // Ours: the file lives in the client's own data folder (retail: the game folder), and <file> in the line is its full path;
 // "special characters" = anything but letters and digits (inferred); the scrollback lines are written without retail's
-// stored prefix (not known); "\n" line ends. The log carries on across region changes.
+// stored prefix (a sender or channel tag of up to 20 characters such as "[YOU]", "[ALL]" or "Name: ", siege note part 4;
+// our lines already carry their speaker); "\n" line ends. The log carries on across region changes.
 
 using Godot;
 

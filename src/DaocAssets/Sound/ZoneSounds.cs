@@ -75,10 +75,13 @@ public sealed record ZoneReverb(float Time, float PreDelay, float Damping, float
 
 public static class ZoneSounds
 {
-    /// <summary>The zone's reverb, or null when it has none or enable_reverb isn't 1.</summary>
+    /// <summary>The zone's reverb, or null when it has none, enable_reverb isn't 1, or any of reverb_time,
+    /// reverb_pre_delay and reverb_damping is exactly 0 (the client then turns reverb off: daoc-re siege note part 5).</summary>
     public static ZoneReverb? ParseReverb(string text)
     {
         if (!IniFile.Parse(text).Sections.TryGetValue("reverb", out Dictionary<string, string>? keys) || Int(keys, "enable_reverb", 0) != 1)
+            return null;
+        if (Float(keys, "reverb_time", 0) == 0 || Float(keys, "reverb_pre_delay", 0) == 0 || Float(keys, "reverb_damping", 0) == 0)
             return null;
         return new ZoneReverb(Float(keys, "reverb_time", 0), Float(keys, "reverb_pre_delay", 0), Float(keys, "reverb_damping", 0),
             Float(keys, "global_sound_wet_level", 0), Float(keys, "global_sound_dry_level", 1));

@@ -108,8 +108,8 @@ public partial class WorldView
             }
             if (KeyBindings.ActionFor((Key)key) is ControlAction taken)
             {
-                // Retail's third %s isn't known (ours: a hint).
-                Reply($"The key '{KeyName(key)}' is already bound to '{KeyBindings.Label(taken)}'. Choose another key.");
+                // Retail's line; its trailing %s is the empty string (siege note part 4).
+                Reply($"The key '{KeyName(key)}' is already bound to '{KeyBindings.Label(taken)}'. ");
                 return true;
             }
             string? before = binds.FirstOrDefault(b => b.Value == key).Key;
