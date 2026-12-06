@@ -107,7 +107,10 @@ public partial class WorldView
                 float sprint = ClientSettings.Sprint && Input.IsKeyPressed(Key.Shift) ? 4f : 1f;
                 if (sprint > 1)
                     _sprintedAt = _seconds;
-                float metresPerSec = MoveSpeed(ahead) * RegionMetresPerUnit * sprint;
+                float unitsPerSec = MoveSpeed(ahead);
+                if (ahead != 0)   // forward or backing up on a steep frontier slope (WorldView.Steep)
+                    unitsPerSec = SteepSpeed(unitsPerSec, (ushort)((HeadingFromYaw(_bodyYaw) + (ahead < 0 ? 2048 : 0)) & 4095));
+                float metresPerSec = unitsPerSec * RegionMetresPerUnit * sprint;
                 // The zone's edge walls (WorldView.Bounds) slide or stop the step, as retail's do.
                 Vector3 step = WallStep(_body.Position, _body.Position + move.Normalized() * metresPerSec * (float)delta);
                 _body.Position = BoundedStep(_body.Position, step);
@@ -328,7 +331,10 @@ public partial class WorldView
             GodotObject collider = hit["collider"].AsGodotObject();
             bool terrain = collider is CollisionObject3D co && (co.CollisionLayer & TerrainLayer) != 0;
             if (terrain || (Mathf.Abs(normal.Y) >= MinFloorNormal && !Leaves(collider)))
+            {
+                _terrainNormal = terrain ? (normal.Y < 0 ? -normal : normal) : null;   // the steep-slope rule's ground
                 return point.Y;
+            }
             exclude.Add(hit["rid"].AsRid());
         }
         return null;

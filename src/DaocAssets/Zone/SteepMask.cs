@@ -26,6 +26,23 @@ public static class SteepMask
         return entry is null ? null : Pcx.Read(archive.Extract(entry));
     }
 
+    /// <summary>
+    /// The client's steep-slope rule (daoc-re siege note part 4): the new speed for <paramref name="speed"/> along
+    /// <paramref name="heading"/> (0-4095) on ground whose upward unit normal is <paramref name="n"/> (region x, y, z up),
+    /// applied only where the mask marks and n.z &lt;= 0.7. d = (sin t, -cos t), r = trunc(100 d.n): above 20 unchanged,
+    /// 1-20 speed r / 20, else speed - trunc(n.z / 4 speed). r &gt; 0 is moving uphill (inferred from the heading convention).
+    /// </summary>
+    public static int Speed(int speed, ushort heading, System.Numerics.Vector3 n)
+    {
+        double t = heading * 2 * Math.PI / 4096;
+        int r = (int)(100 * (Math.Sin(t) * n.X - Math.Cos(t) * n.Y));
+        if (r > 20)
+            return speed;
+        if (r >= 1)
+            return speed - (20 - r) * speed / 20;
+        return speed - (int)(n.Z * 0.25f * speed);
+    }
+
     /// <summary>Whether the mask marks zone-local (<paramref name="x"/>, <paramref name="y"/>) in world units.</summary>
     public static bool Marks(int width, int height, byte[] pixels, float x, float y)
     {
