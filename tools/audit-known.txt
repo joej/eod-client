@@ -80,3 +80,12 @@ loss	midrp05*.glb : texture pltBoots_CATA_Plgood_M.dds not in the library	an ite
 loss	* : texture SideDesertRockC.tga not in the library	named by the model (Stygia_DungeonEnt.glb) but in no install, retail 1.130 included: retail draws the same shape without it
 loss	toa_*.glb : texture Test_helmet01.tga not in the library	an item model's own texture name, in no install; every objects.csv row that uses the model names the texture to draw instead (Cata Helm Texture, column 91, or Apply Texture, column 22: a pskins row that exists), and the gear code draws that
 loss	toa_*.glb : texture wingedhelm.tga not in the library	an item model's own texture name, in no install; every objects.csv row that uses the model names the texture to draw instead (Cata Helm Texture, column 91, or Apply Texture, column 22: a pskins row that exists), and the gear code draws that
+# The same keys stored under the exporter's "NiStringED<n> /" or user-prop prefix (2026-12-06).
+extra	NiString: nistringed# / zmode*	the client doesn't read it; depth comes from NiZBufferProperty (daoc-re 2026-12-06)
+extra	NiString: nistringed# / psysnode*	the client doesn't read it: effects attach by the effect tables' node names (daoc-re 2026-12-06)
+extra	NiString: nistringed# / maxframe*	the client reads maxframes on doors only (daoc-re 2026-12-06)
+extra	NiString: nistringed# / billboard*	the client doesn't read user-prop billboards: only NiBillboardNode faces the camera (daoc-re 2026-12-06)
+extra	NiString: nistringed# / lod*	the client doesn't read it (daoc-re 2026-12-06)
+extra	NiString: userpropbuffer / nostrip*	the client doesn't read it (daoc-re 2026-12-06)
+extra	NiString: userpropbuffer / nihide*	the client doesn't read it (daoc-re 2026-12-06)
+extra	NiInteger: basemap#index*	the client doesn't read it (daoc-re 2026-12-06)
