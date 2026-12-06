@@ -46,7 +46,7 @@ public partial class WorldView
     private ushort _follow;          // follow or stick: the object followed (0: none)
     private float _followMetres;     // how close to keep
 
-    /// <summary>The interface size in use: the player's, else the screen's (see ClientSettings.UiScale).</summary>
+    /// <summary>The UI scale in use: the player's, else the screen's (see ClientSettings.UiScale).</summary>
     internal static float UiScale
     {
         get
@@ -451,7 +451,7 @@ public partial class WorldView
         }
 
         // A window left in the right or bottom half of the screen keeps its distance from that edge (stored negative: its
-        // far side's offset from the edge), so it stays in its corner when the interface size or the window changes. Retail
+        // far side's offset from the edge), so it stays in its corner when the UI scale or the window changes. Retail
         // stores the top-left corner only; at a bigger size the bars near the bottom then piled up on each other.
         private Vector2 ToEdges(Vector2 at, Vector2 screen)
         {

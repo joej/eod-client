@@ -188,7 +188,7 @@ Retail's Game Options window (main menu → IN-GAME OPTIONS) row by row, against
 | Quickbars | One / Two (Alt) / Three (Ctrl) | three bars, each shown or hidden on its own; no "how many" choice | 🟡 | | |
 | Spell Effect Icons: Width, Height, Oldest First | "10" × "4", on | — | ❌ | the effect icons window (M10) | |
 
-Ours only (not in retail's window): Display tab (window mode and size, frame rate, terrain look, interface size,
+Ours only (not in retail's window): Display tab (window mode and size, frame rate, terrain look, UI scale,
 field of view), Game tab (compass, clock, summary style, floating XP window), Keyboard tab (retail has a separate
 Configure Keyboard window).
 
@@ -207,7 +207,7 @@ slash commands. Same columns.
 | Water | `user.dat [water]` | Reflective / Classic / Shrouded Isles; reflection quality High/Medium/Low; update Often/Occasional/Seldom | one look of our own (audit B6) | 🟡 | | |
 | Atlantis terrain | graphics option | on / off | Settings → Display → Terrain | ✅ | | |
 | Screen size, window mode | `user.dat` | | Settings → Display | ✅ | | |
-| UI scale | `user.dat`, top-left-corner drag; no options control | 1.0–4.0 | Settings → Display → Interface size, and the drag | ✅ | | |
+| UI scale | `user.dat`, top-left-corner drag; no options control | 1.0–4.0 | Settings → Display → UI scale (slider and typed value), and the drag | ✅ | | |
 | Disable the UI-scale drag | `user.dat DisableLmbUiScaling` (1.130) | on / off | — | ❌ | | |
 | Spell effects shown | `user.dat [main] EffectsFlag`, also sent to the server (0xDC) | all / mine / none / mine + group | — | ❌ | spell effects (M12) | |
 | Classic icons | `user.dat [main] ClassicIcons` | on / off | — | ❌ | | |
@@ -367,4 +367,4 @@ See roadmap M9, "Screen and UI scale", which records retail's behaviour (one UI 
 over a virtual screen; absolute window positions saved per character; opacity per window; a Toggle
 Interface key) and our plan.
 
-**Interface size (2026-11-10):** Settings → Display → Interface size (1.0–4.0, Auto = screen height ÷ 720: 1.5 at 1080p) and retail's top-left-corner drag (daoc-re RE/63) scale every window we draw, live. Window places are kept relative to the nearest screen edge (retail keeps the top-left corner only).
+**UI scale (2026-11-10):** Settings → Display → UI scale (1.0–4.0, Auto = screen height ÷ 720: 1.5 at 1080p) and retail's top-left-corner drag (daoc-re RE/63) scale every window we draw, live. Window places are kept relative to the nearest screen edge (retail keeps the top-left corner only).

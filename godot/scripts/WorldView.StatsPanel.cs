@@ -57,7 +57,7 @@ public partial class WorldView
         _statsTabButtons.Clear();
         _statsPages.Clear();
         // Open at the start in the game (not offline: nothing to show, and it would cover the fixed camera shots); a rebuild
-        // (interface size) keeps it as it was.
+        // (UI scale) keeps it as it was.
         bool shown = _statsPanel?.Visible ?? _session is not null;
         _statsPanel = new HudWindow("stats", new Vector2(192, 448), s, screen => new Vector2(screen.X - 192, 0))
         {

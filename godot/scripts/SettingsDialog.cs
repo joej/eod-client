@@ -177,41 +177,54 @@ public partial class SettingsDialog : AcceptDialog
         grid.AddChild(manuscript);
 
         // Retail's ui_scale (1.0–4.0): every game window and its text together. Auto is retail's default, 1.0 (times a Retina display's density).
-        grid.AddChild(new Label { Text = "Interface size" });
+        grid.AddChild(new Label { Text = "UI scale" });
         var uiRow = new HBoxContainer();
         var ui = new HSlider
         {
             MinValue = 1, MaxValue = 4, Step = 0.05, Value = WorldView.UiScale, CustomMinimumSize = new Vector2(150, 0),
             SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
         };
-        var uiValue = new Label { Text = $"{WorldView.UiScale:0.00}", CustomMinimumSize = new Vector2(40, 0) };
-        var auto = new Button { Text = "Auto", FocusMode = Control.FocusModeEnum.None, TooltipText = "Retail's default size (1.0)" };
-        // Applied when the handle is let go, or at once for a click or key (rebuilding the windows on every step of a drag
-        // would stutter).
-        bool dragging = false;
-        void Apply()
+        // The exact value, typed (or stepped with its arrows).
+        var uiValue = new SpinBox
         {
-            ClientSettings.UiScale = (float)ui.Value;
+            MinValue = 1, MaxValue = 4, Step = 0.01, Value = WorldView.UiScale, CustomMinimumSize = new Vector2(84, 0),
+            TooltipText = "UI scale, 1.00–4.00",
+        };
+        var auto = new Button { Text = "Auto", FocusMode = Control.FocusModeEnum.None, TooltipText = "Retail's default size (1.0)" };
+        // While the handle is dragged the interface is stretched live (a preview); the windows are rebuilt at the new scale
+        // when it's let go, or at once for a click, a key or a typed value (a rebuild on every step would stutter).
+        bool dragging = false;
+        void Apply(double value)
+        {
+            ClientSettings.UiScale = (float)value;
             ClientSettings.NotifyChanged(display: false);
         }
         ui.DragStarted += () => dragging = true;
         ui.DragEnded += changed =>
         {
             dragging = false;
+            WorldView.PreviewUiScale(null);
             if (changed)
-                Apply();
+                Apply(ui.Value);
         };
         ui.ValueChanged += value =>
         {
-            uiValue.Text = $"{value:0.00}";
-            if (!dragging)
-                Apply();
+            uiValue.SetValueNoSignal(value);
+            if (dragging)
+                WorldView.PreviewUiScale((float)value);
+            else
+                Apply(value);
+        };
+        uiValue.ValueChanged += value =>
+        {
+            ui.SetValueNoSignal(value);
+            Apply(value);
         };
         auto.Pressed += () =>
         {
             ClientSettings.UiScale = 0;
             ui.SetValueNoSignal(WorldView.UiScale);
-            uiValue.Text = $"{WorldView.UiScale:0.00}";
+            uiValue.SetValueNoSignal(WorldView.UiScale);
             ClientSettings.NotifyChanged(display: false);
         };
         uiRow.AddChild(ui);

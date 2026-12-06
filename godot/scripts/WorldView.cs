@@ -454,6 +454,7 @@ public partial class WorldView : Node3D
         // Retail's camera: the field of view is across (Fov keeps the width), near 4 units.
         _camera = new Camera3D { Far = 8000f, Fov = ClientSettings.FieldOfView, KeepAspect = Camera3D.KeepAspectEnum.Width, Near = 4 * RegionMetresPerUnit };
         ClientSettings.Changed += OnSettingsChanged;
+        UiScalePreview += OnUiScalePreview;
         ReadMouseSettings();
         _camArm.AddChild(_camera);
         StartManuscript();
@@ -1051,6 +1052,7 @@ public partial class WorldView : Node3D
     public override void _ExitTree()
     {
         ClientSettings.Changed -= OnSettingsChanged;
+        UiScalePreview -= OnUiScalePreview;
         StopLighting();
         // A zone still being built isn't in the tree, so nothing else frees it.
         if (_building is var (unfinished, _, _))

@@ -23,7 +23,7 @@ public partial class WorldView
     private Label? _xpLevel;
     private bool _xpSubscribed;
 
-    // Built with the other HUD windows (and rebuilt with them when the interface size changes).
+    // Built with the other HUD windows (and rebuilt with them when the UI scale changes).
     private void BuildXpWindow(CanvasLayer overlay)
     {
         float s = UiScale;
