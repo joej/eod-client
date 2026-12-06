@@ -467,6 +467,16 @@ public partial class WorldView
             return new Vector2(home.X < 0 ? screen.X - skin.X + home.X + 1 : home.X, home.Y < 0 ? screen.Y - skin.Y + home.Y + 1 : home.Y);
         }
 
+        /// <summary>The window resized (a resize grip) to <paramref name="skin"/> skin pixels: its top-left stays, its
+        /// remembered place is stored again against the new size.</summary>
+        public void Resize(Vector2 skin)
+        {
+            Size = skin * _scale;
+            Clamp();
+            _home = ToEdges(Position / _scale, GetViewportRect().Size / _scale);
+            ClientSettings.SaveWindowPosition(_key, _home.Value);
+        }
+
         // Kept wholly on screen, as retail clamps a dragged window.
         private void Clamp()
         {

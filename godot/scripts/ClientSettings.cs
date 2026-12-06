@@ -389,6 +389,15 @@ public static class ClientSettings
 
     public static void SaveWindowPosition(string window, Vector2 position) => SaveIn("windows", window, position);
 
+    /// <summary>A resizable game window's size in skin pixels, as the player set it, or null: its default.</summary>
+    public static Vector2? PanelSize(string window)
+    {
+        ConfigFile cfg = Load();
+        return cfg.HasSectionKey("window_size", window) ? cfg.GetValue("window_size", window).AsVector2() : null;
+    }
+
+    public static void SavePanelSize(string window, Vector2 size) => SaveIn("window_size", window, size);
+
     /// <summary>A game window's opacity (0.01-1), as the player set it from the window's right-click menu, or null: its
     /// default (retail's default.ini: 68%, the clock 38%, the chat tabs 58% / 38%).</summary>
     public static float? WindowAlpha(string window)

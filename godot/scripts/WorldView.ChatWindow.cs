@@ -9,6 +9,8 @@
 // - plain text goes to the chat mode (the front tab's default channel, Say); /s /g /gu /c /as /os /bc and their long
 //   forms followed by a space switch it; %t is the target's name; the same command within 250 ms is dropped.
 // - 0xC8-0xCB in the middle of the screen (0xCA/0xCB also in chat, as Say).
+// - resizable, as retail's (its layout line keeps the window's width and height): ours by a grip in the bottom-right
+//   corner (how retail resizes isn't known), kept between 160 x 80 skin pixels and the game window, saved.
 // Ours: the client's own lines (local command replies) show on every tab; how long a middle-of-screen line stays (5 s)
 // and its sizes; no chat options window yet (retail's per-tab filters and colours are editable and saved per character).
 
@@ -23,7 +25,10 @@ public partial class WorldView
     private readonly record struct ChatLine(string Text, ChatType? Type, Color Colour, double At);
 
     private static readonly ChatTab[] ChatTabs = [ChatRules.Main, ChatRules.Combat];
-    private static readonly Vector2 ChatSize = new(312, 195);   // retail's default.ini, skin pixels
+    private static readonly Vector2 ChatDefaultSize = new(312, 195);   // retail's default.ini, skin pixels
+    private static readonly Vector2 ChatMinSize = new(160, 80);
+    private Vector2 ChatSize = ChatDefaultSize;                         // the window's size now (skin pixels)
+    private Control? _chatGrip;
     private const float ChatFont = 10, CentreSeconds = 5;
 
     private readonly List<ChatLine> _chatHistory = [];
@@ -42,6 +47,8 @@ public partial class WorldView
     private void BuildChatWindow(CanvasLayer overlay)
     {
         float s = UiScale;
+        Vector2 room = GetViewport().GetVisibleRect().Size / s;
+        ChatSize = (ClientSettings.PanelSize("chat") ?? ChatDefaultSize).Clamp(ChatMinSize, room.Max(ChatMinSize));
         _chatWindow = new HudWindow("chat", ChatSize, s, screen => new Vector2(0, screen.Y - ChatSize.Y - 36))
         {
             Wheel = ChatWheel,
@@ -88,10 +95,62 @@ public partial class WorldView
         _chatInput.TextSubmitted += OnChatSubmitted;
         _chatInput.FocusExited += KeyBindings.TypingEnded;
         _chatWindow.AddChild(_chatInput);
+        _chatGrip = ChatGrip(s);
+        _chatWindow.AddChild(_chatGrip);
         overlay.AddChild(_chatWindow);
 
         _centreText ??= NewCentreText(overlay);
         SelectChatTab(_chatTab);
+    }
+
+    // The bottom-right resize grip: drag it to size the window; the log and the input row follow, saved on release.
+    private Control ChatGrip(float s)
+    {
+        var grip = new Label
+        {
+            Text = "◢", MouseFilter = Control.MouseFilterEnum.Stop, MouseDefaultCursorShape = Control.CursorShape.Fdiagsize,
+            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom,
+            TooltipText = "Drag to resize",
+        };
+        grip.AddThemeFontSizeOverride("font_size", Mathf.RoundToInt(8 * s));
+        grip.AddThemeColorOverride("font_color", new Color(0.55f, 0.85f, 1f, 0.6f));
+        FixSize(grip, new Vector2(10, 12) * s);
+        grip.Position = (ChatSize - new Vector2(10, 12)) * s;
+        Vector2? from = null;
+        grip.GuiInput += e =>
+        {
+            if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left } b)
+            {
+                from = b.Pressed ? b.GlobalPosition : null;
+                if (!b.Pressed)
+                    ClientSettings.SavePanelSize("chat", ChatSize);
+                grip.AcceptEvent();
+            }
+            else if (e is InputEventMouseMotion m && from is Vector2 at && _chatWindow is not null)
+            {
+                Vector2 room = (GetViewport().GetVisibleRect().Size - _chatWindow.Position) / s;
+                Vector2 size = (ChatSize + (m.GlobalPosition - at) / s).Clamp(ChatMinSize, room.Max(ChatMinSize));
+                from = at + (size - ChatSize) * s;
+                SizeChat(size, s);
+                grip.AcceptEvent();
+            }
+        };
+        return grip;
+    }
+
+    private void SizeChat(Vector2 size, float s)
+    {
+        ChatSize = size;
+        _chatWindow?.Resize(size);
+        if (_chatLog is not null)
+            FixSize(_chatLog, new Vector2(size.X - 8, size.Y - 34) * s);
+        if (_chatInput is not null)
+        {
+            _chatInput.Position = new Vector2(2, size.Y - 17) * s;
+            FixSize(_chatInput, new Vector2(size.X - 4, 15) * s);
+        }
+        if (_chatGrip is not null)
+            _chatGrip.Position = (size - new Vector2(10, 12)) * s;
     }
 
     private Label NewCentreText(CanvasLayer overlay)
