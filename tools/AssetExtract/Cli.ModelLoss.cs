@@ -50,8 +50,12 @@ internal static partial class Cli
             checkedModels++;
 
             static bool IsVolume(string name) => name.StartsWith("eod", StringComparison.Ordinal);
-            int nifTris = model.Meshes.Where(m => !m.Helper).Sum(m => m.Triangles.Length);
-            int nifVolumeTris = model.Meshes.Where(m => m.Helper && (m.Collision || m.Climb != 0)).Sum(m => m.Triangles.Length);
+            // A triangle with two corners at one point has no area and draws nothing; the glTF writer leaves it out, so it
+            // isn't counted (the boiling-oil pot's 400, the dungeon folder's one-triangle patch volumes).
+            static int Solid(NifMesh m) => m.Triangles.Count(t => m.Vertices[t.A] != m.Vertices[t.B]
+                && m.Vertices[t.B] != m.Vertices[t.C] && m.Vertices[t.A] != m.Vertices[t.C]);
+            int nifTris = model.Meshes.Where(m => !m.Helper).Sum(Solid);
+            int nifVolumeTris = model.Meshes.Where(m => m.Helper && (m.Collision || m.Climb != 0)).Sum(Solid);
             int glbTris = 0, glbVolumeTris = 0;
             foreach (Node n in root.LogicalNodes)
                 if (n.Mesh is { } mesh)

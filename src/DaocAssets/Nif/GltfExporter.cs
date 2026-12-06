@@ -261,7 +261,13 @@ public static class GltfExporter
         foreach (NifMesh mesh in model.Meshes)
         {
             if (mesh.Helper)
+            {
+                // Collision and climb volumes, as in a static model: a rigged model can have them too (dungeon room
+                // STONERoom06's walls and floor beside its swinging chains; the boiling-oil siege pot's box).
+                if ((mesh.Collision || mesh.Climb != 0) && mesh.Triangles.Length > 0)
+                    scene.AddRigidMesh(BuildCollisionMesh(mesh), Matrix4x4.Identity).WithName(VolumePrefix(mesh) + NodeName(mesh));
                 continue;
+            }
             if (mesh.SkinJoints is { Length: > 0 } bones && mesh.Skin is not null)
             {
                 // The skin's own bones (the vertices' joint indices count these), then every other node of the skeleton

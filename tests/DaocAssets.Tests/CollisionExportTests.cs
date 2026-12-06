@@ -49,6 +49,30 @@ public sealed class CollisionExportTests
         Assert.Null(hull.Primitives.Single().GetVertexAccessor("NORMAL"));   // positions only
     }
 
+    [Fact]
+    public void ARiggedModelKeepsItsCollisionVolumes()
+    {
+        // A dungeon room with skinned chains (STONERoom06) took the rigged path, which dropped its walls' volumes.
+        var model = new NifModel
+        {
+            Version = new NifVersion(4, 2, 2, 0),
+            Joints = [new NifJoint { Name = "Bip01", Parent = -1, Local = System.Numerics.Matrix4x4.Identity }],
+            Meshes =
+            [
+                Tri("chain") with { TextureFile = "metal.dds", SkinJoints = [(0, System.Numerics.Matrix4x4.Identity)], Skin = [[(0, 1f)], [(0, 1f)], [(0, 1f)]] },
+                Tri("hull") with { Helper = true, Collision = true },
+                Tri("rungs") with { Helper = true, Climb = NifMesh.PlainClimb },
+                Tri("pick") with { Helper = true },
+            ],
+        };
+        string[] nodes = GltfExporter.BuildScene(model).ToGltf2().LogicalNodes.Select(n => n.Name).ToArray();
+
+        Assert.Contains(GltfExporter.CollisionPrefix + "hull", nodes);
+        Assert.Contains(GltfExporter.ClimbPrefix + "rungs", nodes);
+        Assert.DoesNotContain(nodes, n => n.Contains("pick"));
+        Assert.Contains("chain", nodes);
+    }
+
     [Theory]
     [InlineData("collidee", true)]
     [InlineData("collidee016", true)]

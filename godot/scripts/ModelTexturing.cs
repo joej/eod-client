@@ -371,8 +371,10 @@ public static class ModelTexturing
         }
         cache[stem] = result;
         // Not noted: eod… (collision volumes, never drawn) and meshN / meshN_M (a surface with a material and no texture name:
-        // the converter names it after its mesh, and it draws the material colour, W3; full audit item 6, explained).
-        if (result is null && !stem.StartsWith("eod", System.StringComparison.Ordinal) && !MeshNamed.IsMatch(stem))
+        // the converter names it after its mesh, and it draws the material colour, W3; full audit item 6, explained), and
+        // cloakpattern… (an emblem item's pattern slot: ItemPaint draws the emblem there, FigureLook.Gear).
+        if (result is null && !stem.StartsWith("eod", System.StringComparison.Ordinal) && !MeshNamed.IsMatch(stem)
+            && !stem.StartsWith("cloakpattern", System.StringComparison.OrdinalIgnoreCase))
             Fallbacks.Note("texture not found", $"{stem} ({_loading ?? "?"})");
         return result;
     }
