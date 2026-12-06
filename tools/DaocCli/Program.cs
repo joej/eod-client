@@ -22,8 +22,8 @@
 // quit path four ways: quit and wait; quit and move (the quit is called off); quit again;
 // quit while running. It prints the server's chat lines and sitting state as they arrive.
 // --cmd (repeatable, with --enter) sends a slash command after entering (and after --goto) and prints the chat
-// and system lines, door states (0x99) and objects (0xD9) that arrive in the next 2 s. Two are ours, not slash
-// commands: "!door ID [close]" sends a door click (0x99) for that id, "!target OID" selects an object (0xB0). "/jump to X Y Z REGION" goes through the session's jump, so the
+// and system lines, door states (0x99) and objects (0xD9) that arrive in the next 2 s. Three are ours, not slash
+// commands: "!jumppoint ID" uses a jump point (0x90) and prints the landing and heading, "!door ID [close]" sends a door click (0x99) for that id, "!target OID" selects an object (0xB0). "/jump to X Y Z REGION" goes through the session's jump, so the
 // client follows the move (the server would otherwise be sent the old position). --probe-hookpoints (with --enter)
 // asks a keep component for its free hookpoints (C→S 0x6F response 1 → S→C 0x65), then selects each of those and
 // of ids 0-37, 65, 97 and 129 (response 2 → 0x65, then the store 0x63) and prints one line per hookpoint: its items
@@ -359,6 +359,14 @@ async Task Command(string command)
         WorldPosition moved = await session.JumpAsync(jregion, jx, jy, jz);
         PositionAndObjectId m = moved.Position;
         Note($"jumped: region {m.RegionId}, zone {moved.Zone.Id} ({moved.Zone.Name}), x {m.X} y {m.Y} z {m.Z}");
+    }
+    else if (words is ["!jumppoint", var zp] && ushort.TryParse(zp, out ushort zonePointId))
+    {
+        // "!jumppoint ID": use a jump point (C→S 0x90) as walking through its doorway does, and print the landing.
+        Note($"> jump point {zonePointId}");
+        WorldPosition moved = await session.UseJumpPointAndFollowAsync(zonePointId);
+        PositionAndObjectId m = moved.Position;
+        Note($"landed: region {m.RegionId}, zone {moved.Zone.Id} ({moved.Zone.Name}), x {m.X} y {m.Y} z {m.Z}, heading {m.Heading}");
     }
     else if (words is ["!door", var did, ..] && uint.TryParse(did, out uint doorId))
     {

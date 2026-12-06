@@ -361,15 +361,26 @@ public sealed class ClientSession(DaocConnection connection, ClientVersion? vers
     /// another one. Nothing else may read packets meanwhile. A server that refuses (not a GM, or no
     /// zone at that spot) sends a chat message instead, and this times out.
     /// </summary>
-    public async Task<WorldPosition> JumpAsync(ushort regionId, float x, float y, float z, CancellationToken cancellationToken = default)
+    public Task<WorldPosition> JumpAsync(ushort regionId, float x, float y, float z, CancellationToken cancellationToken = default) =>
+        MoveAndFollowAsync(CommandRequest.Code, CommandRequest.Payload($"&jump to {(int)x} {(int)y} {(int)z} {regionId}"),
+            "is the account a GM?", cancellationToken);
+
+    /// <summary>
+    /// Uses jump point <paramref name="zonePointId"/> (C->S 0x90) and follows the move like <see cref="JumpAsync"/>:
+    /// for headless checks of where, and facing which way, a jump point lands. Nothing else may read packets meanwhile.
+    /// </summary>
+    public Task<WorldPosition> UseJumpPointAndFollowAsync(ushort zonePointId, CancellationToken cancellationToken = default) =>
+        MoveAndFollowAsync(RegionChangeRequest.Code, RegionChangeRequest.Payload(zonePointId),
+            "no such jump point for this realm?", cancellationToken);
+
+    private async Task<WorldPosition> MoveAndFollowAsync(byte code, byte[] payload, string refusalHint, CancellationToken cancellationToken)
     {
         await _positionLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             Require(SessionState.InWorld);
             State = SessionState.Relocating;
-            await connection.SendAsync(CommandRequest.Code,
-                CommandRequest.Payload($"&jump to {(int)x} {(int)y} {(int)z} {regionId}"), cancellationToken).ConfigureAwait(false);
+            await connection.SendAsync(code, payload, cancellationToken).ConfigureAwait(false);
         }
         catch
         {
@@ -394,7 +405,7 @@ public sealed class ClientSession(DaocConnection connection, ClientVersion? vers
             // a lost connection). Left Relocating, the keep-alive would hold back 0xA9 for good.
             State = SessionState.InWorld;
             if (e is TimeoutException)
-                throw new TimeoutException($"The server didn't move us within {JumpTimeout.TotalSeconds:0} s (is the account a GM?).");
+                throw new TimeoutException($"The server didn't move us within {JumpTimeout.TotalSeconds:0} s ({refusalHint}).");
             throw;
         }
 
