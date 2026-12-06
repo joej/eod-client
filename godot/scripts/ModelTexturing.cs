@@ -370,10 +370,14 @@ public static class ModelTexturing
                 break;
         }
         cache[stem] = result;
-        if (result is null && !stem.StartsWith("eod", System.StringComparison.Ordinal))   // eod… = collision volumes, never drawn
+        // Not noted: eod… (collision volumes, never drawn) and meshN / meshN_M (a surface with a material and no texture name:
+        // the converter names it after its mesh, and it draws the material colour, W3; full audit item 6, explained).
+        if (result is null && !stem.StartsWith("eod", System.StringComparison.Ordinal) && !MeshNamed.IsMatch(stem))
             Fallbacks.Note("texture not found", $"{stem} ({_loading ?? "?"})");
         return result;
     }
+
+    private static readonly System.Text.RegularExpressions.Regex MeshNamed = new(@"^mesh\d+(_\d+)?$");
 
     private static readonly System.Collections.Generic.Dictionary<string, ImageTexture?> KeepTextureCache = [];
 

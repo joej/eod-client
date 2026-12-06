@@ -172,7 +172,12 @@ public static class FigureLook
         foreach (WornItem item in worn)
         {
             if (!gear.GetProperty("items").TryGetProperty(item.Model.ToString(System.Globalization.CultureInfo.InvariantCulture), out var entry))
+            {
+                // Armour pieces are drawn as the figure's own skins, not from this table; a held item or helm should be here.
+                if (item.Slot is WornSlot.Helm or (>= WornSlot.RightHand and <= WornSlot.Ranged))
+                    Fallbacks.Note("worn item not in the gear table", $"item {item.Model} slot {item.Slot}");
                 continue;
+            }
             string? nif = null, bone = null, frame = "held";
             string? retexture = null;
             if (item.Slot == WornSlot.Helm)
@@ -206,7 +211,9 @@ public static class FigureLook
             if (skel.FindBone(bone) < 0 || !gear.GetProperty("nifs").TryGetProperty(nif, out var frames)
                 || ItemModel(modelsDir, nif, dirs) is not { } template)
             {
-                GD.PrintErr($"[gear] item {item.Model} slot {item.Slot}: {(skel.FindBone(bone) < 0 ? $"no bone '{bone}' in {skel.Name}" : $"no model {nif}")}");
+                string why = skel.FindBone(bone) < 0 ? $"no bone '{bone}' in {skel.Name}" : $"no model {nif}";
+                GD.PrintErr($"[gear] item {item.Model} slot {item.Slot}: {why}");
+                Fallbacks.Note("worn item not drawn", $"item {item.Model}: {why}");
                 continue;
             }
             var f = frames.GetProperty(frame);

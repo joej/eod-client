@@ -216,9 +216,15 @@ public partial class WorldView
         _iconTable ??= LoadIconTable();
         // An icons.csv id below 0 (but −1) or above 6199 draws icon 0, the question mark (icons note).
         if (kind == IconKind.Icon && number != -1 && (number < 0 || number > 6199))
+        {
+            Fallbacks.Note("icon id out of range (question mark)", $"{number}");
             return new SlotPicture(IconTexture(0), null, []);
+        }
         if (_iconTable.Resolve(kind, number) is not IconPicture p)
+        {
+            Fallbacks.Note("icon table has no row (no picture)", $"{kind} {number}");
             return SlotPicture.None;
+        }
         var marks = new List<(Texture2D, Vector2)>();
         foreach (IconMark m in p.Marks)
             if (Cell("wgsm_0.bmp", m.Cell * 10, 0, 10) is Texture2D t)
@@ -240,9 +246,15 @@ public partial class WorldView
         if (icon == -1)
             return null;
         if (icon < 0 || icon >= 1900)
+        {
+            Fallbacks.Note("icon base has no sheet (question mark)", $"{icon}");
             icon = 0;
+        }
         _iconSheets ??= LoadIconSheets();
-        return IconSheets.Locate(_iconSheets, icon) is var (sheet, x, y) ? Cell(sheet, x, y) : null;
+        if (IconSheets.Locate(_iconSheets, icon) is var (sheet, x, y))
+            return Cell(sheet, x, y);
+        Fallbacks.Note("icon not on any sheet (no picture)", $"{icon}");
+        return null;
     }
 
     // A cell (32 x 32 unless given) of a sheet in library/icons.
@@ -269,6 +281,8 @@ public partial class WorldView
                     tex = ImageTexture.CreateFromImage(img);
                 }
             }
+            if (tex is null)
+                Fallbacks.Note("icon sheet not found or won't load", sheet);
             _sheetTextures[sheet] = tex;
         }
         return tex is null ? null : new AtlasTexture { Atlas = tex, Region = new Rect2(x, y, size, size) };

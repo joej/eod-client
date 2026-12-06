@@ -64,7 +64,10 @@ public partial class WorldView
             string path = (_libraryPath ?? "").PathJoin("icons").PathJoin("spells.csv");
             _spellVisuals = SpellEffectTables.ParseSpells(Godot.FileAccess.FileExists(path) ? Godot.FileAccess.GetFileAsString(path) : "");
         }
-        return _spellVisuals.GetValueOrDefault(spell);
+        SpellVisual? v = _spellVisuals.GetValueOrDefault(spell);
+        if (v is null)
+            Fallbacks.Note("spell not in spells.csv (no visual)", $"{spell}");
+        return v;
     }
 
     private FxRow? FxRowOf(int id)
@@ -85,7 +88,12 @@ public partial class WorldView
                 }
             GD.Print($"[spellfx] {_fxRows.Count} drawable spell effects");
         }
-        return id > 0 ? _fxRows.GetValueOrDefault(id) : null;
+        if (id <= 0)
+            return null;
+        FxRow? row = _fxRows.GetValueOrDefault(id);
+        if (row is null)
+            Fallbacks.Note("spell effect not in speffects.csv", $"{id}");
+        return row;
     }
 
     // ----- the packets -----
@@ -195,6 +203,8 @@ public partial class WorldView
         {
             string path = (_libraryPath ?? "").PathJoin("models").PathJoin(row.Model + ".glb");
             template = Godot.FileAccess.FileExists(path) ? ModelTexturing.LoadGlb(path, TexDirs("effects")) : null;
+            if (template is null)
+                Fallbacks.Note("spell effect model not in the library", row.Model + ".glb");
             _fxTemplates[row.Model] = template;
         }
         return template?.Duplicate() as Node3D;

@@ -6,7 +6,7 @@
 set -u
 cd "$(dirname "$0")/.."
 OUT=private/audit/full-audit/6-fallbacks; LOGS=private/build/fallbacks; mkdir -p "$OUT" "$LOGS"
-rm -f "$OUT"/zone*.tsv
+rm -f "$OUT"/zone*.tsv   # zoneonline.tsv too
 TSV=src/DaocProtocol/World/zones.tsv
 run() {   # zone x y z region extra-args...
   local z=$1 x=$2 y=$3 h=$4 region=$5; shift 5
@@ -25,6 +25,12 @@ grep -E '^zone[0-9]+_KIND := ' private/build/zones.mk | sed -E 's/zone([0-9]+)_K
              read -r x y lh < "private/zones/zone$z/landing.txt"; run "$z" "$x" "$y" "$lh" "$region" ;;
   esac
 done
+# Online (spells, worn gear and icons only show with a server): with AUDIT_ACCOUNT and DAOC_PASSWORD set, that account's
+# slot-0 character logs in headless for 25 s, then quits (a player account: Quitcheck, eodtest2). Its file is "online".
+if [ -n "${AUDIT_ACCOUNT:-}" ] && [ -n "${DAOC_PASSWORD:-}" ]; then
+  godot-mono --headless --path godot -- --autologin "${AUDIT_HOST:-100.64.0.6}" "$AUDIT_ACCOUNT" --enter 0 --stay 25 \
+    --fallbacks "$PWD/$OUT/zoneonline.tsv" > "$LOGS/online.log" 2>&1
+fi
 {
   echo "# Client fallbacks, every zone (make audit-runtime, $(date +%F))"; echo
   echo "| Kind | Detail | Zones |"; echo "|---|---|---|"
