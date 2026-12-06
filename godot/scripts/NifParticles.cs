@@ -16,8 +16,12 @@
 //
 // A system whose particle shape or emitter sits under a moving node rides on that node's animation (all its particles
 // move with it; ours when only the emitter moves, where retail leaves the ones already born behind).
-// Ours (not traced): unlit cards; the bomb modifier and mesh particles are not drawn; play-once (clamped) systems loop
-// like the rest; systems end at 2048 units from the camera (the client's effect cull distance, RE/82).
+// Bombs (NiParticleBomb) push every live particle during their own window of the system's cycle (start to start +
+// duration), by delta-v over the duration: a planar bomb along its direction (away from its plane, on the emitter's
+// side), a spherical or cylindrical one outward (ours: from the emitter, not the bomb's point; decay ignored). Inferred
+// from the stock Gamebryo bomb.
+// Ours: unlit cards; play-once (clamped) systems loop like the rest; systems end at 2048 units from the
+// camera (the client's effect cull distance, RE/82).
 //
 // Settings → Graphics → Modern particles (off, Classic, by default; retail has none of these):
 // - soft particles: each card fades out where it meets the ground or a wall instead of cutting a hard line through it;
@@ -154,6 +158,7 @@ public static class NifParticles
         }
 
         Basis toLocal = emitter.Basis.Inverse();
+        var bombs = new System.Collections.Generic.List<Bomb>();
         Color ramp = Colors.Black;   // the colour over life, averaged (weighted by alpha): a firelight's colour
         foreach (JsonElement m in s.GetProperty("modifiers").EnumerateArray())
             switch (m.GetProperty("type").GetString())
@@ -196,22 +201,9 @@ public static class NifParticles
                     break;
                 }
                 case "bomb":
-                {
-                    // A push away from the emitter for its duration (ours, approximate: as an outward acceleration over
-                    // the first part of each particle's life, decay ignored; the bomb's own point and timing aren't used).
-                    float duration = Mathf.Max(F(m, "duration"), 0.05f);
-                    pm.RadialAccelMin = pm.RadialAccelMax = F(m, "delta_v") / duration;
-                    float until = Mathf.Clamp(duration / (life + lifeRandom), 0.02f, 1);
-                    var c = new Curve();
-                    c.AddPoint(new Vector2(0, 1));
-                    if (until < 1)
-                    {
-                        c.AddPoint(new Vector2(until, 1));
-                        c.AddPoint(new Vector2(Mathf.Min(until + 0.01f, 1), 0));
-                    }
-                    pm.RadialAccelCurve = new CurveTexture { Curve = c };
+                    if (BombFrom(m, emitter, toLocal) is Bomb bomb)
+                        bombs.Add(bomb);
                     break;
-                }
                 case "spin":
                 {
                     // Radians per second; some DAoC models write degrees (333.3: about a turn a second, as 6.28 is).
@@ -238,7 +230,7 @@ public static class NifParticles
         BlendKind kind = Blend(alphaFlags);
         quad.Material = Material(kind, texture);
         p.DrawPass1 = quad;
-        Timeline(p, s, life + lifeRandom);
+        Timeline(p, s, life + lifeRandom, [.. bombs], pm.Gravity);
 
         // A glowing system (light added) of real size gives the model a firelight: its texture's colour times the ramp's.
         if (kind is BlendKind.Add or BlendKind.AddAll && rate > 0 && size * 2 >= 0.05f)
@@ -260,7 +252,7 @@ public static class NifParticles
     // into view; one whose window or keys change over its cycle is driven each frame (UpdateTimelines). An effect plays its
     // systems once from the start (PlayOnce).
     private sealed record Timing(float EmitStart, float EmitStop, float Start, float Stop, bool Once,
-        (float Time, bool Visible)[] Vis, float VisStart, float VisStop, bool VisOnce)
+        (float Time, bool Visible)[] Vis, float VisStart, float VisStop, bool VisOnce, Bomb[] Bombs, Vector3 Gravity)
     {
         public float Cycle => Mathf.Max(Stop - Start, 0.001f);
 
@@ -280,7 +272,7 @@ public static class NifParticles
         }
 
         // Whether the system changes over its cycle at all (else it just burns).
-        public bool Varies => Vis.Length > 0 && Vis.Any(k => !k.Visible)
+        public bool Varies => Bombs.Length > 0 || Vis.Length > 0 && Vis.Any(k => !k.Visible)
             || EmitStop > EmitStart && (EmitStart > Start + 0.05f || EmitStop < Stop - 0.05f);
     }
 
@@ -288,7 +280,28 @@ public static class NifParticles
 
     private static bool Clamped(int flags) => ((flags >> 1) & 3) == 2;
 
-    private static void Timeline(GpuParticles3D p, JsonElement s, float life)
+    // A bomb as the particles feel it, in the emitter's frame: a planar one as a push along a direction, a spherical or
+    // cylindrical one as an outward push. Acceleration = delta-v spread over the duration.
+    private sealed record Bomb(float Start, float Duration, Vector3 Push, float Outward)
+    {
+        public bool ActiveAt(float t) => t >= Start && t < Start + Duration;
+    }
+
+    private static Bomb? BombFrom(JsonElement m, Transform3D emitter, Basis toLocal)
+    {
+        float duration = F(m, "duration");
+        if (duration <= 0)
+            return null;
+        float accel = F(m, "delta_v") / duration;
+        if ((int)F(m, "symmetry") != 2)
+            return new Bomb(F(m, "start"), duration, Vector3.Zero, accel);
+        Vector3 dir = V(m, "direction").Normalized();
+        // Away from the bomb's plane: the particles are on the emitter's side of it.
+        float side = (emitter.Origin - V(m, "position")).Dot(dir) < 0 ? -1 : 1;
+        return new Bomb(F(m, "start"), duration, toLocal * dir * accel * side, 0);
+    }
+
+    private static void Timeline(GpuParticles3D p, JsonElement s, float life, Bomb[] bombs, Vector3 gravity)
     {
         (float, bool)[] vis = [];
         float vs = 0, ve = 0;
@@ -299,13 +312,13 @@ public static class NifParticles
             (vs, ve, visOnce) = (F(v, "start"), F(v, "stop"), Clamped((int)F(v, "flags")));
         }
         var timing = new Timing(F(s, "emit_start"), F(s, "emit_stop"), F(s, "start"), F(s, "stop"),
-            Clamped((int)F(s, "flags")), vis, vs, ve, visOnce);
+            Clamped((int)F(s, "flags")), vis, vs, ve, visOnce, bombs, gravity);
         TimingList.Add(timing);
         p.SetMeta("timing", TimingList.Count - 1);
         if (timing.Varies || timing.Once)
             p.AddToGroup(TimelineGroup, persistent: true);
-        else
-            p.Preprocess = life;   // already burning when it comes into view
+        if (!timing.Once && !(timing with { Bombs = [] }).Varies)
+            p.Preprocess = life;   // already burning when it comes into view (bombs alone don't stop it)
     }
 
     // Each system's timing; a node finds its own by its "timing" meta, which placed copies of a template keep.
@@ -350,6 +363,16 @@ public static class NifParticles
             bool shown = tm.ShownAt(t);
             if (p.Visible != shown)
                 p.Visible = shown;
+            if (tm.Bombs.Length > 0 && p.ProcessMaterial is ParticleProcessMaterial pm)
+            {
+                Vector3 g = tm.Gravity;
+                float outward = 0;
+                foreach (Bomb b in tm.Bombs)
+                    if (b.ActiveAt(t))
+                        (g, outward) = (g + b.Push, outward + b.Outward);
+                pm.Gravity = g;
+                pm.RadialAccelMin = pm.RadialAccelMax = outward;
+            }
         }
     }
 

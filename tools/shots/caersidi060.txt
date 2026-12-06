@@ -1,0 +1,7 @@
+# Fixed camera poses in Caer Sidi (zone 60, a dungeon) for tools/shots.sh: name X Y Z YAW PITCH
+# zone: 60
+# (region units; yaw degrees clockwise from north; pitch degrees, negative looks down).
+# ALTSTONEHall15's wall sconces: a moving glow ball, torch flame (its two particle bombs push it only in their window
+# of the 3.3 s cycle), smoke and embers (a live test, 2026-12-05).
+sconce_close  31882 37730 17125 180  -3   # the sconce from about 3 m: ball, flame, glow
+sconce_side   32171 37730 17125 180  -3   # the hall's other sconce, from the side

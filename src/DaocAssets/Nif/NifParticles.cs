@@ -25,6 +25,9 @@ public sealed record NifParticleSystem
     public required string Name { get; init; }
     /// <summary>Where particles are born: the emitter node's world transform in the model (NIF space).</summary>
     public required Matrix4x4 Emitter { get; init; }
+    /// <summary>The particle shape's world transform in the model (NIF space): the frame its modifiers' positions and
+    /// directions (gravity, bombs) are stored in. Identity when the shape sits at the model's origin.</summary>
+    public Matrix4x4 Shape { get; init; } = Matrix4x4.Identity;
     /// <summary>The texture the particles draw with (the shape's, or its parents'), or null.</summary>
     public string? Texture { get; init; }
     /// <summary>The NiAlphaProperty flags that apply (bit 0 blend, bits 1-4 source, 5-8 destination factor), or 0.</summary>
@@ -312,7 +315,7 @@ internal static class NifParticleReader
             Matrix4x4 at = (ctl.Emitter >= 0 ? world(ctl.Emitter) : null) ?? s.World;
             systems.Add(new NifParticleSystem
             {
-                Name = s.Name, Emitter = at, Texture = s.Texture, AlphaFlags = s.AlphaFlags,
+                Name = s.Name, Emitter = at, Shape = s.World, Texture = s.Texture, AlphaFlags = s.AlphaFlags,
                 Size = ctl.Size, Speed = ctl.Speed, SpeedRandom = ctl.SpeedRandom,
                 Declination = ctl.Declination, DeclinationVariation = ctl.DeclinationVariation,
                 PlanarAngle = ctl.PlanarAngle, PlanarAngleVariation = ctl.PlanarAngleVariation,

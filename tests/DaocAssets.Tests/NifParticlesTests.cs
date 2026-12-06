@@ -78,6 +78,30 @@ public sealed class NifParticlesTests
         Assert.Equal(1f, g.GetProperty("force").GetSingle(), 4);
     }
 
+    [Fact]
+    public void ForcePointsAreStoredInTheParticleShapesFrame()
+    {
+        // A torch flame whose particle shape sits 400 units along x, turned a quarter about z: its gravity point 20 units
+        // above the shape and a bomb pushing along the shape's x (Caer Sidi's hall sconces). In the model they are at the
+        // torch and pushing along the model's y, not at the model's origin.
+        Matrix4x4 shape = Matrix4x4.CreateRotationZ(MathF.PI / 2) * Matrix4x4.CreateTranslation(400, 0, 0);
+        var s = new NifParticleSystem
+        {
+            Name = "torch", Emitter = shape, Shape = shape, Texture = "flame000.dds",
+            Modifiers =
+            [
+                new NifParticleGravity(0, 40, true, new Vector3(0, 0, 20), new Vector3(0, 0, -1)),
+                new NifParticleBomb(0, 1, 90, 0.2f, 0, 2, new Vector3(8, 0, 0), new Vector3(1, 0, 0)),
+            ],
+        };
+        JsonElement mods = JsonDocument.Parse(NifParticleJson.ToJson([s])).RootElement.GetProperty("systems")[0].GetProperty("modifiers");
+        float[] At(int i, string key) => mods[i].GetProperty(key).EnumerateArray().Select(x => MathF.Round(x.GetSingle(), 3) + 0f).ToArray();
+        Assert.Equal(new[] { 10f, 0.5f, 0 }, At(0, "position"));   // 400 units = 10 m along x, 20 units = 0.5 m up
+        Assert.Equal(new[] { 10f, 0, -0.2f }, At(1, "position"));  // the shape's x is the model's y (glTF -z)
+        Assert.Equal(new[] { 0f, 0, -1 }, At(1, "direction"));
+        Assert.Equal(new[] { 0f, -1, 0 }, At(0, "direction"));     // down stays down
+    }
+
     [LiveFact("live-nif/campfire_sfx.nif")]
     public void ACampfireHasFlamesSmokeAndEmbers()
     {
