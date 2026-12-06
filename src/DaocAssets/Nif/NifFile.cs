@@ -492,7 +492,8 @@ public static partial class NifFile
         bool underNumbered = numberedHelper || IsNumberedHelperName(b.Name);
         bool underCollision = collision || IsCollisionName(b.Name);
         bool keeps = keepsMaterial || KeepsMaterialName(b.Name);
-        byte climbs = climb != 0 ? climb : ClimbOf(b.Name);
+        byte byExtra = ClimbByExtraData(blocks, index);   // read always, so the audit sees it read even where the name already says so
+        byte climbs = climb != 0 ? climb : ClimbOf(b.Name) is var byName and not 0 ? byName : byExtra;
         int moves = movers is not null && movers.TryGetValue(index, out int m) ? m : mover;
         if (b.Type is "NiNode" or "NiLODNode" or "NiBillboardNode")
         {
@@ -600,6 +601,21 @@ public static partial class NifFile
         string.IsNullOrEmpty(name) ? (byte)0
         : name.StartsWith("sclimb", StringComparison.OrdinalIgnoreCase) ? NifMesh.WallClimb
         : name.StartsWith("climb", StringComparison.OrdinalIgnoreCase) ? NifMesh.PlainClimb : (byte)0;
+
+    // A node whose string extra data contains "climb" is climbable exactly like a "climb" node (daoc-re 2026-12-06: the relic
+    // keep and frontier keeps carry it). Only the 4.x chain is read here.
+    private static byte ClimbByExtraData(Block[] blocks, int node)
+    {
+        for (int e = blocks[node].ExtraRef, guard = 0; e >= 0 && e < blocks.Length && guard < 64; e = blocks[e].NextRef, guard++)
+            if (blocks[e].Type == "NiStringExtraData")
+                foreach (string s in blocks[e].Strings)
+                    if (s.Contains("climb", StringComparison.OrdinalIgnoreCase))
+                    {
+                        NifUse.Mark(e, "climb extra data");
+                        return s.TrimStart().StartsWith("sclimb", StringComparison.OrdinalIgnoreCase) ? NifMesh.WallClimb : NifMesh.PlainClimb;
+                    }
+        return 0;
+    }
 
     private static readonly System.Text.RegularExpressions.Regex NumberedHelper = new(
         "^(collidee|pickee|ladder|climb|sclimb|shadowcaster)[0-9]+$",
