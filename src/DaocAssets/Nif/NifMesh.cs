@@ -81,6 +81,13 @@ public sealed record NifMesh
     /// <summary>Blended additively (its NiAlphaProperty blends onto ONE or DESTALPHA): glows and effects.</summary>
     public bool Additive { get; init; }
 
+    /// <summary>The shape's (or an ancestor's) <c>NiZBufferProperty</c> turns the depth test off (flags bit 0 clear).</summary>
+    public bool NoDepthTest { get; init; }
+
+    /// <summary>The shape's (or an ancestor's) <c>NiZBufferProperty</c> turns depth writes off (flags bit 1 clear): the shape
+    /// is hidden by what is in front of it but doesn't hide what is drawn after it (glows, decals, effect cards).</summary>
+    public bool NoDepthWrite { get; init; }
+
     /// <summary>Alpha below which a <see cref="SurfaceAlpha.Cutout"/> surface is discarded (0..1).</summary>
     public float AlphaCutoff { get; init; } = 0.5f;
 

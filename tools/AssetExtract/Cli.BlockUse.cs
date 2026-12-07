@@ -68,8 +68,9 @@ internal static partial class Cli
             }
             IReadOnlyDictionary<int, string> how = NifUse.End();
             files++;
-            if (o["--extra"] is not null)
-                foreach (NifFile.ExtraDatum x in NifFile.ExtraData(bytes))
+            // An unused extra-data block is judged by its keys (the --extra audit): explained here when every key it holds is.
+            var keysExplained = new Dictionary<int, bool>();
+            foreach (NifFile.ExtraDatum x in NifFile.ExtraData(bytes))
                 {
                     bool use = how.TryGetValue(x.Index, out string? h) && !h.StartsWith("dropped:", StringComparison.Ordinal);
                     IEnumerable<(string Key, string Value)> pairs = x.Type is "NiStringExtraData"
@@ -79,6 +80,9 @@ internal static partial class Cli
                     foreach ((string key, string value) in pairs)
                     {
                         string k = $"{x.Type.Replace("ExtraData", "")}: {(x.Name.Length > 0 && x.Type is "NiStringExtraData" ? Fold(x.Name) + " / " : "")}{key}";
+                        keysExplained[x.Index] = keysExplained.GetValueOrDefault(x.Index, true) && known.Why("extra", k) is not null;
+                        if (o["--extra"] is null)
+                            continue;
                         if (!extra.TryGetValue(k, out var e))
                             extra[k] = e = (0, 0, new(StringComparer.Ordinal), new(StringComparer.Ordinal));
                         string v = value.Length > 40 ? value[..40] + "…" : value;
@@ -102,7 +106,7 @@ internal static partial class Cli
                     byFile[name] = byFile.GetValueOrDefault(name) + 1;
                     tsv?.WriteLine($"{name}\t{i}\t{t}");
                     string subject = $"{t} @ {KnownList.Fold(name)}";
-                    if (known.Why("block", subject) is null)
+                    if (known.Why("block", subject) is null && !keysExplained.GetValueOrDefault(i))
                     {
                         unexplainedBlocks++;
                         string g = $"{t} @ {KnownList.Fold(Path.GetDirectoryName(name.Split(':')[0]) ?? "")}";

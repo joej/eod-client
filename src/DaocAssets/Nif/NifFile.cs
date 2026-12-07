@@ -125,6 +125,7 @@ public static partial class NifFile
         public ushort AlphaFlags;     // NiAlphaProperty -> flags (bit 0 blend, bits 5-8 dest, bit 9 test)
         public byte AlphaThreshold;   // NiAlphaProperty -> alpha-test reference value (0..255)
         public uint StencilDrawMode;  // NiStencilProperty -> face draw mode (3 = both sides)
+        public ushort ZFlags = 3;     // NiZBufferProperty -> flags (bit 0 depth test, bit 1 depth write)
         public int ExtraRef = -1;     // NiObjectNET -> its first extra data (4.x: a chain through each one's next ref)
         public int Controller = -1;   // NiObjectNET -> its first time controller
         public int NextRef = -1;      // NiExtraData / NiTimeController -> the next in its chain
@@ -321,6 +322,17 @@ public static partial class NifFile
                 case "NiStencilProperty":
                     ReadStencilProperty(ref c, b);
                     break;
+                case "NiZBufferProperty":
+                    try
+                    {
+                        // NiObjectNET (Name, Extra Data ref, Controller ref), Flags u16 (nif.xml; the 4.1+ Function
+                        // field after it is the compare function, which retail leaves at its default).
+                        c.SizedString();
+                        c.I32(); c.I32();
+                        b.ZFlags = c.U16();
+                    }
+                    catch (NifFormatException) { b.ZFlags = 3; }
+                    break;
             }
         }
 
@@ -465,7 +477,7 @@ public static partial class NifFile
     // ancestors (-1 = none): a property on a node applies to its subtree unless a descendant carries
     // its own of the same type.
     private static void Walk4x(ReadOnlySpan<byte> bytes, Block[] blocks, int index, Xform world,
-        HashSet<int> seen, List<NifMesh> meshes, bool helper = false, int alpha = -1, int stencil = -1,
+        HashSet<int> seen, List<NifMesh> meshes, bool helper = false, int alpha = -1, int stencil = -1, int zbuffer = -1,
         bool numberedHelper = false, int vertexColor = -1, Skeleton4x? skeleton = null, int parentJoint = -1, bool collision = false,
         bool keepsMaterial = false, IReadOnlyDictionary<int, int>? movers = null, int mover = -1, string? branches = null, byte climb = 0,
         List<NifBillboard>? billboards = null, int billboard = -1, bool restHidden = false, bool inAnim = false)
@@ -518,11 +530,12 @@ public static partial class NifFile
                     DropSubtree4x(blocks, far, "far LOD level");
             int nodeAlpha = FindProperty(blocks, b.Props, "NiAlphaProperty", alpha);
             int nodeStencil = FindProperty(blocks, b.Props, "NiStencilProperty", stencil);
+            int nodeZ = FindProperty(blocks, b.Props, "NiZBufferProperty", zbuffer);
             int nodeVertexColor = FindProperty(blocks, b.Props, "NiVertexColorProperty", vertexColor);
             foreach (int child in children)
                 Walk4x(bytes, blocks, child, w, seen, meshes,
                     underHelper || (child >= 0 && child < blocks.Length && IsDungeonHelper(b.Name, blocks[child].Name)),
-                    nodeAlpha, nodeStencil, underNumbered,
+                    nodeAlpha, nodeStencil, nodeZ, underNumbered,
                     nodeVertexColor, skeleton, joint, collision: underCollision, keepsMaterial: keeps, movers: movers, mover: moves,
                     branches: branches, climb: climbs, billboards: billboards, billboard: billboard,
                     restHidden: underRestHidden, inAnim: underAnim);
@@ -541,7 +554,7 @@ public static partial class NifFile
                 else if (skeleton is { RigidToNodes: true } && parentJoint >= 0)
                     skeleton.Rigid.Add((meshes.Count, parentJoint, ToMatrix(world)));
                 meshes.Add(WithSurface(BakeTransform(geom, skinned ? Xform.Identity : w, $"mesh{index}",
-                    texture, ShapeMaterialColor(blocks, b)), blocks, b, alpha, stencil, vertexColor)
+                    texture, ShapeMaterialColor(blocks, b)), blocks, b, alpha, stencil, vertexColor, zbuffer)
                     with
                     {
                         Helper = underHelper || (underNumbered && texture is null), Collision = underCollision, Climb = climbs,
@@ -831,8 +844,14 @@ public static partial class NifFile
     // colours, kept only when the shape's or an ancestor's NiVertexColorProperty uses them (vertex
     // mode 2: they give the ambient and diffuse colour).
     private static NifMesh WithSurface(NifMesh mesh, Block[] blocks, Block shape, int inheritedAlpha,
-        int inheritedStencil, int inheritedVertexColor = -1)
+        int inheritedStencil, int inheritedVertexColor = -1, int inheritedZ = -1)
     {
+        // Depth test and write from the shape's (or an ancestor's) NiZBufferProperty; none = both on.
+        // Carried on the mesh, not drawn yet (full audit 2026-12-06): of the 4.x shapes with writes off, the 2,259 blended and
+        // additive ones already draw without depth writes; the 3,814 cut-outs and 17 opaque shapes (temple flame shells, the apple
+        // tree's trunk) still write depth, because Godot draws them in its unsorted opaque pass. No drawn shape turns the test off.
+        int z = FindProperty(blocks, shape.Props, "NiZBufferProperty", inheritedZ);
+        ushort zFlags = z >= 0 ? blocks[z].ZFlags : (ushort)3;
         int a = FindProperty(blocks, shape.Props, "NiAlphaProperty", inheritedAlpha);
         int st = FindProperty(blocks, shape.Props, "NiStencilProperty", inheritedStencil);
         (SurfaceAlpha mode, float cutoff) = a < 0
@@ -858,6 +877,7 @@ public static partial class NifFile
             Additive = a >= 0 && Additive(blocks[a].AlphaFlags),
             DarkTextureFile = dark, DarkTexCoords = darkUv, DetailTextureFile = detail, DetailTexCoords = detailUv,
             GlowTextureFile = glow,
+            NoDepthTest = (zFlags & 1) == 0, NoDepthWrite = (zFlags & 2) == 0,
         };
     }
 
