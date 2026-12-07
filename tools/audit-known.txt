@@ -89,3 +89,4 @@ extra	NiString: nistringed# / lod*	the client doesn't read it (daoc-re 2026-12-0
 extra	NiString: userpropbuffer / nostrip*	the client doesn't read it (daoc-re 2026-12-06)
 extra	NiString: userpropbuffer / nihide*	the client doesn't read it (daoc-re 2026-12-06)
 extra	NiInteger: basemap#index*	the client doesn't read it (daoc-re 2026-12-06)
+block	NiDitherProperty @ *	dithering only changes colour on a 16-bit back buffer; retail on current cards and our client draw in 32-bit or more, so it has no visible effect (daoc-re 2026-12-06: stock, negligible)
