@@ -386,6 +386,8 @@ public static partial class NifFile
             }
             (string[] Names, (int, float)[][] Weights)? byName = shape.SkinRef >= 0 && !skinned
                 ? NamedSkin(blocks[shape.SkinRef], verts.Length) : null;
+            if (byName is not null)
+                NifUse.Mark(shape.SkinRef, "skin");   // its skin data ref and bone count (the bones themselves by name)
             (Vector3[][] Targets, int[] Codes)? morphs = Morphs(shape, data.Vertices.Length, skinned ? Matrix4x4.Identity : world);
             return new NifMesh
             {
