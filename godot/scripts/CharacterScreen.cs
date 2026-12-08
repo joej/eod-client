@@ -140,7 +140,11 @@ public partial class CharacterScreen : Control
         }
     }
 
-    public override void _ExitTree() => Fire(Disconnect);
+    public override void _ExitTree()
+    {
+        Fire(Disconnect);
+        ShutdownCleanup.Run();
+    }
 
     public override void _Notification(int what)
     {
