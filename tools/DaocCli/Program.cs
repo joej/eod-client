@@ -10,7 +10,7 @@
 //       [--cmd "<text>"]... [--probe-hookpoints <keepId> <componentId>]
 //
 // --realm is used when the account has no realm yet (or may use all realms); default albion.
-// --create makes a level 1 Briton Armsman (Albion only) in the first free slot; --delete removes
+// --create makes a level 1 Briton Armsman (Albion) or Celt Hero (Hibernia) in the first free slot; --delete removes
 // the character in a slot (0-9) of the account's realm. Both list the characters again afterwards.
 // --enter puts the character in a slot into the world and keeps the session alive for --stay
 // seconds (default 10), reports what arrived, then logs out with /quit (about 20 s). --goto then
@@ -148,16 +148,21 @@ try
 
     if (createName is not null)
     {
-        if (realm != Realm.Albion)
-            throw new ArgumentException("--create only knows an Albion character (Briton Armsman).");
+        if (realm is not (Realm.Albion or Realm.Hibernia))
+            throw new ArgumentException("--create knows an Albion (Briton Armsman) or Hibernian (Celt Hero) character.");
         int slot = Enumerable.Range(0, CharacterOverview.SlotsPerRealm)
             .Except(overview.Characters.Select(c => c.Slot))
             .DefaultIfEmpty(-1).First();
         if (slot < 0)
-            throw new ArgumentException("No free slot in Albion.");
-        // Briton bases are 60 each; +10 STR, DEX and CON spend exactly the 30 bonus points.
-        var character = new NewCharacter(createName, Realm.Albion, slot, ClassId: 2, Race: 1, Female: false, Model: 32,
-            new CharacterStats(70, 70, 70, 60, 60, 60, 60, 60));
+            throw new ArgumentException($"No free slot in {realm}.");
+        // Briton and Celt bases are 60 each (OpenDAoC GlobalConstants); +10 STR, DEX and CON spend exactly the 30 bonus
+        // points. Albion: Briton (race 1, model 32) Armsman (2); Hibernia: Celt (race 9, model 302) Hero (44). Both are
+        // stored as their base class (StartAsBaseClass).
+        var character = realm == Realm.Albion
+            ? new NewCharacter(createName, Realm.Albion, slot, ClassId: 2, Race: 1, Female: false, Model: 32,
+                new CharacterStats(70, 70, 70, 60, 60, 60, 60, 60))
+            : new NewCharacter(createName, Realm.Hibernia, slot, ClassId: 44, Race: 9, Female: false, Model: 302,
+                new CharacterStats(70, 70, 70, 60, 60, 60, 60, 60));
         Print(realm, await session.CreateCharacterAsync(character));
     }
     else if (deleteSlot is int slot)
