@@ -518,7 +518,9 @@ better-looking versions.
 - **Done when:** you can select a target, see its and your vitals, talk to an NPC, and stand on/bump
   into the world's solid geometry instead of passing through it.
 
-### M10 — Combat and inventory you can see
+### M10 — Combat and inventory you can see ✅
+**Done** 2026-12-09 · shot 2026-12-09_38_fighting-a-wolf
+(earlier steps: 2026-12-09_39_another-player-waves)
 *The game reads as the game.*
 - Interpret combat packets (attack/animation/damage/death) so fights are visible; send basic combat
   actions.
@@ -535,8 +537,12 @@ better-looking versions.
   "Emotes and postures".
 - **Done when:** you can engage a mob, see the exchange and outcome, and manage what you're wearing; another
   player's /wave shows as a wave.
+- *Verified live 2026-12-09:* a level 21 Armsman fought a grey wolf to its death (0xBC both ways, health bars, "dies"),
+  swapped the weapon in the right hand by moving items (0xDD; "You wield the bronze dirk"), and saw another player's
+  /wave play as a wave. Still open: style and ranged clips, hit sounds.
 
-### M11 — Dungeons and cities
+### M11 — Dungeons and cities ✅
+**Done** 2026-12-09 · shot 2026-12-09_40_walking-the-tomb-of-mithra
 *Go inside: the 299 zones that aren't heightmaps.*
 Measured 2026-11-01 (`docs/world-coverage.md`): 282 dungeon zones and 17 "skycity" zones are built
 from a different, chunk-based format: `dungeon.chunk` (a list of NIF pieces), `dungeon.place`
@@ -582,6 +588,8 @@ format work like the NIF audit, not reverse engineering. Capital cities may be a
   the client's own door id; damaged pieces take the damage overlay or their damaged models, and a raised tower its
   rubble. Not yet: the crumble effect, raised towers' raze models, door sounds.
 - **Done when:** you can enter a dungeon from its zone jump and walk it, rendered from its pieces.
+- *Verified live 2026-12-09:* in through the Tomb of Mithra's doorway in Camelot Hills (zone point 24, region 21), then
+  about 700 units down its halls with collision. Still open: the sky model, door sounds, four-state and outdoor doors.
 
 ### M12 — Atmosphere: effects, sound and music
 *The world moves and makes noise, and the game opens as retail does.*
