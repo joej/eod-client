@@ -20,9 +20,10 @@ public partial class WorldView
     // Developer options for repeatable views of the real client (rendered comparisons):
     //   --campose X Y Z YAW PITCH  start in free-fly with the camera at region coordinates X Y Z,
     //                              looking along YAW (degrees, 0 = north, 90 = east) and PITCH (degrees)
-    //   --shot SECONDS             save a screenshot (as P does) after that many seconds in the world
+    //   --shot SECONDS[,SECONDS..] save a screenshot (as P does) after that many seconds in the world (each time listed)
     //   --view LABEL               view distance for this run (classic, x1.5, x2, x4), not saved
     private double _shotAt = -1;
+    private readonly System.Collections.Generic.Queue<double> _shotTimes = new();
 
     // Every pose shot: retail's field of view. A pose whose camera stands on the character (a first-person shot matched with retail's, which hides your own body)
     // doesn't show the character: offline, its stand-in capsule (a bright blue back stripe) filled the frame.
@@ -98,10 +99,14 @@ public partial class WorldView
         }
         // --attack SECONDS presses the attack key (H) after 2 s and again SECONDS later, to check attack mode (the
         // server's 0x74 answers, drawn weapons, the combat idle) without a keyboard; --shot can catch it drawn.
+        // --attack-at SECONDS starts it then instead (e.g. after --target has picked a mob).
         int attackArg = System.Array.IndexOf(args, "--attack");
+        int attackAtArg = System.Array.IndexOf(args, "--attack-at");
+        double attackAt = attackAtArg >= 0 && attackAtArg + 1 < args.Length && double.TryParse(args[attackAtArg + 1],
+            System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double aAt) ? aAt : 2.0;
         if (attackArg >= 0 && attackArg + 1 < args.Length && double.TryParse(args[attackArg + 1], System.Globalization.NumberStyles.Float,
                 System.Globalization.CultureInfo.InvariantCulture, out double attackFor))
-            GetTree().CreateTimer(2.0).Timeout += () =>
+            GetTree().CreateTimer(attackAt).Timeout += () =>
             {
                 _ = SendAttack(true);
                 GetTree().CreateTimer(attackFor).Timeout += () => _ = SendAttack(false);
@@ -627,6 +632,19 @@ public partial class WorldView
                 GetTree().CreateTimer(walkAt).Timeout += () =>
                     (_walkPoint, _walkUntil, _shotOnArrival) = (ToGodot(wx, wy, 0), _seconds + 300, shot);
         }
+        // --walk-at SECONDS X Y (repeatable): at that time, run to that region point (replacing any walk under way), e.g. down a
+        // ramp, then through a doorway, then on inside the dungeon after the region change.
+        for (int wa = System.Array.IndexOf(args, "--walk-at"); wa >= 0 && wa + 3 < args.Length; wa = System.Array.IndexOf(args, "--walk-at", wa + 4))
+            if (double.TryParse(args[wa + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double walkAtT)
+                && float.TryParse(args[wa + 2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float walkAtX)
+                && float.TryParse(args[wa + 3], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float walkAtY))
+                GetTree().CreateTimer(walkAtT).Timeout += () =>
+                {
+                    if (!IsInstanceValid(this))
+                        return;
+                    GD.Print($"[world] --walk-at {walkAtT}: running to ({walkAtX}, {walkAtY})");
+                    (_walkPoint, _walkUntil, _shotOnArrival) = (ToGodot(walkAtX, walkAtY, 0), _seconds + 300, false);
+                };
         // --inspect-at X Y [--inspect-time S, default 8] (repeatable): the inspect readout for that screen point (in pixels of
         // the window), logged, as a left click on it shows it: which model, mesh and material a shot shows there.
         int it = System.Array.IndexOf(args, "--inspect-time");
@@ -661,6 +679,13 @@ public partial class WorldView
                     GiveItem(slot, id);
             };
         }
+        // --move-item FROM TO SECONDS (repeatable): at that time, move the item in slot FROM to slot TO, as dragging it there
+        // does (C→S 0xDD; the server swaps, equips or stacks). E.g. 40 10 = the first backpack item into the right hand.
+        for (int mi = System.Array.IndexOf(args, "--move-item"); mi >= 0 && mi + 3 < args.Length;
+             mi = System.Array.IndexOf(args, "--move-item", mi + 4))
+            if (byte.TryParse(args[mi + 1], out byte moveFrom) && ushort.TryParse(args[mi + 2], out ushort moveTo)
+                && double.TryParse(args[mi + 3], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double moveItemAt))
+                GetTree().CreateTimer(moveItemAt).Timeout += () => MoveItem(moveFrom, moveTo);
         // --drop-item SLOT [--drop-at SECONDS, default 4]: drop that inventory item on the ground, as dragging it out over
         // the world does (with its question; --accept-dialogs answers it).
         int di = System.Array.IndexOf(args, "--drop-item");
@@ -700,10 +725,16 @@ public partial class WorldView
         if (release >= 0 && release + 1 < args.Length && double.TryParse(args[release + 1], System.Globalization.NumberStyles.Float,
                 System.Globalization.CultureInfo.InvariantCulture, out double after))
             _devReleaseAfter = after;
+        // --shot SECONDS[,SECONDS...]: one screenshot at each of those times (e.g. a swing, the reaction, the kill).
         int s = System.Array.IndexOf(args, "--shot");
-        if (s >= 0 && s + 1 < args.Length && double.TryParse(args[s + 1], System.Globalization.NumberStyles.Float,
-                System.Globalization.CultureInfo.InvariantCulture, out double at))
-            _shotAt = at;
+        if (s >= 0 && s + 1 < args.Length)
+        {
+            foreach (string t in args[s + 1].Split(','))
+                if (double.TryParse(t, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double at))
+                    _shotTimes.Enqueue(at);
+            if (_shotTimes.Count > 0)
+                _shotAt = _shotTimes.Dequeue();
+        }
     }
 
     // A fixed shot set (--shots FILE --shots-out DIR): each line of FILE is "name X Y Z YAW PITCH"

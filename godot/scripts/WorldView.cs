@@ -271,6 +271,14 @@ public partial class WorldView : Node3D
     /// note; the keep-alive keeps running until this node leaves the tree. The server sits the
     /// character down; moving raises <see cref="QuitInterrupted"/>.
     /// </summary>
+    /// <summary>Stops every automatic movement (auto-run, a run to a point or an NPC, a follow), as a key press would: a timed
+    /// dev quit (--stay) must sit still, or the server calls the quit off and the closing socket leaves the character link-dead.</summary>
+    public void StopAutoMovement()
+    {
+        _autoRun = false;
+        (_walkPoint, _walkTo, _follow) = (null, 0, 0);
+    }
+
     public void BeginQuit()
     {
         _draining = false;
@@ -1220,7 +1228,7 @@ public partial class WorldView : Node3D
         _highlight.AlbedoColor = new Color(1f, 0f, 1f, 0.15f + 0.15f * Mathf.Sin((float)_seconds * 4f));
         if (_shotAt >= 0 && _seconds >= _shotAt)
         {
-            _shotAt = -1;
+            _shotAt = _shotTimes.Count > 0 ? _shotTimes.Dequeue() : -1;
             _ = SaveScreenshot();
         }
         if (_chase)

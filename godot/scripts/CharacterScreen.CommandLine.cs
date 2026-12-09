@@ -117,8 +117,9 @@ public partial class CharacterScreen
             if (ok)
             {
                 GD.Print("quitting (/quit)…");
+                _world.StopAutoMovement();
                 ok = await LeaveWorld();
-                GD.Print(_status.Text);
+                GD.Print(ok ? _status.Text : $"quit did not finish ({_status.Text}): the character may be link-dead for 60 s");
             }
         }
 
