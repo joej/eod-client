@@ -197,7 +197,7 @@ try
     return 0;
 }
 catch (Exception e) when (e is IOException or OperationCanceledException or TimeoutException or SocketException
-                              or InvalidDataException or ArgumentException or NotSupportedException)
+                              or InvalidDataException or ArgumentException or NotSupportedException or QuitRefusedException)
 {
     Console.Error.WriteLine($"failed: {e.Message}");
     return 1;
@@ -347,6 +347,7 @@ async Task QuitChecks(Realm realm, int slot)
     {
         try { await t; }
         catch (OperationCanceledException) { }
+        catch (QuitRefusedException refused) { Console.WriteLine($"  {refused.Message}"); }   // e.g. quit while running
     }
 }
 

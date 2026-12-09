@@ -293,13 +293,13 @@ public partial class WorldView : Node3D
     public event Action? QuitInterrupted;
 
     /// <summary>The quit was called off: back to playing (draining again, the Quit button usable).</summary>
-    public void EndQuit()
+    public void EndQuit(string message)
     {
         _quitting = false;
         _draining = true;
         _note = "";
         _button.Disabled = false;
-        AppendChat("Quit cancelled: you moved.", new Color(0.6f, 0.8f, 1f));
+        AppendChat(message, new Color(0.6f, 0.8f, 1f));
     }
 
     private bool _quitting;

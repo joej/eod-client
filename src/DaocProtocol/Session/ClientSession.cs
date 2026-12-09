@@ -568,14 +568,49 @@ public sealed class ClientSession(DaocConnection connection, ClientVersion? vers
     /// ended the game instead. The server sits the character down for the timer; to call the quit
     /// off, stand up with <see cref="SitAsync"/> and cancel this wait: the session stays in the world,
     /// and the packets read meanwhile wait in <see cref="TakeSkipped"/>.
+    /// The server may refuse instead (OpenDAoC <c>GamePlayer.Quit</c>: moving, dead, mounted, crafting, in an
+    /// instance): then it sends only a chat line, no timer and no 0xA4. An accepted quit sits the character
+    /// down (0xAD with the sitting byte) at once, so when neither that nor 0xA4 comes within
+    /// <see cref="QuitRefusalWindow"/>, this throws <see cref="QuitRefusedException"/> with the server's last
+    /// line (the session stays in the world) rather than wait out <see cref="QuitTimeout"/>, after which a
+    /// closed socket would leave the character link-dead. A character already sitting (/sit) isn't sat down
+    /// again, so for it a refusal still takes the whole timeout.
     /// </summary>
     public async Task<CharacterOverview?> QuitAsync(CancellationToken cancellationToken = default)
     {
         Require(SessionState.InWorld);
         await connection.SendAsync(CommandRequest.Code, CommandRequest.Payload("&quit"), cancellationToken).ConfigureAwait(false);
-        ServerPacket reply = await ExpectAsync(cancellationToken, QuitTimeout, QuitReply.Code).ConfigureAwait(false);
+        var started = System.Diagnostics.Stopwatch.StartNew();
+        string? lastLine = null;
+        bool accepted = false;
+        while (!accepted)
+        {
+            TimeSpan left = QuitRefusalWindow - started.Elapsed;
+            ServerPacket packet;
+            try
+            {
+                packet = await ExpectAsync(cancellationToken, left > TimeSpan.Zero ? left : TimeSpan.Zero,
+                    QuitReply.Code, StatusUpdate.Code, ChatMessage.Code).ConfigureAwait(false);
+            }
+            catch (TimeoutException)
+            {
+                throw new QuitRefusedException(lastLine);
+            }
+            if (packet.Code == QuitReply.Code)
+                return await FinishQuitAsync(packet, cancellationToken).ConfigureAwait(false);
+            KeepSkipped(packet);   // still the world's to show (the line, the vitals)
+            if (packet.Code == ChatMessage.Code)
+                lastLine = ChatMessage.Parse(packet.Payload).Text;
+            else if (StatusUpdate.Parse(packet.Payload).IsSitting)
+                accepted = true;
+        }
+        ServerPacket reply = await ExpectAsync(cancellationToken, QuitTimeout - started.Elapsed, QuitReply.Code).ConfigureAwait(false);
         return await FinishQuitAsync(reply, cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>How long an accepted quit takes to sit the character down (0xAD), at most: otherwise the server refused.
+    /// OpenDAoC sits the character in the same call that answers the command; 3 s is slack for the network.</summary>
+    public TimeSpan QuitRefusalWindow { get; set; } = TimeSpan.FromSeconds(3);
 
     /// <summary>
     /// Completes a quit from its 0xA4: as <see cref="QuitAsync"/> does once the reply is in. Call it for
@@ -978,6 +1013,12 @@ public sealed class ClientSession(DaocConnection connection, ClientVersion? vers
 
     private int _awaiting;
 
+    private void KeepSkipped(ServerPacket packet)
+    {
+        if (State is SessionState.InWorld or SessionState.Relocating || _enteringWorld)
+            lock (_skipped) { if (_skipped.Count < MaxSkipped) _skipped.Add(packet); }
+    }
+
     private async Task<ServerPacket> ExpectAsync(CancellationToken cancellationToken, TimeSpan replyTimeout, params byte[] codes)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -992,8 +1033,7 @@ public sealed class ClientSession(DaocConnection connection, ClientVersion? vers
                     return packet;
                 // Not the reply: kept in the world (NPC creates, positions, chat that arrive during
                 // world entry or a move), for whoever handles world packets to take with TakeSkipped.
-                if (State is SessionState.InWorld or SessionState.Relocating || _enteringWorld)
-                    lock (_skipped) { if (_skipped.Count < MaxSkipped) _skipped.Add(packet); }
+                KeepSkipped(packet);
             }
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -1005,4 +1045,12 @@ public sealed class ClientSession(DaocConnection connection, ClientVersion? vers
             Interlocked.Decrement(ref _awaiting);
         }
     }
+}
+
+/// <summary>The server refused a quit (moving, dead, mounted, crafting, in an instance): <see cref="ServerLine"/> is
+/// its last chat line, normally the reason. The character is still in the world.</summary>
+public sealed class QuitRefusedException(string? serverLine)
+    : InvalidOperationException(serverLine is null ? "The server refused to quit." : $"The server refused to quit: {serverLine}")
+{
+    public string? ServerLine { get; } = serverLine;
 }

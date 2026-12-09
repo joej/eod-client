@@ -679,6 +679,20 @@ public partial class WorldView
                     GiveItem(slot, id);
             };
         }
+        // --quit-at SECONDS: press Quit then, as the player's button does (no stopping first): e.g. while running, to see
+        // the server refuse it ("You must be standing still to quit.") and play go on.
+        int qa = System.Array.IndexOf(args, "--quit-at");
+        if (qa >= 0 && qa + 1 < args.Length && double.TryParse(args[qa + 1], System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out double quitAt))
+            GetTree().CreateTimer(quitAt).Timeout += () =>
+            {
+                if (IsInstanceValid(this) && !_quitting)
+                {
+                    GD.Print($"[world] --quit-at {quitAt}: pressing Quit");
+                    _button.Disabled = true;
+                    QuitPressed?.Invoke();
+                }
+            };
         // --move-item FROM TO SECONDS (repeatable): at that time, move the item in slot FROM to slot TO, as dragging it there
         // does (C→S 0xDD; the server swaps, equips or stacks). E.g. 40 10 = the first backpack item into the right hand.
         for (int mi = System.Array.IndexOf(args, "--move-item"); mi >= 0 && mi + 3 < args.Length;

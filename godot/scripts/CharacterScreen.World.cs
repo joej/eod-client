@@ -93,7 +93,7 @@ public partial class CharacterScreen
     {
         WorldView? old = _world;
         _world = NewWorldView(world, offline: false);
-        _world.QuitPressed += () => Fire(LeaveWorld);
+        _world.QuitPressed += () => Fire(() => LeaveWorld());
         _world.BackToLoginPressed += () => Fire(() => BackToLogin("Disconnected."));
         _world.Relocated += moved => CallDeferred(MethodName.ShowWorldDeferred, moved.Zone.Id);
         _world.RegionChanging += region => Fire(() => FollowRegionChange(region));
@@ -217,13 +217,22 @@ public partial class CharacterScreen
     /// Quits cleanly (/quit, about 20 s) and returns to the character screen. Closing the
     /// connection instead leaves the character link-dead and the account locked for 60 s.
     /// </summary>
-    private async Task<bool> LeaveWorld()
+    /// <param name="standStill">A quit the client starts itself (--stay, closing the window): first stop any
+    /// auto-run or walk and let the stopped 0xA9 go out (within 0.2 s), or the server refuses it as moving.</param>
+    private async Task<bool> LeaveWorld(bool standStill = false)
     {
         if (_world is null || _session is null)
             return false;
 
         WorldView world = _world;
         ClientSession session = _session;
+        if (standStill)
+        {
+            world.StopAutoMovement();
+            await ToSignal(GetTree().CreateTimer(0.5), SceneTreeTimer.SignalName.Timeout);
+            if (_world != world || !IsInstanceValid(world))
+                return false;
+        }
         // The character sits for the server's quit timer. Moving (a new X/Y in 0xA9) stands it up and
         // calls the quit off on the server, so the client only stops waiting.
         using var interrupt = new CancellationTokenSource();
@@ -243,7 +252,16 @@ public partial class CharacterScreen
         {
             // No 0xC7 stand-up: the server has already stood the character up (it would answer
             // "You are not sitting!").
-            world.EndQuit();
+            world.EndQuit("Quit cancelled: you moved.");
+            return false;
+        }
+        catch (QuitRefusedException refused)
+        {
+            // The server said no (its reason is the chat line it sent, shown once the world drains again):
+            // still in the world, so play on rather than close the socket into link death.
+            _status.Text = refused.Message;
+            GD.Print($"[world] {refused.Message}");
+            world.EndQuit("Quit refused by the server (its reason is in chat).");
             return false;
         }
         catch (Exception e) when (e is IOException or TimeoutException or InvalidOperationException)

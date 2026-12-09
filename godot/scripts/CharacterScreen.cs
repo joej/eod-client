@@ -95,7 +95,10 @@ public partial class CharacterScreen : Control
         string[] args = OS.GetCmdlineUserArgs();
         // --packets: log every packet's code and size (off by default: the client prints its own
         // status and asset messages, which a packet stream would bury).
-        _logPackets.ButtonPressed = Array.IndexOf(args, "--packets") >= 0;
+        // --packets-hex: the same with each payload in hex (as the hex-log toggle; 0xA7, the login, is never hex-logged).
+        bool packetsHex = Array.IndexOf(args, "--packets-hex") >= 0;
+        _logPackets.ButtonPressed = packetsHex || Array.IndexOf(args, "--packets") >= 0;
+        _hexLog.ButtonPressed = packetsHex;
         // --settings [TAB]: open the settings window at start on that tab (0 Display, 1 Keyboard), for checking it in
         // a screenshot.
         int st = Array.IndexOf(args, "--settings");
@@ -157,7 +160,7 @@ public partial class CharacterScreen : Control
         try
         {
             if (_world is not null && _world.ClosedReason is null)
-                await LeaveWorld();
+                await LeaveWorld(standStill: true);
             await Disconnect();
         }
         finally

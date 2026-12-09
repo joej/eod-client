@@ -1162,7 +1162,10 @@ and logins in the meantime are refused (0x2C, 0x11 AccountIsInLogoutProcedure). 
    timer or the sitting below; 0xA4 follows the `&quit` at once). It sits the character down
    (0xAD status, sitting byte `02`; chat "You will quit after sitting for 20 seconds", then a
    countdown every 5 s) and also sends the `/stats` summary as a chat line. It refuses to start
-   while the last 0xA9 had a speed ("You must be standing still to quit."), and stops on death,
+   while the last 0xA9 had a speed ("You must be standing still to quit."), and refuses the same way when
+   the character is dead, mounted, crafting or in an instance: a refusal is that one chat line and nothing
+   else (no sitting, no timer, no 0xA4), so a client waiting only for 0xA4 waits forever. Ours treats a quit
+   with neither 0xA4 nor the sitting 0xAD within 3 s as refused (L14). The timer stops on death,
    link death, crafting, or when the character stands up. **Moving stands the character up:** the
    first 0xA9 with a new X/Y (`PlayerMovementComponent.UpdatePosition` → `OnPlayerMove`) gets
    "You stand up." and "You are no longer waiting to quit.", so a client only has to stop waiting.
@@ -1177,7 +1180,8 @@ and logins in the meantime are refused (0x2C, 0x11 AccountIsInLogoutProcedure). 
 *Verified live* (2026-11-05, player account, `DaocCli --enter 0 --quit-checks`): quit after 20.1 s
 and back at the character screen; quit then moving after 5 s calls it off (no 0xA4 in the next 30 s);
 a second quit after that works; a quit sent while running is refused at once. An immediate new login
-after a quit is accepted.
+after a quit is accepted. Refusals verified live 2026-12-09 (Godot client, player account): a quit while running and a
+quit while dead each got the server's line and play went on; a later quit standing still worked.
 
 ## Where OpenDAoC and the retail client disagree
 

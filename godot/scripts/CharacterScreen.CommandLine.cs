@@ -107,7 +107,13 @@ public partial class CharacterScreen
             await ToSignal(GetTree().CreateTimer(staySeconds.Value), SceneTreeTimer.SignalName.Timeout);
             if (_world is null || !IsInstanceValid(_world))
             {
-                GD.PrintErr($"in world {staySeconds.Value} s: no world view (a region change failed?)");
+                // Already left (a quit pressed earlier, e.g. --quit-at), or a region change failed: close anyway, or the
+                // run never ends.
+                bool back = _session?.State == SessionState.CharacterScreen;
+                GD.Print(back ? $"in world {staySeconds.Value} s: already back at the character screen"
+                              : $"in world {staySeconds.Value} s: no world view (a region change failed?)");
+                await Disconnect();
+                QuitCleanly(back ? 0 : 1);
                 return;
             }
             ok = _world.ClosedReason is null;
@@ -117,8 +123,7 @@ public partial class CharacterScreen
             if (ok)
             {
                 GD.Print("quitting (/quit)…");
-                _world.StopAutoMovement();
-                ok = await LeaveWorld();
+                ok = await LeaveWorld(standStill: true);
                 GD.Print(ok ? _status.Text : $"quit did not finish ({_status.Text}): the character may be link-dead for 60 s");
             }
         }

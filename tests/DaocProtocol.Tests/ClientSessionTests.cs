@@ -773,6 +773,72 @@ public class ClientSessionTests
     }
 
     [Fact]
+    public async Task ARefusedQuitEndsWithTheServersReasonInsteadOfWaitingForTheTimeout()
+    {
+        // OpenDAoC refuses a quit while moving (also dead, mounted, crafting, in an instance) with one chat line and
+        // nothing else: no sitting, no timer, no 0xA4. Waiting the full timeout and then closing the socket left the
+        // character link-dead (seen live 2026-12-09, a run pressed against a wall).
+        const string reason = "You must be standing still to quit.";
+        await using var server = new FakeServer(Recording(p =>
+            p.Code == CommandRequest.Code ? [new ServerPacket(ChatMessage.Code, [0x12, .. System.Text.Encoding.ASCII.GetBytes(reason), 0x00])]
+            : WorldEntry(p) ?? (p.Code is PositionUpdate.Code ? [] : null)));
+        var (connection, session) = await InWorld(server);
+        await using (connection)
+        {
+            session.QuitRefusalWindow = TimeSpan.FromMilliseconds(300);
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            QuitRefusedException refused = await Assert.ThrowsAsync<QuitRefusedException>(() => session.QuitAsync());
+            Assert.True(clock.Elapsed < TimeSpan.FromSeconds(5), $"took {clock.Elapsed}");
+            Assert.Equal(reason, refused.ServerLine);
+            Assert.Equal(SessionState.InWorld, session.State);   // still playing: the world shows the line
+            Assert.Contains(session.TakeSkipped(), p => p.Code == ChatMessage.Code);
+        }
+
+        Assert.Null(server.Error);
+    }
+
+    [Fact]
+    public async Task AnAcceptedQuitSitsTheCharacterAndOutlastsTheRefusalWindow()
+    {
+        // Accepted: the server sits the character (0xAD, sitting byte set) at once, then answers 0xA4 when its timer
+        // runs out, here well after the refusal window.
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        long quitAt = -1;
+        bool answered = false;
+        byte[] sitting = new StatusUpdate(100, 0, 1, 100, 0, 0, 100, 0, 100, 100, 100, 0, 0).ToBytes();
+        await using var server = new FakeServer(Recording(p =>
+        {
+            if (p.Code == CommandRequest.Code)
+            {
+                quitAt = clock.ElapsedMilliseconds;
+                return [new ServerPacket(ChatMessage.Code, [0x00, .. "You sit down."u8, 0x00]), new ServerPacket(StatusUpdate.Code, sitting)];
+            }
+            if (p.Code == PositionUpdate.Code && quitAt >= 0 && !answered && clock.ElapsedMilliseconds - quitAt >= 600)
+            {
+                answered = true;
+                return [new ServerPacket(QuitReply.Code, [0x00, 0x01])];
+            }
+            return WorldEntry(p) ?? (p.Code is PositionUpdate.Code ? [] : null);
+        }));
+        var (connection, session) = await InWorld(server);
+        await using (connection)
+        {
+            session.QuitRefusalWindow = TimeSpan.FromMilliseconds(200);
+            session.PositionInterval = TimeSpan.FromMilliseconds(50);
+            using var stop = new CancellationTokenSource();
+            Task keepAlive = session.KeepAliveAsync(stop.Token);
+            CharacterOverview? back = await session.QuitAsync();
+            stop.Cancel();
+            await keepAlive;
+            Assert.NotNull(back);
+            Assert.Equal(SessionState.CharacterScreen, session.State);
+        }
+
+        Assert.Null(server.Error);
+        Assert.True(answered);
+    }
+
+    [Fact]
     public async Task AQuitThatLeavesTheGameEndsTheSession()
     {
         // 0xA4 with 1 first: leave the game, not the character screen. Nothing is listed afterwards.
