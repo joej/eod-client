@@ -50,14 +50,14 @@ public partial class CatalogRenderer : Node
             {
                 BackgroundMode = Godot.Environment.BGMode.ClearColor,
                 AmbientLightSource = Godot.Environment.AmbientSource.Color,
-                AmbientLightColor = new Color(0.5f, 0.5f, 0.52f),
+                AmbientLightColor = new Color(0.36f, 0.36f, 0.375f),
                 TonemapMode = Godot.Environment.ToneMapper.Filmic,
             },
         });
         // Key, fill and rim: a plain studio setup that shows shape without a strong colour cast.
-        _view.AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-40, 30, 0), LightEnergy = 1.1f });
-        _view.AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-15, -110, 0), LightEnergy = 0.45f });
-        _view.AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-20, 180, 0), LightEnergy = 0.35f });
+        _view.AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-40, 30, 0), LightEnergy = 0.85f });
+        _view.AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-15, -110, 0), LightEnergy = 0.38f });
+        _view.AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-20, 180, 0), LightEnergy = 0.3f });
         _stage = new Node3D();
         _view.AddChild(_stage);
         _camera = new Camera3D { Fov = 30, Current = true };
@@ -114,6 +114,9 @@ public partial class CatalogRenderer : Node
         CleanQuit.Quit(GetTree(), 0);
     }
 
+    // --debug: each framing pass is logged (bounds, aim, distance, drawn box).
+    private static readonly bool _debug = Arg("--debug-frame") is not null || System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--debug") >= 0;
+
     // Renders one model; returns null, or why it couldn't.
     private async Task<string?> Render(string glb, string scope, string library, string target, string? turnTarget)
     {
@@ -131,6 +134,7 @@ public partial class CatalogRenderer : Node
         try
         {
             _stage.AddChild(model);
+            TransparentGlows(model);
             // Shown as the world shows it: a figure file holds the parts it was converted with, in its idle pose.
             ModelViewer.PlayClip(model, "idle", "0.5");
             foreach (var p in model.FindChildren("*", "GpuParticles3D", true, false).OfType<GpuParticles3D>())
@@ -149,6 +153,8 @@ public partial class CatalogRenderer : Node
             for (int pass = 0; pass < 8; pass++)
             {
                 Image probe = await Shot(look, dir, distance);
+                if (_debug)
+                    GD.Print($"[catalog] {Path.GetFileName(glb)} pass {pass}: bounds {bounds}, look {look}, distance {distance}, drawn {Drawn(probe)?.ToString() ?? "none"}");
                 if (Drawn(probe) is not Rect2I box)
                 {
                     if (seen || pass >= 3)
@@ -220,17 +226,86 @@ public partial class CatalogRenderer : Node
         {
             if (!mi.IsVisibleInTree() || mi.Mesh is null)
                 continue;
-            if (mi.Skin is not null && mi.GetNodeOrNull<Skeleton3D>(mi.Skeleton) is Skeleton3D skeleton && skeleton.GetBoneCount() > 1)
+            if (mi.Skin is Skin skin && mi.GetNodeOrNull<Skeleton3D>(mi.Skeleton) is Skeleton3D skeleton && skeleton.GetBoneCount() > 1)
             {
-                Aabb bones = new(skeleton.GlobalTransform * skeleton.GetBoneGlobalPose(0).Origin, Vector3.Zero);
-                for (int i = 1; i < skeleton.GetBoneCount(); i++)
-                    bones = bones.Expand(skeleton.GlobalTransform * skeleton.GetBoneGlobalPose(i).Origin);
-                Add(bones.Grow(bones.Size.Length() * 0.1f));
+                // Only the bones the mesh is weighted to: some figure files give unweighted leaf bones ("nub"s) a junk bind
+                // pose (the ambient snakes', 1e12 units away), which would put the camera out of sight of everything.
+                var weighted = new HashSet<int>();
+                if (mi.Mesh is ArrayMesh am)
+                    for (int sfc = 0; sfc < am.GetSurfaceCount(); sfc++)
+                    {
+                        var arrays = am.SurfaceGetArrays(sfc);
+                        if (arrays[(int)Mesh.ArrayType.Bones].Obj is not int[] bi || arrays[(int)Mesh.ArrayType.Weights].Obj is not float[] bw)
+                            continue;
+                        for (int k = 0; k < Math.Min(bi.Length, bw.Length); k++)
+                            if (bw[k] > 0)
+                                weighted.Add(bi[k]);
+                    }
+                Aabb? bones = null;
+                foreach (int bind in weighted)
+                {
+                    if (bind >= skin.GetBindCount())
+                        continue;
+                    int bone = skin.GetBindBone(bind);
+                    if (bone < 0)
+                        bone = skeleton.FindBone(skin.GetBindName(bind));
+                    if (bone < 0)
+                        continue;
+                    Vector3 at = skeleton.GlobalTransform * skeleton.GetBoneGlobalPose(bone).Origin;
+                    bones = bones is Aabb b ? b.Expand(at) : new Aabb(at, Vector3.Zero);
+                }
+                if (bones is Aabb box)
+                    Add(box.Grow(Math.Max(box.Size.Length() * 0.1f, 0.05f)));
+                else
+                    Add(mi.GlobalTransform * mi.GetAabb());
             }
             else
                 Add(mi.GlobalTransform * mi.GetAabb());
         }
         return total ?? new Aabb(new Vector3(-0.5f, -0.5f, -0.5f), Vector3.One);
+    }
+
+    // An additive glow (ModelTexturing's effect material) adds its colour but leaves its own alpha opaque, so on the
+    // transparent background a lamp's halo card came out as a black square. Here it is drawn premultiplied instead:
+    // the same colour, with alpha = its brightness, which over the background is what adding it would give.
+    private static Shader? _glowShader;
+
+    private static void TransparentGlows(Node3D model)
+    {
+        foreach (var mi in model.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
+        {
+            if (mi.Mesh is null)
+                continue;
+            for (int s = 0; s < mi.Mesh.GetSurfaceCount(); s++)
+            {
+                if (mi.GetActiveMaterial(s) is not ShaderMaterial glow || !ModelTexturing.IsGlow(glow))
+                    continue;
+                _glowShader ??= new Shader
+                {
+                    Code = """
+                        shader_type spatial;
+                        render_mode blend_premul_alpha, unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+                        uniform sampler2D base_tex : source_color, filter_linear_mipmap, repeat_enable;
+                        uniform sampler2D dark_tex : source_color, hint_default_white, filter_linear_mipmap, repeat_enable;
+                        uniform sampler2D glow_tex : source_color, hint_default_black, filter_linear_mipmap, repeat_enable;
+                        uniform vec3 uv1_offset = vec3(0.0);
+                        uniform vec3 uv1_scale = vec3(1.0);
+                        void fragment() {
+                            vec2 uv = UV * uv1_scale.xy + uv1_offset.xy;
+                            vec4 b = texture(base_tex, uv);
+                            vec3 c = (b.rgb * texture(dark_tex, UV2).rgb + texture(glow_tex, uv).rgb) * b.a;
+                            ALBEDO = c;
+                            ALPHA = clamp(max(c.r, max(c.g, c.b)), 0.0, 1.0);
+                        }
+                        """,
+                };
+                var m = new ShaderMaterial { Shader = _glowShader };
+                foreach (string p in new[] { "base_tex", "dark_tex", "glow_tex", "uv1_offset", "uv1_scale" })
+                    if (glow.GetShaderParameter(p).VariantType != Variant.Type.Nil)
+                        m.SetShaderParameter(p, glow.GetShaderParameter(p));
+                mi.SetSurfaceOverrideMaterial(s, m);
+            }
+        }
     }
 
     // The 3/4 view: yaw degrees around, 20 degrees above.
