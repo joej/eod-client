@@ -1,0 +1,288 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Batch thumbnails of converted models, for a model catalog: one picture per model, rendered offscreen.
+//
+//   Godot --path godot --scene res://scenes/CatalogRenderer.tscn -- --jobs JOBS.tsv --out DIR [--library DIR]
+//         [--size 512] [--turntable]
+//
+// JOBS.tsv (written by tools/catalog_jobs.py): one model per line, "name<TAB>glb path<TAB>texture scope", e.g.
+// "npc-1<TAB>models/model1.glb<TAB>figures"; a relative path is under --library. Each model is drawn at a 3/4 view under
+// a neutral studio light on a transparent background, framed on the pixels it actually draws (a figure as the world
+// shows it, holding its idle clip), and saved as DIR/<name>.webp; a model that draws nothing is a failure. --turntable also writes DIR/<name>-turn.webp: eight
+// views 45° apart side by side.
+// Resumable: a name whose picture exists is skipped. Failures are written to DIR/failures.tsv (name, reason); the run
+// ends with the counts. It reads the library only; nothing is copied.
+// Godot's headless mode draws nothing, so this needs a window: it renders into its own SubViewport, so the window can
+// stay small and in the background (open -g), and it never takes focus.
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using Godot;
+
+namespace EodClient;
+
+public partial class CatalogRenderer : Node
+{
+    private SubViewport _view = null!;
+    private Node3D _stage = null!;
+    private Camera3D _camera = null!;
+
+    public override void _Ready()
+    {
+        GetWindow().SetFlag(Window.Flags.NoFocus, true);
+        GetViewport().GuiDisableInput = true;
+        int size = int.TryParse(Arg("--size"), out int s) ? s : 512;
+        _view = new SubViewport
+        {
+            Size = new Vector2I(size, size),
+            TransparentBg = true,
+            RenderTargetUpdateMode = SubViewport.UpdateMode.Always,
+            Msaa3D = Viewport.Msaa.Msaa4X,
+            OwnWorld3D = true,
+        };
+        AddChild(_view);
+        _view.AddChild(new WorldEnvironment
+        {
+            Environment = new Godot.Environment
+            {
+                BackgroundMode = Godot.Environment.BGMode.ClearColor,
+                AmbientLightSource = Godot.Environment.AmbientSource.Color,
+                AmbientLightColor = new Color(0.5f, 0.5f, 0.52f),
+                TonemapMode = Godot.Environment.ToneMapper.Filmic,
+            },
+        });
+        // Key, fill and rim: a plain studio setup that shows shape without a strong colour cast.
+        _view.AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-40, 30, 0), LightEnergy = 1.1f });
+        _view.AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-15, -110, 0), LightEnergy = 0.45f });
+        _view.AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-20, 180, 0), LightEnergy = 0.35f });
+        _stage = new Node3D();
+        _view.AddChild(_stage);
+        _camera = new Camera3D { Fov = 30, Current = true };
+        _view.AddChild(_camera);
+        _ = Run();
+    }
+
+    private async Task Run()
+    {
+        string? jobs = Resolve(Arg("--jobs")), outDir = Resolve(Arg("--out"));
+        string library = Resolve(Arg("--library")) ?? Resolve("private/library")!;
+        if (jobs is null || outDir is null || !File.Exists(jobs))
+        {
+            GD.PrintErr("[catalog] usage: --jobs JOBS.tsv --out DIR [--library DIR] [--size 512] [--turntable]");
+            CleanQuit.Quit(GetTree(), 2);
+            return;
+        }
+        Directory.CreateDirectory(outDir);
+        bool turntable = OS.GetCmdlineUserArgs().Contains("--turntable");
+        string failuresPath = Path.Combine(outDir, "failures.tsv");
+        var failed = File.Exists(failuresPath)
+            ? File.ReadAllLines(failuresPath).Select(l => l.Split('\t')[0]).ToHashSet() : new HashSet<string>();
+        using var failures = new StreamWriter(failuresPath, append: true);
+        int rendered = 0, skipped = 0, failedNow = 0, done = 0;
+        string[] lines = File.ReadAllLines(jobs).Where(l => l.Length > 0 && !l.StartsWith('#')).ToArray();
+        var started = DateTime.UtcNow;
+        foreach (string line in lines)
+        {
+            string[] f = line.Split('\t');
+            string name = f[0], glb = Path.IsPathRooted(f[1]) ? f[1] : Path.Combine(library, f[1]);
+            string scope = f.Length > 2 ? f[2] : "";
+            string target = Path.Combine(outDir, name + ".webp");
+            done++;
+            if (File.Exists(target) || failed.Contains(name))
+            {
+                skipped++;
+                continue;
+            }
+            string? reason = await Render(glb, scope, library, target, turntable ? Path.Combine(outDir, name + "-turn.webp") : null);
+            if (reason is null)
+                rendered++;
+            else
+            {
+                failedNow++;
+                failures.WriteLine($"{name}\t{reason}");
+                failures.Flush();
+            }
+            if (done % 100 == 0)
+                GD.Print($"[catalog] {done}/{lines.Length}: {rendered} rendered, {skipped} already there, {failedNow} failed " +
+                         $"({(DateTime.UtcNow - started).TotalSeconds:0} s)");
+        }
+        GD.Print($"[catalog] done: {lines.Length} jobs, {rendered} rendered, {skipped} skipped (already there or failed before), " +
+                 $"{failedNow} failed (see {failuresPath})");
+        CleanQuit.Quit(GetTree(), 0);
+    }
+
+    // Renders one model; returns null, or why it couldn't.
+    private async Task<string?> Render(string glb, string scope, string library, string target, string? turnTarget)
+    {
+        if (!File.Exists(glb))
+            return "no file";
+        string tex = Path.Combine(library, "textures");
+        string[] dirs = scope switch
+        {
+            "items" => [Path.Combine(library, "overrides"), Path.Combine(tex, "items"), Path.Combine(tex, "figures"), tex, library, Path.GetDirectoryName(glb)!],
+            "" => [Path.Combine(library, "overrides"), tex, library, Path.GetDirectoryName(glb)!],
+            _ => [Path.Combine(library, "overrides"), Path.Combine(tex, scope), tex, library, Path.GetDirectoryName(glb)!],
+        };
+        if (ModelTexturing.LoadGlb(glb, dirs) is not Node3D model)
+            return "load failed";
+        try
+        {
+            _stage.AddChild(model);
+            // Shown as the world shows it: a figure file holds the parts it was converted with, in its idle pose.
+            ModelViewer.PlayClip(model, "idle", "0.5");
+            foreach (var p in model.FindChildren("*", "GpuParticles3D", true, false).OfType<GpuParticles3D>())
+                p.Preprocess = Math.Max(p.Preprocess, 1.0);   // a representative moment of an effect, not its first frame
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            Aabb bounds = PosedBounds(model);
+            // A skinned figure's mesh bounds are its rest pose, not where the posed figure stands, and an effect's are
+            // its emitter: the first view is only a start. Each pass finds the drawn pixels and re-aims and zooms on
+            // them (90% of the picture), so the framing follows what is actually on screen.
+            Vector3 look = bounds.GetCenter();
+            float radius = Math.Max(bounds.Size.Length() * 0.5f, 0.05f);
+            float distance = radius / Mathf.Sin(Mathf.DegToRad(_camera.Fov * 0.5f));
+            Vector3 dir = Direction(35);
+            bool seen = false;
+            (Vector3, float)? framed = null;
+            for (int pass = 0; pass < 8; pass++)
+            {
+                Image probe = await Shot(look, dir, distance);
+                if (Drawn(probe) is not Rect2I box)
+                {
+                    if (seen || pass >= 3)
+                        break;
+                    distance *= 4;   // nothing in view yet: step back
+                    continue;
+                }
+                seen = true;
+                int size = probe.GetWidth();
+                float perPixel = 2 * distance * Mathf.Tan(Mathf.DegToRad(_camera.Fov * 0.5f)) / size;
+                Vector2 off = box.GetCenter() - new Vector2(size, size) / 2;
+                Basis b = _camera.GlobalTransform.Basis;
+                float fill = Math.Max(box.Size.X, box.Size.Y) / (float)size;
+                bool touches = box.Position.X <= 0 || box.Position.Y <= 0 || box.End.X >= size || box.End.Y >= size;
+                if (!touches)
+                    framed = (look, distance);   // this view holds the whole model: the fallback if the next ones don't settle
+                if (!touches && Math.Abs(fill - 0.85f) < 0.04f && off.Length() < size * 0.02f)
+                    break;
+                look += b.X * off.X * perPixel - b.Y * off.Y * perPixel;
+                distance *= touches ? 1.6f : Math.Clamp(fill / 0.85f, 0.2f, 5f);
+            }
+            if (!seen)
+                return "nothing drawn";
+            if (framed is { } f)
+                (look, distance) = f;
+            Image? front = null;
+            var turn = new List<Image>();
+            for (int i = 0; i < (turnTarget is null ? 1 : 8); i++)
+            {
+                Image img = await Shot(look, Direction(35 + i * 45), distance);
+                front ??= img;
+                turn.Add(img);
+            }
+            if (front is null || front.SaveWebp(target, true, 0.85f) != Error.Ok)
+                return "save failed";
+            if (turnTarget is not null)
+            {
+                int w = front.GetWidth() / 2, h = front.GetHeight() / 2;
+                var strip = Image.CreateEmpty(w * turn.Count, h, false, Image.Format.Rgba8);
+                for (int i = 0; i < turn.Count; i++)
+                {
+                    turn[i].Resize(w, h, Image.Interpolation.Lanczos);
+                    turn[i].Convert(Image.Format.Rgba8);
+                    strip.BlitRect(turn[i], new Rect2I(0, 0, w, h), new Vector2I(i * w, 0));
+                }
+                strip.SaveWebp(turnTarget, true, 0.8f);
+            }
+            return null;
+        }
+        catch (Exception e)
+        {
+            return $"error: {e.GetType().Name}: {e.Message.Replace('\t', ' ').Replace('\n', ' ')}";
+        }
+        finally
+        {
+            _stage.RemoveChild(model);
+            model.QueueFree();
+        }
+    }
+
+    // The model's bounds as posed. A skinned mesh's own bounds are its rest pose, which can sit far from where the
+    // skeleton puts it (a snow golem's body a metre off), so for skinned meshes the posed bones stand in, padded by a
+    // tenth of their spread for the flesh around them; other meshes keep their own bounds.
+    private static Aabb PosedBounds(Node3D model)
+    {
+        Aabb? total = null;
+        void Add(Aabb a) => total = total is Aabb t ? t.Merge(a) : a;
+        foreach (var mi in model.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
+        {
+            if (!mi.IsVisibleInTree() || mi.Mesh is null)
+                continue;
+            if (mi.Skin is not null && mi.GetNodeOrNull<Skeleton3D>(mi.Skeleton) is Skeleton3D skeleton && skeleton.GetBoneCount() > 1)
+            {
+                Aabb bones = new(skeleton.GlobalTransform * skeleton.GetBoneGlobalPose(0).Origin, Vector3.Zero);
+                for (int i = 1; i < skeleton.GetBoneCount(); i++)
+                    bones = bones.Expand(skeleton.GlobalTransform * skeleton.GetBoneGlobalPose(i).Origin);
+                Add(bones.Grow(bones.Size.Length() * 0.1f));
+            }
+            else
+                Add(mi.GlobalTransform * mi.GetAabb());
+        }
+        return total ?? new Aabb(new Vector3(-0.5f, -0.5f, -0.5f), Vector3.One);
+    }
+
+    // The 3/4 view: yaw degrees around, 20 degrees above.
+    private static Vector3 Direction(float yawDegrees)
+    {
+        float yaw = Mathf.DegToRad(yawDegrees), pitch = Mathf.DegToRad(20);
+        return new Vector3(Mathf.Cos(pitch) * Mathf.Sin(yaw), Mathf.Sin(pitch), Mathf.Cos(pitch) * Mathf.Cos(yaw));
+    }
+
+    private async Task<Image> Shot(Vector3 look, Vector3 dir, float distance)
+    {
+        _camera.Position = look + dir * distance;
+        _camera.Near = Math.Max(distance * 0.01f, 0.005f);
+        _camera.Far = distance * 10;
+        _camera.LookAt(look);
+        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        return _view.GetTexture().GetImage();
+    }
+
+    // The box around the pixels that were drawn (alpha above 24 of 255: the faintest haze around a glow does not count), or null when none were.
+    private static Rect2I? Drawn(Image img)
+    {
+        if (img.GetFormat() != Image.Format.Rgba8)
+            img.Convert(Image.Format.Rgba8);
+        byte[] data = img.GetData();
+        int w = img.GetWidth(), h = img.GetHeight(), x0 = w, y0 = h, x1 = -1, y1 = -1;
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+                if (data[(y * w + x) * 4 + 3] > 24)
+                {
+                    if (x < x0) x0 = x;
+                    if (x > x1) x1 = x;
+                    if (y < y0) y0 = y;
+                    if (y > y1) y1 = y;
+                }
+        return x1 < 0 ? null : new Rect2I(x0, y0, x1 - x0 + 1, y1 - y0 + 1);
+    }
+
+    private static string? Arg(string name)
+    {
+        string[] args = OS.GetCmdlineUserArgs();
+        int i = Array.IndexOf(args, name);
+        return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+    }
+
+    // Relative paths are taken from the shell's directory at launch (Godot's own is the project folder).
+    private static string? Resolve(string? path)
+    {
+        if (string.IsNullOrEmpty(path) || Path.IsPathRooted(path))
+            return path;
+        string cwd = OS.GetEnvironment("PWD");
+        return Path.GetFullPath(Path.Combine(string.IsNullOrEmpty(cwd) ? Directory.GetCurrentDirectory() : cwd, path));
+    }
+}

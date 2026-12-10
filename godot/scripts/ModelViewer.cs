@@ -202,7 +202,7 @@ public partial class ModelViewer : Node3D
     // Plays one of the model's animation clips (a figure converted with mpk figure has idle, walk, run,
     // back): --anim names it (default idle, else the first); --anim-time T holds it at T seconds, so a
     // --shot shows a chosen frame. Returns "name (n clips)", or "" for a model with none.
-    private static string PlayClip(Node scene, string? want, string? at)
+    internal static string PlayClip(Node scene, string? want, string? at)
     {
         if (scene.FindChildren("*", "AnimationPlayer", true, false).FirstOrDefault() is not AnimationPlayer player)
             return "";
@@ -225,7 +225,7 @@ public partial class ModelViewer : Node3D
 
     // For a figure with part variants (mesh names like "Body1:0"): shows one variant per slot and
     // hides the rest. Returns the shown parts, or "" when the model isn't a figure.
-    private static string ChooseFigureParts(Node scene, string? wanted)
+    internal static string ChooseFigureParts(Node scene, string? wanted)
     {
         var meshes = FindMeshes(scene).ToList();
         var named = meshes.Select(m => (Mesh: m, Match: PartName.Match(m.Name.ToString())))
@@ -295,7 +295,7 @@ public partial class ModelViewer : Node3D
         UpdateCamera();
     }
 
-    private static Aabb ComputeBounds(Node node)
+    internal static Aabb ComputeBounds(Node node)
     {
         Aabb total = default;
         bool any = false;
