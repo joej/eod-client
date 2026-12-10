@@ -135,8 +135,10 @@ public partial class CatalogRenderer : Node
         try
         {
             _stage.AddChild(model);
-            if (dress is not null && Dress(model, glb, library, dress) is { } why)
+            if (dress is not null && dress.StartsWith("dress=", StringComparison.Ordinal) && Dress(model, glb, library, dress) is { } why)
                 return why;
+            if (dress is not null && dress.StartsWith("skin=", StringComparison.Ordinal))
+                Reskin(model, dress[5..], dirs);
             // Collision and climb volumes (the converter's eodcollide_/climb nodes) are walls the world walks into, never
             // drawn: here they would cover the model with a white box.
             foreach (var mi in model.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
@@ -153,7 +155,7 @@ public partial class CatalogRenderer : Node
             // A dressed piece is framed on itself (its slot's meshes, 70% of the picture, so a little of the figure
             // shows round it): the rest of the figure is hidden while framing and shown again for the pictures.
             var hidden = new List<MeshInstance3D>();
-            if (dress is not null && Focus(dress) is { } focus)
+            if (dress is not null && dress.StartsWith("dress=", StringComparison.Ordinal) && Focus(dress) is { } focus)
                 foreach (var mi in model.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
                     if (mi.Visible && !focus(mi))
                     {
@@ -355,6 +357,26 @@ public partial class CatalogRenderer : Node
         if (_debug)
             GD.Print($"[catalog] dress {dress}: {dressed}");
         return null;
+    }
+
+    // An item whose NIF names a placeholder texture (a helm's "toa_helms_plate01", a hat's "n_hat06b": no such file) wears
+    // its object's skin in the world (objects.csv "Cata Helm Texture" or "Texture", FigureLook.Gear); job column 4
+    // "skin=<texture>" carries the first such object's, swapped in as Gear does.
+    private static void Reskin(Node3D model, string texture, string[] dirs)
+    {
+        if (ModelTexturing.Load(Path.GetFileNameWithoutExtension(texture), dirs) is not Texture2D swap)
+        {
+            GD.PrintErr($"[catalog] skin {texture} not found");
+            return;
+        }
+        foreach (var mi in model.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
+            if (mi.Mesh?.SurfaceGetMaterial(0) is BaseMaterial3D imported
+                && !imported.ResourceName.StartsWith("cloakpattern", StringComparison.OrdinalIgnoreCase)
+                && ClassicLighting.Source(mi.GetActiveMaterial(0))?.Duplicate() is BaseMaterial3D mat)
+            {
+                mat.AlbedoTexture = swap;
+                mi.MaterialOverride = ClassicLighting.Wrap(mat);
+            }
     }
 
     // Which meshes are the dressed piece (job column 4's slot): a helm is the gear hung on the head (FigureLook's

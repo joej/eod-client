@@ -12,6 +12,8 @@ One line per picture: "<kind>-<id><TAB><glb path under the library><TAB><texture
   without case).
 - object rows show their item model's picture (field "model" = an item id), so they get no job of their own; creature
   rows (monnifs figure ids) are covered by the npc rows.
+- An item whose NIF names a texture the library doesn't have (a placeholder) gets column 4 "skin=<texture>": its first
+  object's skin from models/cata_gear.json, as the world draws it.
 - --armour: object rows with no model of their own (model 0/1) that are worn armour or cloaks (models/cata_items.json)
   or helms (models/cata_gear.json) -> object-<id>, dressed on a plain Catacombs figure of a male of the realm's base
   race (Briton, Norseman, Celt; the realm guessed from the name, else Albion), job column 4 "dress=<model id>:<slot>:<id>".
@@ -23,6 +25,7 @@ this script again.
 import collections
 import json
 import os
+import re
 import sys
 
 
@@ -87,6 +90,12 @@ def main():
         counts[kind, "job"] += 1
         jobs.append(f"{name}\t{path}\t{scope}")
 
+    skins = placeholder_skins(library, [j for j in jobs if j.startswith("item-")])
+    jobs = [j + "\tskin=" + skins[os.path.splitext(os.path.basename(j.split("\t")[1]))[0].lower()]
+            if j.startswith("item-") and os.path.splitext(os.path.basename(j.split("\t")[1]))[0].lower() in skins else j
+            for j in jobs]
+    if skins:
+        print(f"items: {sum(1 for j in jobs if '\tskin=' in j)} wear their object's skin (placeholder textures)")
     if armour:
         jobs += armour_jobs(rows, models, counts)
         kinds = kinds if "object" in kinds else kinds + ["object"]
@@ -134,6 +143,44 @@ def armour_jobs(rows, models, counts):
         counts["object", "job"] += 1
         jobs.append(f"object-{r['id']}\tmodels/cata_fig{fig3}.glb\tfigures\tdress={row}:{slot}:{r['id']}")
     return jobs
+
+
+# An item NIF whose material names a texture that isn't in the library (a placeholder such as "toa_helms_plate01")
+# wears its object's skin in the world: cata_gear.json's helm_texture (per-race helm NIFs) or texture (held items),
+# from the first object (lowest id) that uses it. Returns {glb stem (lower case): texture}.
+TEX_DIRS = ["overrides", "textures/items", "textures/figures", "textures", ""]
+SKIP_MAT = re.compile(r"^(eod|mesh\d+(_\d+)?$|cloakpattern)", re.I)
+
+
+def placeholder_skins(library, jobs):
+    import struct
+    gear_path = os.path.join(library, "models", "cata_gear.json")
+    if not os.path.exists(gear_path):
+        return {}
+    skins = {}
+    for oid, g in sorted(json.load(open(gear_path)).get("items", {}).items(), key=lambda kv: int(kv[0])):
+        for nif in (g.get("helms") or {}).values():
+            if g.get("helm_texture"):
+                skins.setdefault(os.path.splitext(nif)[0].lower(), g["helm_texture"])
+        if g.get("nif") and g.get("texture"):
+            skins.setdefault(os.path.splitext(g["nif"])[0].lower(), g["texture"])
+    have = set()
+    for d in TEX_DIRS:
+        p = os.path.join(library, d)
+        if os.path.isdir(p):
+            have |= {os.path.splitext(f)[0].lower() for f in os.listdir(p)
+                     if os.path.splitext(f)[1].lower() in (".dds", ".tga", ".bmp", ".png")}
+    out = {}
+    for job in jobs:
+        glb = os.path.join(library, job.split("\t")[1])
+        stem = os.path.splitext(os.path.basename(glb))[0].lower()
+        if stem not in skins or not os.path.exists(glb):
+            continue
+        b = open(glb, "rb").read()
+        mats = [m.get("name", "") for m in json.loads(b[20:20 + struct.unpack_from("<I", b, 12)[0]]).get("materials", [])]
+        if any(m and not SKIP_MAT.match(m) and m.lower() not in have for m in mats):
+            out[stem] = skins[stem]
+    return out
 
 
 if __name__ == "__main__":
