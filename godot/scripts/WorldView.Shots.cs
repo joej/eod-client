@@ -679,6 +679,26 @@ public partial class WorldView
                     GiveItem(slot, id);
             };
         }
+        // --use-item WHAT SECONDS (repeatable): at that time, use the first backpack item whose name contains WHAT (or slot
+        // WHAT), as a double-click on it does (C→S 0x71), and log what the backpack holds.
+        for (int ui = System.Array.IndexOf(args, "--use-item"); ui >= 0 && ui + 2 < args.Length; ui = System.Array.IndexOf(args, "--use-item", ui + 3))
+        {
+            string useWhat = args[ui + 1];
+            if (!double.TryParse(args[ui + 2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double useAt))
+                continue;
+            GetTree().CreateTimer(useAt).Timeout += () =>
+            {
+                if (!IsInstanceValid(this))
+                    return;
+                byte slot = byte.TryParse(useWhat, out byte n) ? n : Enumerable.Range(InventorySlot.FirstBackpack, 40).Select(i => (byte)i)
+                    .FirstOrDefault(i => _bridge.Inventory[i]?.Name.Contains(useWhat, System.StringComparison.OrdinalIgnoreCase) == true);
+                GD.Print($"[world] --use-item {useWhat}: slot {slot} ({_bridge.Inventory[slot]?.Name ?? "nothing"}); backpack: " +
+                    string.Join(", ", Enumerable.Range(InventorySlot.FirstBackpack, 40).Where(i => _bridge.Inventory[(byte)i] is not null)
+                        .Select(i => $"{i} {_bridge.Inventory[(byte)i]!.Name}")));
+                if (slot != 0)
+                    UseInventorySlot(slot);
+            };
+        }
         // --quit-at SECONDS: press Quit then, as the player's button does (no stopping first): e.g. while running, to see
         // the server refuse it ("You must be standing still to quit.") and play go on.
         int qa = System.Array.IndexOf(args, "--quit-at");

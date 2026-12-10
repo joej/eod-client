@@ -10,7 +10,7 @@
 //       [--cmd "<text>"]... [--probe-hookpoints <keepId> <componentId>]
 //
 // --realm is used when the account has no realm yet (or may use all realms); default albion.
-// --create makes a level 1 Briton Armsman (Albion) or Celt Hero (Hibernia) in the first free slot; --delete removes
+// --create makes a level 1 Briton Armsman (Albion), Norseman Warrior (Midgard) or Celt Hero (Hibernia) in the first free slot; --delete removes
 // the character in a slot (0-9) of the account's realm. Both list the characters again afterwards.
 // --enter puts the character in a slot into the world and keeps the session alive for --stay
 // seconds (default 10), reports what arrived, then logs out with /quit (about 20 s). --goto then
@@ -23,7 +23,7 @@
 // quit while running. It prints the server's chat lines and sitting state as they arrive.
 // --cmd (repeatable, with --enter) sends a slash command after entering (and after --goto) and prints the chat
 // and system lines, door states (0x99) and objects (0xD9) that arrive in the next 2 s. Three are ours, not slash
-// commands: "!jumppoint ID" uses a jump point (0x90) and prints the landing and heading, "!door ID [close]" sends a door click (0x99) for that id, "!target OID" selects an object (0xB0). "/jump to X Y Z REGION" goes through the session's jump, so the
+// commands: "!jumppoint ID" uses a jump point (0x90) and prints the landing and heading, "!interact NAME" talks to an NPC seen by that name (0x7A), "!use SLOT" uses an inventory slot (0x71), "!spam NAME SECONDS" interacts every 50 ms, "!door ID [close]" sends a door click (0x99) for that id, "!target OID" selects an object (0xB0). "/jump to X Y Z REGION" goes through the session's jump, so the
 // client follows the move (the server would otherwise be sent the old position). --probe-hookpoints (with --enter)
 // asks a keep component for its free hookpoints (C→S 0x6F response 1 → S→C 0x65), then selects each of those and
 // of ids 0-37, 65, 97 and 129 (response 2 → 0x65, then the store 0x63) and prints one line per hookpoint: its items
@@ -118,6 +118,7 @@ using var connectTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(15))
 await using var connection = new DaocConnection(
     quitChecks ? new PacketLog(QuitWatch, hex: true) : log ? new PacketLog(Console.WriteLine, hex) : null);
 var session = new ClientSession(connection);
+var npcs = new Dictionary<string, ushort>(StringComparer.OrdinalIgnoreCase);   // NPC names seen (0xDA), for !interact
 using var stopKeepAlive = new CancellationTokenSource();
 Task keepAlive = Task.CompletedTask;
 
@@ -148,8 +149,8 @@ try
 
     if (createName is not null)
     {
-        if (realm is not (Realm.Albion or Realm.Hibernia))
-            throw new ArgumentException("--create knows an Albion (Briton Armsman) or Hibernian (Celt Hero) character.");
+        if (realm is Realm.None)
+            throw new ArgumentException("--create needs a realm: --realm albion|midgard|hibernia.");
         int slot = Enumerable.Range(0, CharacterOverview.SlotsPerRealm)
             .Except(overview.Characters.Select(c => c.Slot))
             .DefaultIfEmpty(-1).First();
@@ -157,12 +158,17 @@ try
             throw new ArgumentException($"No free slot in {realm}.");
         // Briton and Celt bases are 60 each (OpenDAoC GlobalConstants); +10 STR, DEX and CON spend exactly the 30 bonus
         // points. Albion: Briton (race 1, model 32) Armsman (2); Hibernia: Celt (race 9, model 302) Hero (44). Both are
-        // stored as their base class (StartAsBaseClass).
-        var character = realm == Realm.Albion
-            ? new NewCharacter(createName, Realm.Albion, slot, ClassId: 2, Race: 1, Female: false, Model: 32,
-                new CharacterStats(70, 70, 70, 60, 60, 60, 60, 60))
-            : new NewCharacter(createName, Realm.Hibernia, slot, ClassId: 44, Race: 9, Female: false, Model: 302,
-                new CharacterStats(70, 70, 70, 60, 60, 60, 60, 60));
+        // stored as their base class (StartAsBaseClass). Midgard: Norseman (race 5, model 503; STR 70, DEX 50, CON 70,
+        // QUI 50, the rest 60) Warrior (22), stored as Viking.
+        var character = realm switch
+        {
+            Realm.Albion => new NewCharacter(createName, Realm.Albion, slot, ClassId: 2, Race: 1, Female: false, Model: 32,
+                new CharacterStats(70, 70, 70, 60, 60, 60, 60, 60)),
+            Realm.Midgard => new NewCharacter(createName, Realm.Midgard, slot, ClassId: 22, Race: 5, Female: false, Model: 503,
+                new CharacterStats(80, 60, 80, 50, 60, 60, 60, 60)),
+            _ => new NewCharacter(createName, Realm.Hibernia, slot, ClassId: 44, Race: 9, Female: false, Model: 302,
+                new CharacterStats(70, 70, 70, 60, 60, 60, 60, 60)),
+        };
         Print(realm, await session.CreateCharacterAsync(character));
     }
     else if (deleteSlot is int slot)
@@ -354,6 +360,8 @@ async Task QuitChecks(Realm realm, int slot)
 // --cmd: a slash command, then 2 s of the server's chat and system lines. "/jump to X Y Z REGION" uses JumpAsync.
 async Task Command(string command)
 {
+    foreach (ServerPacket skipped in session.TakeSkipped())   // the world entry's NPCs, for !interact
+        Remember(skipped);
     string[] words = command.Split(' ', StringSplitOptions.RemoveEmptyEntries);
     if (words.Length == 6 && words[0] == "/jump" && words[1] == "to"
         && float.TryParse(words[2], System.Globalization.CultureInfo.InvariantCulture, out float jx)
@@ -381,6 +389,53 @@ async Task Command(string command)
         Note($"> door request {doorId} {(open ? "open" : "close")}");
         await session.RequestDoorAsync(doorId, open);
     }
+    else if (words.Length >= 2 && words[0] == "!interact")
+    {
+        // "!interact NAME": talk to the NPC of that name (C→S 0x7A), as a click on it does; it must be in range.
+        string name = string.Join(' ', words[1..]);
+        if (npcs.TryGetValue(name, out ushort npcId))
+        {
+            Note($"> interact {name} (#{npcId})");
+            await session.InteractAsync(npcId);
+        }
+        else
+            Note($"> interact {name}: not seen (NPCs seen: {string.Join(", ", npcs.Keys.Take(20))})");
+    }
+    else if (words.Length >= 3 && words[0] == "!spam" && double.TryParse(words[^1], System.Globalization.CultureInfo.InvariantCulture, out double spamSeconds))
+    {
+        // "!spam NAME SECONDS": interact with that NPC every 50 ms for SECONDS (a load check), then count the replies.
+        string name = string.Join(' ', words[1..^1]);
+        if (!npcs.TryGetValue(name, out ushort spamId))
+        {
+            Note($"> spam {name}: not seen");
+            return;
+        }
+        Note($"> spam {name} (#{spamId}) every 50 ms for {spamSeconds} s");
+        int sent = 0, lines = 0;
+        var until = DateTime.UtcNow.AddSeconds(spamSeconds);
+        var replies = new Dictionary<string, int>();
+        while (DateTime.UtcNow < until)
+        {
+            await session.InteractAsync(spamId);
+            sent++;
+            await Collect(TimeSpan.FromMilliseconds(50), p =>
+            {
+                if (p.Code == ChatMessage.Code && ChatMessage.Parse(p.Payload).Text is string t && t.Contains(name))
+                {
+                    lines++;
+                    replies[t] = replies.GetValueOrDefault(t) + 1;
+                }
+                return false;
+            }, quiet: true);
+        }
+        Note($"  sent {sent} interacts, {lines} lines naming {name}: {string.Join("; ", replies.Select(r => $"{r.Value}x {r.Key}"))}");
+    }
+    else if (words is ["!use", var us] && byte.TryParse(us, out byte useSlot))
+    {
+        // "!use SLOT": use that inventory slot (C→S 0x71), as a double-click on the item does (backpack 40-79).
+        Note($"> use slot {useSlot}");
+        await session.UseSlotAsync(useSlot);
+    }
     else if (words is ["!target", var tid] && ushort.TryParse(tid, out ushort targetId))
     {
         // "!target OID": select an object (C→S 0xB0), e.g. a door from a 0xD9 line, before a command like /door kill.
@@ -395,8 +450,18 @@ async Task Command(string command)
     await Collect(TimeSpan.FromSeconds(2), _ => false);
 }
 
+// NPCs by name (from 0xDA), for "!interact NAME".
+void Remember(ServerPacket packet)
+{
+    if (packet.Code == NpcCreate.Code)
+    {
+        NpcCreate n = NpcCreate.Parse(packet.Payload);
+        npcs[n.Name] = n.ObjectId;
+    }
+}
+
 // Reads for up to `wait`, printing chat and system lines, until `done` accepts a packet (returned) or time runs out (null).
-async Task<ServerPacket?> Collect(TimeSpan wait, Func<ServerPacket, bool> done)
+async Task<ServerPacket?> Collect(TimeSpan wait, Func<ServerPacket, bool> done, bool quiet = false)
 {
     using var stop = new CancellationTokenSource(wait);
     try
@@ -404,6 +469,13 @@ async Task<ServerPacket?> Collect(TimeSpan wait, Func<ServerPacket, bool> done)
         while (true)
         {
             ServerPacket packet = await connection.ReceiveAsync(stop.Token);
+            Remember(packet);
+            if (quiet)
+            {
+                if (done(packet))
+                    return packet;
+                continue;
+            }
             if (packet.Code == ChatMessage.Code)
             {
                 ChatMessage m = ChatMessage.Parse(packet.Payload);

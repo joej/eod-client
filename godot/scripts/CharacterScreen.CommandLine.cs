@@ -85,6 +85,11 @@ public partial class CharacterScreen
         _account.Text = account;
         _password.Text = OS.GetEnvironment("DAOC_PASSWORD");
         bool ok = await ListCharacters(host, port, account, _password.Text);
+        // --realm albion|midgard|hibernia: list (and --enter) that realm's characters instead of the last one used.
+        int ri = System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--realm");
+        if (ok && ri >= 0 && ri + 1 < OS.GetCmdlineUserArgs().Length
+            && Enum.TryParse(OS.GetCmdlineUserArgs()[ri + 1], ignoreCase: true, out Realm wanted) && wanted != Realm.None)
+            await ListRealm(wanted);
         GD.Print(_status.Text);
         for (int i = 0; i < _characters.ItemCount; i++)
             GD.Print($"  {_characters.GetItemText(i)}");
