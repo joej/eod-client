@@ -114,7 +114,7 @@ SLOTS = [("body", 25), ("legs", 27), ("arms", 28), ("gloves", 22), ("boots", 23)
 def armour_jobs(rows, models, counts):
     items = json.load(open(os.path.join(models, "cata_items.json")))
     gear_path = os.path.join(models, "cata_gear.json")
-    gear = json.load(open(gear_path)) if os.path.exists(gear_path) else {}
+    gear = json.load(open(gear_path)).get("items", {}) if os.path.exists(gear_path) else {}
     jobs = []
     for r in rows:
         if r["kind"] != "object" or r.get("model") not in (0, 1, None):
@@ -124,7 +124,7 @@ def armour_jobs(rows, models, counts):
         if key in items:
             parts = set(items[key].get("m", {})) | set(items[key].get("f", {}))
             slot = next((n for part, n in SLOTS if part in parts), None)
-        elif key in gear:
+        elif key in gear and gear[key].get("helms"):
             slot = 21
         if slot is None:
             continue

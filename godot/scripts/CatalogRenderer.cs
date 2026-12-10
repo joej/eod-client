@@ -150,6 +150,17 @@ public partial class CatalogRenderer : Node
             foreach (var p in model.FindChildren("*", "GpuParticles3D", true, false).OfType<GpuParticles3D>())
                 p.Preprocess = Math.Max(p.Preprocess, 1.0);   // a representative moment of an effect, not its first frame
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            // A dressed piece is framed on itself (its slot's meshes, 70% of the picture, so a little of the figure
+            // shows round it): the rest of the figure is hidden while framing and shown again for the pictures.
+            var hidden = new List<MeshInstance3D>();
+            if (dress is not null && Focus(dress) is { } focus)
+                foreach (var mi in model.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
+                    if (mi.Visible && !focus(mi))
+                    {
+                        mi.Visible = false;
+                        hidden.Add(mi);
+                    }
+            float want = hidden.Count > 0 ? 0.7f : 0.85f;
             Aabb bounds = PosedBounds(model);
             // A skinned figure's mesh bounds are its rest pose, not where the posed figure stands, and an effect's are
             // its emitter: the first view is only a start. Each pass finds the drawn pixels and re-aims and zooms on
@@ -181,11 +192,13 @@ public partial class CatalogRenderer : Node
                 bool touches = box.Position.X <= 0 || box.Position.Y <= 0 || box.End.X >= size || box.End.Y >= size;
                 if (!touches)
                     framed = (look, distance);   // this view holds the whole model: the fallback if the next ones don't settle
-                if (!touches && Math.Abs(fill - 0.85f) < 0.04f && off.Length() < size * 0.02f)
+                if (!touches && Math.Abs(fill - want) < 0.04f && off.Length() < size * 0.02f)
                     break;
                 look += b.X * off.X * perPixel - b.Y * off.Y * perPixel;
-                distance *= touches ? 1.6f : Math.Clamp(fill / 0.85f, 0.2f, 5f);
+                distance *= touches ? 1.6f : Math.Clamp(fill / want, 0.2f, 5f);
             }
+            foreach (var mi in hidden)
+                mi.Visible = true;
             if (!seen)
                 return "nothing drawn";
             if (framed is { } f)
@@ -342,6 +355,37 @@ public partial class CatalogRenderer : Node
         if (_debug)
             GD.Print($"[catalog] dress {dress}: {dressed}");
         return null;
+    }
+
+    // Which meshes are the dressed piece (job column 4's slot): a helm is the gear hung on the head (FigureLook's
+    // Gear_21 attachment); armour is its slot's meshes, "<part><n>[_<k>]" (FigureLook.WornMesh), a torso both body and lbody.
+    private static Func<MeshInstance3D, bool>? Focus(string dress)
+    {
+        string[] d = dress.StartsWith("dress=", StringComparison.Ordinal) ? dress[6..].Split(':') : [];
+        if (d.Length != 3 || !byte.TryParse(d[1], out byte slot))
+            return null;
+        if (slot == DaocProtocol.Packets.WornSlot.Helm)
+            return mi => UnderGear(mi, $"Gear_{slot}");
+        string[] parts = slot switch
+        {
+            DaocProtocol.Packets.WornSlot.Torso => ["body", "lbody"],
+            DaocProtocol.Packets.WornSlot.Legs => ["legs"],
+            DaocProtocol.Packets.WornSlot.Arms => ["arms"],
+            DaocProtocol.Packets.WornSlot.Hands => ["gloves"],
+            DaocProtocol.Packets.WornSlot.Feet => ["boots"],
+            DaocProtocol.Packets.WornSlot.Cloak => ["cloak"],
+            _ => [],
+        };
+        var re = new System.Text.RegularExpressions.Regex($"^({string.Join('|', parts)})\\d+(_\\d+)?$");
+        return parts.Length == 0 ? null : mi => re.IsMatch(mi.Name.ToString());
+    }
+
+    private static bool UnderGear(Node node, string gear)
+    {
+        for (Node? n = node; n is not null; n = n.GetParent())
+            if (n.Name.ToString() == gear)
+                return true;
+        return false;
     }
 
     // The 3/4 view: yaw degrees around, 20 degrees above.
