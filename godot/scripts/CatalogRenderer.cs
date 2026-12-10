@@ -89,6 +89,7 @@ public partial class CatalogRenderer : Node
             string[] f = line.Split('\t');
             string name = f[0], glb = Path.IsPathRooted(f[1]) ? f[1] : Path.Combine(library, f[1]);
             string scope = f.Length > 2 ? f[2] : "";
+            string? dress = f.Length > 3 && f[3].Length > 0 ? f[3] : null;
             string target = Path.Combine(outDir, name + ".webp");
             done++;
             if (File.Exists(target) || failed.Contains(name))
@@ -96,7 +97,7 @@ public partial class CatalogRenderer : Node
                 skipped++;
                 continue;
             }
-            string? reason = await Render(glb, scope, library, target, turntable ? Path.Combine(outDir, name + "-turn.webp") : null);
+            string? reason = await Render(glb, scope, library, target, turntable ? Path.Combine(outDir, name + "-turn.webp") : null, dress);
             if (reason is null)
                 rendered++;
             else
@@ -118,7 +119,7 @@ public partial class CatalogRenderer : Node
     private static readonly bool _debug = Arg("--debug-frame") is not null || System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--debug") >= 0;
 
     // Renders one model; returns null, or why it couldn't.
-    private async Task<string?> Render(string glb, string scope, string library, string target, string? turnTarget)
+    private async Task<string?> Render(string glb, string scope, string library, string target, string? turnTarget, string? dress = null)
     {
         if (!File.Exists(glb))
             return "no file";
@@ -134,6 +135,8 @@ public partial class CatalogRenderer : Node
         try
         {
             _stage.AddChild(model);
+            if (dress is not null && Dress(model, glb, library, dress) is { } why)
+                return why;
             // Collision and climb volumes (the converter's eodcollide_/climb nodes) are walls the world walks into, never
             // drawn: here they would cover the model with a white box.
             foreach (var mi in model.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
@@ -313,6 +316,32 @@ public partial class CatalogRenderer : Node
                 mi.SetSurfaceOverrideMaterial(s, m);
             }
         }
+    }
+
+    // A worn item on a plain figure (job column 4, "dress=<model id>:<slot>:<item>"): a Catacombs race figure,
+    // models/cata_fig<N>.glb, in model <model id>'s default look, wearing objects.csv item <item> in worn slot <slot>
+    // (WornSlot: 21 helm, 22 hands, 23 feet, 25 torso, 26 cloak, 27 legs, 28 arms), dressed as the world dresses a
+    // player (FigureLook: cata_items.json for armour and cloaks, cata_gear.json for helms). Null when dressed, else why not.
+    private static string? Dress(Node3D figure, string glb, string library, string dress)
+    {
+        string[] d = dress.StartsWith("dress=", StringComparison.Ordinal) ? dress[6..].Split(':') : [];
+        string name = Path.GetFileNameWithoutExtension(glb);
+        if (d.Length != 3 || !int.TryParse(d[0], out int row) || !byte.TryParse(d[1], out byte slot) || !ushort.TryParse(d[2], out ushort item)
+            || !name.StartsWith("cata_fig", StringComparison.Ordinal) || !int.TryParse(name[8..], out int fig3))
+            return $"bad dress column {dress}";
+        string models = Path.Combine(library, "models"), options = Path.Combine(models, $"fig3_{fig3}.json");
+        string[] dirs = [Path.Combine(library, "overrides"), Path.Combine(library, "textures", "items"), Path.Combine(library, "textures", "figures"),
+            Path.Combine(library, "textures"), library];
+        var look = new DaocProtocol.Packets.CharacterLook(0, 0, 0, 0, 0, 0, 0);
+        var worn = new List<DaocProtocol.Packets.WornItem> { new(slot, item, 0, 0, 0, false) };
+        FigureLook.Apply(figure, options, look, dirs);
+        string dressed = FigureLook.Dress(figure, options, Path.Combine(models, "cata_items.json"), Path.Combine(models, "cata_models.json"),
+            Path.Combine(models, "colours.json"), row, look, worn, false, false, dirs);
+        FigureLook.Gear(figure, options, Path.Combine(models, "cata_gear.json"), Path.Combine(models, "colours.json"), models, worn, 0xFF,
+            false, false, false, dirs);
+        if (_debug)
+            GD.Print($"[catalog] dress {dress}: {dressed}");
+        return null;
     }
 
     // The 3/4 view: yaw degrees around, 20 degrees above.
