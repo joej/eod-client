@@ -133,6 +133,40 @@ public static class FigureLook
                     ? w.Emblem is { } e ? $" emblem {e.Logo}/{e.Pattern}/{e.Primary}/{e.Secondary}" : $" dye {w.Dye}" : "")));
     }
 
+    // A part's meshes: "<label>" and "<label>_<k>" for its extra shapes.
+    private static bool IsPart(string name, string label) => name == label || name.StartsWith(label + "_", StringComparison.Ordinal);
+
+    // A full helm's meshes on the figure: "fullhelm<i>" (i from 0, objects.csv "Head #"), "fullhelm<i>_<k>" for extra shapes.
+    private static readonly System.Text.RegularExpressions.Regex FullHelmMesh = new(@"^fullhelm(\d+)(_\d+)?$");
+
+    // Shows the figure's full helm <paramref name="index"/> in its item's skin and dye, in place of the head (daoc-re
+    // 2026-12-10: the helm is a whole-head piece; head and hair hiding is inferred from objects.csv's "Full Helm / Head
+    // Swap" column, not yet seen in retail). Null when the figure has no such helm (only 49 of 200 races have them).
+    private static string? WearFullHelm(System.Collections.Generic.List<MeshInstance3D> meshes, int index, string? texture, Color dye,
+        string[] dirs)
+    {
+        var helm = meshes.Where(mi => FullHelmMesh.Match(mi.Name.ToString()) is { Success: true } m
+            && m.Groups[1].Value == index.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToList();
+        if (helm.Count == 0)
+            return null;
+        Texture2D? swap = texture is not null ? ModelTexturing.Load(System.IO.Path.GetFileNameWithoutExtension(texture), dirs) : null;
+        foreach (MeshInstance3D mi in helm)
+        {
+            mi.Visible = true;
+            if (ClassicLighting.Source(mi.Mesh?.SurfaceGetMaterial(0))?.Duplicate() is BaseMaterial3D mat)
+            {
+                if (swap is not null)
+                    mat.AlbedoTexture = swap;
+                Tinted(mat, dye);
+                mi.MaterialOverride = ClassicLighting.Wrap(mat);
+            }
+        }
+        foreach (MeshInstance3D mi in meshes)
+            if (IsPart(mi.Name.ToString(), "head"))
+                mi.Visible = false;
+        return $"fullhelm{index}" + (texture is not null ? $"={texture}" : "");
+    }
+
     // Item models (models/<nif>.glb), loaded and textured once each, duplicated per figure.
     private static readonly System.Collections.Generic.Dictionary<string, Node3D?> ItemModels = new();
 
@@ -166,6 +200,13 @@ public static class FigureLook
                 old.QueueFree();
             }
         string prefix = o.TryGetProperty("prefix", out var pf) ? pf.GetString() ?? "" : "";
+        // A full helm taken off: the head back, every full helm hidden (the hair comes back with Apply).
+        var figureMeshes = figure.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>().ToList();
+        foreach (MeshInstance3D mi in figureMeshes)
+            if (FullHelmMesh.IsMatch(mi.Name.ToString()))
+                mi.Visible = false;
+            else if (IsPart(mi.Name.ToString(), "head"))
+                mi.Visible = true;
         (byte? right, byte? left) = WornSlot.Active(activeWeapons);
         var hung = new System.Collections.Generic.List<string>();
         bool helmed = false;
@@ -180,6 +221,20 @@ public static class FigureLook
             }
             string? nif = null, bone = null, frame = "held";
             string? retexture = null;
+            if (item.Slot == WornSlot.Helm && entry.TryGetProperty("full_helm", out var fh) && fh.ValueKind == System.Text.Json.JsonValueKind.Number)
+            {
+                if (helmHidden || hoodUp)
+                    continue;
+                if (WearFullHelm(figureMeshes, fh.GetInt32(), entry.TryGetProperty("helm_texture", out var fht) ? fht.GetString() : null,
+                        ItemPaint.Dye(coloursPath, item.Dye) ?? Colors.White, dirs) is not { } worn9)
+                {
+                    Fallbacks.Note("full helm not on this figure", $"item {item.Model}: no fullhelm{fh.GetInt32()} in {prefix}");
+                    continue;
+                }
+                helmed = true;
+                hung.Add(worn9 + (item.Dye > 0 ? $" dye {item.Dye}" : ""));
+                continue;
+            }
             if (item.Slot == WornSlot.Helm)
             {
                 if (helmHidden || hoodUp || !entry.GetProperty("helms").TryGetProperty(prefix, out var h))

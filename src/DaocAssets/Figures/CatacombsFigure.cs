@@ -45,6 +45,10 @@ public sealed record CataSpec(int ModelId, string Name, int SkeletonArchive, str
     public IReadOnlyDictionary<int, IReadOnlyList<CataPart?>> Variants { get; init; } = new Dictionary<int, IReadOnlyList<CataPart?>>();
     public IReadOnlyDictionary<int, int> DefaultVariants { get; init; } = new Dictionary<int, int>();
 
+    /// <summary>The race's full helms (fig3map slot 9, "&lt;race&gt; Full Helm"), at the index objects.csv column 13
+    /// ("Head #") counts from 0 (null: none there). Only 49 of the install's 200 figures have the row.</summary>
+    public IReadOnlyList<CataPart?> FullHelms { get; init; } = [];
+
     /// <summary>Clip name (idle, walk, run, back) -> .kfa file in anims/.</summary>
     public IReadOnlyDictionary<string, string> Clips { get; init; } = new Dictionary<string, string>();
 
@@ -144,6 +148,14 @@ public static partial class CatacombsFigure
             defaults[slot] = worn is null ? 0
                 : Math.Max(1, list.FindIndex(v => v is not null && v.Nif.Equals(worn.Nif, StringComparison.OrdinalIgnoreCase)) + 1);
         }
+        // The full helms (slot 9), each a whole-head piece, at their column 13 index (from 0).
+        var fullHelms = new List<CataPart?>();
+        if (fig3map.TryGetValue((figure, 9), out string[]? helmIds))
+            foreach (string id in helmIds)
+                fullHelms.Add(int.TryParse(id, out int hid9) && fig3parts.TryGetValue(hid9, out string[]? fp) && fp.Length >= 6
+                    && int.TryParse(fp[5], out int farch) ? new CataPart(9, farch, fp[2].Trim() + ".nif", null) : null);
+        while (fullHelms.Count > 0 && fullHelms[^1] is null)
+            fullHelms.RemoveAt(fullHelms.Count - 1);
         CataPart? rowHair = parts.FirstOrDefault(p => p.Slot == 8);
         int defaultHair = rowHair is null ? 0
             : Math.Max(0, hairStyles.FindIndex(h => h is not null && h.Nif.Equals(rowHair.Nif, StringComparison.OrdinalIgnoreCase)));
@@ -152,7 +164,7 @@ public static partial class CatacombsFigure
         return new CataSpec(int.Parse(monster[0], CultureInfo.InvariantCulture), n[1].Trim(), skeletonArchive,
             n[2].Trim() + "_skeleton.nif", parts, scale)
         {
-            Clips = clips(n), Figure = figure, HairStyles = hairStyles, DefaultHair = defaultHair, Variants = slotVariants, DefaultVariants = defaults,
+            Clips = clips(n), Figure = figure, HairStyles = hairStyles, DefaultHair = defaultHair, Variants = slotVariants, DefaultVariants = defaults, FullHelms = fullHelms,
             TintedSlots = TintColumns.Where(t => t.Column < monster.Length && monster[t.Column].Trim().Length > 0).Select(t => t.Slot).ToList(),
         };
     }

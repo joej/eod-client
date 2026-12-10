@@ -165,6 +165,14 @@ internal sealed class CataConverter : IDisposable
                 list.Add((model, skin, $"{DaocAssets.Figures.CataSlots.Names[slot]}{v + 1}"));
             }
         }
+        // Every full helm as fullhelm<i> (i as objects.csv column 13 counts, from 0), in its own texture: the client
+        // shows the one a worn full helm picks, in that item's skin, in place of the head and hair.
+        for (int h = 0; h < spec.FullHelms.Count; h++)
+        {
+            if (spec.FullHelms[h] is not { } helm) continue;
+            if (load(helm) is not { } model) { missing(helm.Nif); continue; }
+            list.Add((model, null, $"fullhelm{h}"));
+        }
         string? rowHair = spec.Parts.FirstOrDefault(p => p.Slot == 8)?.Skin;
         for (int s = 0; s < spec.HairStyles.Count; s++)
         {

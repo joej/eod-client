@@ -6,7 +6,9 @@
 //   objects.csv  an item's NIF ("NIF #", column 2: an items.csv row), "On Belt" (17: sheathed on the
 //                hip or back when not drawn), "Shield" (18), "Combat Stance" (19), "Left Hand" (20);
 //                a helm's Catacombs models per race and sex ("Cata Nif1"-"Nif12", 79-90: items.csv rows
-//                such as albHelm01_Bri_m, albHelm01_brit_f, ... for its realm's six races)
+//                such as albHelm01_Bri_m, albHelm01_brit_f, ... for its realm's six races); a full helm
+//                ("Full Helm / Head Swap", 96) instead picks a fig3map slot 9 part ("Head #", 13) in its helm
+//                skin (12)
 //   items.csv    row -> NIF name (column 2); "Cata Helm Hair" (23), what a helm does to the hair (1-5,
 //                not decoded yet: open question W33)
 // An item NIF carries its own attachment frames: nodes "held" (the grip), "belt" and "back" (where it
@@ -34,6 +36,11 @@ public sealed record GearItem(int Model, string? Nif, bool Belt, bool Shield, in
     /// leather vs 352 plate; the model's own texture is the plate one).</summary>
     public string? Texture { get; init; }
     public string? HelmTexture { get; init; }
+    /// <summary>A full helm (objects.csv column 96 "Full Helm / Head Swap" = 1, no Catacombs helm NIFs): its index in
+    /// the figure's fig3map "Full Helm" row (column 13 "Head #", from 0; blank = 0), drawn in place of the head and
+    /// hair in its <see cref="HelmTexture"/> (column 12, the helm's pskins row); null for any other item. daoc-re
+    /// 2026-12-10 from the tables; that the head and hair hide is inferred from the column's name.</summary>
+    public int? FullHelm { get; init; }
 }
 
 public static class CataGear
@@ -70,10 +77,14 @@ public static class CataGear
                     helmHair = Math.Max(helmHair, HelmHair(r[col]));
                 }
             bool held = Num(19) > 0 || Num(18) > 0 || Num(17) > 0;
-            if (!held && helms.Count == 0)
+            int? fullHelm = helms.Count == 0 && Num(96) == 1 ? Num(13) : null;
+            if (!held && helms.Count == 0 && fullHelm is null)
                 continue;
             gear[model] = new GearItem(model, held ? Nif(r[2]) : null, Num(17) == 1, Num(18) > 0, Num(19), Num(20) == 1)
-            { Helms = helms, HelmHair = helmHair, Texture = held ? Skin(r, 22) : null, HelmTexture = helms.Count > 0 ? Skin(r, 91) ?? Skin(r, 22) : null };
+            {
+                Helms = helms, HelmHair = helmHair, Texture = held ? Skin(r, 22) : null, FullHelm = fullHelm,
+                HelmTexture = helms.Count > 0 ? Skin(r, 91) ?? Skin(r, 22) : fullHelm is not null ? Skin(r, 12) : null,
+            };
         }
         return gear;
     }

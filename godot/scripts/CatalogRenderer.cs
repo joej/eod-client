@@ -380,14 +380,14 @@ public partial class CatalogRenderer : Node
     }
 
     // Which meshes are the dressed piece (job column 4's slot): a helm is the gear hung on the head (FigureLook's
-    // Gear_21 attachment); armour is its slot's meshes, "<part><n>[_<k>]" (FigureLook.WornMesh), a torso both body and lbody.
+    // Gear_21 attachment) or the figure's full helm (fullhelm<i>); armour is its slot's meshes, "<part><n>[_<k>]" (FigureLook.WornMesh), a torso both body and lbody.
     private static Func<MeshInstance3D, bool>? Focus(string dress)
     {
         string[] d = dress.StartsWith("dress=", StringComparison.Ordinal) ? dress[6..].Split(':') : [];
         if (d.Length != 3 || !byte.TryParse(d[1], out byte slot))
             return null;
         if (slot == DaocProtocol.Packets.WornSlot.Helm)
-            return mi => UnderGear(mi, $"Gear_{slot}");
+            return mi => UnderGear(mi, $"Gear_{slot}") || mi.Name.ToString().StartsWith("fullhelm", StringComparison.Ordinal);
         string[] parts = slot switch
         {
             DaocProtocol.Packets.WornSlot.Torso => ["body", "lbody"],

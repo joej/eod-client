@@ -15,7 +15,7 @@ One line per picture: "<kind>-<id><TAB><glb path under the library><TAB><texture
 - An item whose NIF names a texture the library doesn't have (a placeholder) gets column 4 "skin=<texture>": its first
   object's skin from models/cata_gear.json, as the world draws it.
 - --armour: object rows with no model of their own (model 0/1) that are worn armour or cloaks (models/cata_items.json)
-  or helms (models/cata_gear.json) -> object-<id>, dressed on a plain Catacombs figure of a male of the realm's base
+  or helms, Catacombs and full helms (models/cata_gear.json) -> object-<id>, dressed on a plain Catacombs figure of a male of the realm's base
   race (Briton, Norseman, Celt; the realm guessed from the name, else Albion), job column 4 "dress=<model id>:<slot>:<id>".
 Rows with no converted model are counted as skipped (no file in the library) and listed in JOBS.tsv.missing.
 --convert-list LIST.tsv writes those rows' models as "<scope><TAB><nif>" lines for `mpk model @LIST.tsv`: the world's
@@ -133,7 +133,7 @@ def armour_jobs(rows, models, counts):
         if key in items:
             parts = set(items[key].get("m", {})) | set(items[key].get("f", {}))
             slot = next((n for part, n in SLOTS if part in parts), None)
-        elif key in gear and gear[key].get("helms"):
+        elif key in gear and (gear[key].get("helms") or gear[key].get("full_helm") is not None):
             slot = 21
         if slot is None:
             continue

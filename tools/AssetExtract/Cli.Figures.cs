@@ -219,7 +219,8 @@ internal static partial class Cli
     }
 
     // models/cata_gear.json: every held item and helm (CataGear): {"items": {model: {nif, belt, shield,
-    // stance, left, helms: {prefix: nif}, helm_hair}}, "nifs": {nif: {held, belt, back}}}, each NIF
+    // stance, left, helms: {prefix: nif}, helm_hair, texture, helm_texture,
+    // full_helm: the figure's fullhelm<i> mesh or null}}, "nifs": {nif: {held, belt, back}}}, each NIF
     // converted into the library (models/<nif>.glb) and its frames given as the transform that hangs the
     // converted model on a bone by that frame: undo the glTF conversion, then the frame's own placement
     // (row vectors, 12 floats: the 3x3 by rows, then the translation).
@@ -287,6 +288,7 @@ internal static partial class Cli
                 helm_hair = kv.Value.HelmHair,
                 texture = kv.Value.Texture,
                 helm_texture = kv.Value.HelmTexture,
+                full_helm = kv.Value.FullHelm,
             }),
             nifs,
         };

@@ -36,10 +36,12 @@ public sealed class CatacombsFigureTests
                 + "3808,hair,bri_m_hair02_blonde.dds\n6275,eyes,eyecolor_1.dds\n6276,eyes,eyecolor_2.dds",
             anims, animnifs)
         .WithFig3(
-            "id,,\n#,part,desc\n1,0,Briton Male Head,1306,,\n1,1,Briton Male Body,291,292,\n1,8,Briton Male Hair,5,,7,",
+            "id,,\n#,part,desc\n1,0,Briton Male Head,1306,,\n1,1,Briton Male Body,291,292,\n1,8,Briton Male Hair,5,,7,\n"
+                + "1,9,Briton Full Helm ,1494,,1589,,",
             "ID,Text,Part,Expansion,Test,Archive,Double\n1306,bri_m_head01,bri_m_head01,4,1,15,\n"
                 + "291,Body,Body01_BC_m,4,1,2,\n292,Body,Body02_BC_m,4,1,3,\n5,Briton Male Hair,bri_m_Hair01,4,1,15,1\n"
-                + "7,Briton Male Hair,bri_m_Hair03,4,1,15,1",
+                + "7,Briton Male Hair,bri_m_Hair03,4,1,15,1\n1494,Dragonsworn Heavy Helm,ADR_Dragonsworn_Helm_Heavy_BC_m,4,0,22,\n"
+                + "1589,ADR_Dragonslayer_Alb_Helm_Heavy_BC_m,ADR_Dragonslayer_Alb_Helm_Heavy_BC_m,4,0,23,",
             ",hair,\n#,style #,Description,1S,1T,1M\n1,1,Cata Briton Male,3804,188,,3804,125,\n1,2,Cata Briton Male,3808,188,,,,\n"
                 + "1,3,Cata Briton Male,3804,188,,,,")
         .WithFig3Looks(
@@ -169,6 +171,14 @@ public sealed class CatacombsFigureTests
         Assert.Equal(1, spec.Figure);
         Assert.Equal([new CataPart(8, 15, "bri_m_Hair01.nif", null), null, new CataPart(8, 15, "bri_m_Hair03.nif", null)], spec.HairStyles);
         Assert.Equal(0, spec.DefaultHair);
+    }
+
+    [Fact]
+    public void TheRacesFullHelmsAreListedByTheirHeadIndex()
+    {
+        CataSpec spec = Tables().ResolveCatacombs(32)!;
+        Assert.Equal([new CataPart(9, 22, "ADR_Dragonsworn_Helm_Heavy_BC_m.nif", null), null,
+            new CataPart(9, 23, "ADR_Dragonslayer_Alb_Helm_Heavy_BC_m.nif", null)], spec.FullHelms);
     }
 
     [Fact]
