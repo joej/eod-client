@@ -194,17 +194,59 @@ internal static partial class Cli
     // into the library, always afresh. One step, one result, for the Makefile: prints one status
     // line; exit 0 converted / override / unsupported (a NIF form the reader doesn't take: recorded,
     // not an error), 1 failed (a converter bug), 3 not in the install.
+    // --scope figures|items|effects: converted as that kind's converter does (its install folders first, stored under
+    // models/<scope>/ where it differs from the zone file of the same name).
+    // model @LIST ...: every name in LIST (one per line, or "<scope><TAB><name>" lines that set the scope per model),
+    // converted with the index loaded once (the model catalog's thumbnails, tools/catalog_jobs.py --convert-list);
+    // one status line per model, exit 1 if any failed.
     private static int ModelCmd(string[] args)
     {
         string name = args[1];
-        if (Options.Parse(args, 2, ["--index", "--library", "--dungeon"]) is not { } o
+        if (Options.Parse(args, 2, ["--index", "--library", "--dungeon", "--scope"]) is not { } o
             || o["--index"] is not { } indexPath || o["--library"] is not { } libDir)
             return Usage();
         var library = new AssetLibrary(AssetIndex.Load(indexPath), libDir);
+        if (name.StartsWith('@'))
+        {
+            int failed = 0;
+            foreach (string raw in File.ReadAllLines(name[1..]))
+            {
+                string[] f = raw.Trim().Split('\t');
+                if (f[0].Length == 0 || f[0].StartsWith('#'))
+                    continue;
+                (string? scope, string model) = f.Length >= 2 ? (f[0], f[1]) : (o["--scope"], f[0]);
+                if (ScopedView(library, scope) is not { } v)
+                {
+                    Console.Error.WriteLine($"model: unknown scope {scope} for {model}");
+                    failed++;
+                    continue;
+                }
+                if (ConvertOne(v, library, model.EndsWith(".nif", StringComparison.OrdinalIgnoreCase) ? model : model + ".nif") == 1)
+                    failed++;
+            }
+            return failed == 0 ? 0 : 1;
+        }
         // A dungeon's piece, as its fixtures load: its dat<NNN>.mpk's nifproxy.csv and texproxy.csv applied.
-        AssetLibrary view = o["--dungeon"] is { } dat
+        AssetLibrary? view = o["--dungeon"] is { } dat
             ? library.Dungeon(ZoneExport.DungeonScope(dat), dat)
-            : library;
+            : ScopedView(library, o["--scope"]);
+        if (view is null)
+            return Usage();
+        return ConvertOne(view, library, name);
+    }
+
+    // The library view a kind of model converts in (null: an unknown kind); no scope = the zone-first default.
+    private static AssetLibrary? ScopedView(AssetLibrary library, string? scope) => scope switch
+    {
+        null or "" => library,
+        "figures" => library.Scoped("figures", FigureFolders),
+        "items" => library.Scoped("items", ItemFolders),
+        "effects" => library.Scoped("effects", EffectFolders),
+        _ => null,
+    };
+
+    private static int ConvertOne(AssetLibrary view, AssetLibrary library, string name)
+    {
         ModelResult r = view.GetModel(name, reconvert: true);
         switch (r.Origin)
         {
