@@ -1,0 +1,8 @@
+# Fixed camera poses in the Albion housing zones (Caerwent, zone 13, and Old Sarum, zone 16) for tools/shots.sh: name X Y Z YAW PITCH
+# zone: 13
+# (region units; yaw degrees clockwise from north; pitch degrees, negative looks down). T90, 2026-12-11.
+market        556288 562200 4800   0 -18   # Caerwent marketplace (phousing model) from the south: stands on the ground
+gate          582800 561408 4600  90 -15   # Caerwent gate (A_PhouseGatein) from the west
+overview      557000 575000 9500   0 -30   # Caerwent from above: ground tiles, water, fixtures
+edge          556000 583000 9500 180 -32   # south across the zone 13 / 16 edge from above: no seam, Old Sarum's ground (borrowed tiles)
+sarum         559616 624100 4800   0 -18   # Old Sarum marketplace from the south (flip_y=-1 zone)

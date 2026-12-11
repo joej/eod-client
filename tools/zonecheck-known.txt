@@ -65,5 +65,6 @@ spikes.glb @ 278649 301148 | under the ground | zone254 row 19 (z 10094, On Grou
 outcrop1.glb @ 303642 287500 | under the ground | zone254 row 82 (z 9823, On Ground 0): a rock 1 m under by its own height
 
 # Housing zones (phousing/zones, regions 2/102/202): docks are placed at absolute pond heights (Ground 0); 8 of the
-# 118 sit 1.3-2.4 m under ground that rises above their pond's level (zones 213, 260, 266, 267), the rest stand right.
-dock.glb              | under the ground | housing-zone dock at its pond's height, ground higher there (unverified; live test T90)
+# 118 are flagged 1.3-2.4 m under the ground (zones 213, 260, 266, 267). Seen in our client (T90, 2026-12-11, shot
+# housing-mid-dock.txt): zone 267's sits on its pond at the shore; the check counts the bank under its land end.
+dock.glb              | under the ground | housing-zone dock on its pond, shore bank higher than its deck (seen in ours 2026-12-11; retail unverified)

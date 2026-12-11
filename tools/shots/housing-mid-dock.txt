@@ -1,0 +1,4 @@
+# Nittedal (zone 267, Midgard housing) for tools/shots.sh: name X Y Z YAW PITCH
+# zone: 267
+# The zone check's buried dock (8 of 118 housing docks under the ground, W70); compare with retail at the same place.
+dock          688384 642300 4600   0 -20   # dock at pond height 3530, ground above it
