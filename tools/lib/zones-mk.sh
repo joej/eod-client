@@ -32,8 +32,11 @@ grep -v '^#' "$tsv" | while IFS=$'\t' read -r zone region ox oy w h name; do
     # copy of zone 27 in zones/; zones 28 and 29 exist only there. Likewise the New Frontiers' zones
     # (zones.dat frontiers=1: regions 163 and 239 among others) load from frontiers/zones (inferred from
     # the flag, as for the tutorial); zones 163-178 exist only there, and zone 239 has an older copy in zones/.
+    # The housing zones (regions 2, 102, 202: Caerwent, Erikstaad, Meath and their neighbours) exist only in
+    # phousing/zones; their models are in phousing/nifs and zones/Nifs under different names.
     dat=$(find "$client" -maxdepth 4 \( -ipath "$client/tutorial/zones/zone$n/dat$n.mpk" \
-          -o -ipath "$client/frontiers/zones/zone$n/dat$n.mpk" \) 2>/dev/null | head -1)
+          -o -ipath "$client/frontiers/zones/zone$n/dat$n.mpk" \
+          -o -ipath "$client/phousing/zones/zone$n/dat$n.mpk" \) 2>/dev/null | head -1)
     [ -n "$dat" ] || dat=$(find "$client/zones" -maxdepth 2 -ipath "*/zone$n/dat$n.mpk" | head -1)
     [ -n "$dat" ] || continue
     case "$dat" in *[[:space:]]*) echo "zones-mk.sh: '$dat' has a space (make can't take it)" >&2; exit 1 ;; esac
