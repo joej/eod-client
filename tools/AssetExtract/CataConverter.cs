@@ -94,6 +94,47 @@ internal sealed class CataConverter : IDisposable
         return result;
     }
 
+    /// <summary>A Catacombs figure row as <paramref name="spec"/> gives it (one part per slot, each with its skin or its own
+    /// texture), written to <paramref name="outPath"/> with its clips; no options file and no variants (catalog pictures
+    /// of rows no model uses). False when the skeleton or every part is missing.</summary>
+    public bool Creature(DaocAssets.Figures.CataSpec spec, string outPath)
+    {
+        try
+        {
+            IReadOnlyList<NifJoint>? skeleton = Member($"sfig{spec.SkeletonArchive:000}.mpk", spec.Skeleton) is byte[] sb ? NifFile.ReadSkeleton(sb) : null;
+            if (skeleton is null) { Console.Error.WriteLine($"  creature {spec.ModelId} ({spec.Name}): no skeleton {spec.Skeleton}"); return false; }
+            var parts = new List<(NifModel, string?, string)>();
+            foreach (DaocAssets.Figures.CataPart part in spec.Parts)
+                if (Part(part) is { } model) parts.Add((model, part.Skin, DaocAssets.Figures.CataSlots.Names[part.Slot]));
+                else MissingParts++;
+            if (parts.Count == 0) { Console.Error.WriteLine($"  creature {spec.ModelId} ({spec.Name}): no parts"); return false; }
+            var clips = new Dictionary<string, KfaClip>();
+            foreach ((string clip, string kfa) in spec.Clips)
+            {
+                if (!_clips.TryGetValue(kfa, out KfaClip? k))
+                {
+                    try { k = _animFiles.TryGetValue(kfa, out string? path) ? KfaClip.Read(DaocAssets.InstallFiles.ReadAllBytes(path), _boneNames) : null; }
+                    catch (NifFormatException) { k = null; }
+                    _clips[kfa] = k;
+                }
+                if (k is not null) clips[clip] = DaocAssets.Figures.CatacombsFigure.RotationsOnly(k);
+            }
+            NifModel figure = DaocAssets.Figures.CatacombsFigure.Assemble(skeleton, parts);
+            Directory.CreateDirectory(Path.GetDirectoryName(outPath)!);
+            GltfExporter.SaveGlb(figure, outPath + ".tmp", clips);
+            File.Move(outPath + ".tmp", outPath, overwrite: true);
+            foreach (string t in figure.Meshes.Select(m => m.TextureFile).OfType<string>())
+                if (Gathered.Add(t)) _library.GatherTexture(t);
+            return true;
+        }
+        catch (Exception e) when (e is NifFormatException or InvalidOperationException or ArgumentException)
+        {
+            Failed++;
+            Console.Error.WriteLine($"  creature {spec.ModelId} ({spec.Name}): {e.Message}");
+            return false;
+        }
+    }
+
     /// <summary>models/catacombs.csv ("id,scale,figure,fig3") and models/cata_models.json (each model's
     /// default skin and mesh variant per slot, and its hair style), from the converted models; with
     /// <paramref name="merge"/>, added to the existing files.</summary>

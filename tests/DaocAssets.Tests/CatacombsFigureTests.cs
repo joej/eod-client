@@ -30,7 +30,8 @@ public sealed class CatacombsFigureTests
             "Information,,NIF\nID,name,#\n" + MonsterRow(32, "Briton Male", "582", "3233", "3238", "") + "\n"
                 + MonsterRow(33, "No Catacombs", "", "", "", ""),
             // monnifs: ..., Figure Version (12), Cata Index (13), Cata Anim Set (14), Skeleton Archive (15).
-            "Information,,NIF\nID,Textual Name,Name\n582,Cata Briton Male,bri_m,233,178,70,70,70,0,4,1,,3,1,,1",
+            "Information,,NIF\nID,Textual Name,Name\n582,Cata Briton Male,bri_m,233,178,70,70,70,0,4,1,,3,1,,1\n"
+                + "583,Cata Briton Shade Male,bri_m,233,178,70,70,70,0,4,1,,3,1,,1",
             "Information,,Skin\nID,Textual Name,Name\n3233,Briton ss Body,CthBody02_ss_bri_M.dds\n"
                 + "3238,briton head1,Bri_m_Head01.dds\n3778,head2,Bri_m_Head02.dds\n3804,hair,Bri_m_Hair01_blonde.dds\n"
                 + "3808,hair,bri_m_hair02_blonde.dds\n6275,eyes,eyecolor_1.dds\n6276,eyes,eyecolor_2.dds",
@@ -171,6 +172,17 @@ public sealed class CatacombsFigureTests
         Assert.Equal(1, spec.Figure);
         Assert.Equal([new CataPart(8, 15, "bri_m_Hair01.nif", null), null, new CataPart(8, 15, "bri_m_Hair03.nif", null)], spec.HairStyles);
         Assert.Equal(0, spec.DefaultHair);
+    }
+
+    [Fact]
+    public void AFigureRowNoModelUsesIsDressedInTheSkinsOfAModelOnTheSameRace()
+    {
+        MonsterTables tables = Tables();
+        Assert.Equal([583], tables.UnusedFigureRows());
+        CataSpec spec = tables.ResolveCatacombsRow(583)!;
+        Assert.Equal(("Cata Briton Shade Male", 1, 1f), (spec.Name, spec.Figure, spec.Scale));
+        Assert.Contains(new CataPart(1, 3, "Body02_BC_m.nif", "CthBody02_ss_bri_M.dds"), spec.Parts);   // model 32's body skin
+        Assert.Null(tables.ResolveFigureRow(583));                 // a Catacombs row is not a classic figure
     }
 
     [Fact]

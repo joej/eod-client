@@ -92,6 +92,9 @@ internal static partial class Cli
         if (command == "cata")
             return CataCmd(args);
 
+        if (command == "creatures")
+            return CreaturesCmd(args);
+
         if (command == "objects")
             return ObjectsCmd(args);
 
@@ -161,6 +164,7 @@ internal static partial class Cli
               mpk modelloss --index index.json --library LIBDIR --out FILE.md   (each converted model against its NIF: lost triangles, animations, textures)
               mpk keeps    <Keep.json> <KeepComponent.json> --region N [--look old|new] [--level L] [--health H] [--raised yes] --out FILE   (the keep packets a server would send there, for the client's --keeps)
               mpk cata     <model-id> --gamedata gamedata.mpk --index index.json --library LIBDIR   (its Catacombs figure)
+              mpk creatures --gamedata gamedata.mpk --index index.json --library LIBDIR   (figure rows no model uses, for catalog pictures: models/creatures/creature<row>.glb, models/creatures/creatures.csv)
               mpk zonedeps <dat<NNN>.mpk> --index index.json --var NAME
               mpk zone     <dat<NNN>.mpk> --index index.json --library LIBDIR --offset X Y --out DIR [--size W H]
               mpk terrain  <dat<NNN>.mpk> --offset X Y --out FILE.glb [--size W H] [--tiles N] [--index index.json --library LIBDIR]

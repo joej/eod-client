@@ -369,6 +369,87 @@ public sealed class MonsterTables
     /// <summary>Every model id in monsters.csv, in order.</summary>
     public IEnumerable<int> ModelIds => _monsters.Keys.Order();
 
+    /// <summary>The figure rows (monnifs.csv ids) that no monsters.csv row names, as its figure ("#", column 2) or its
+    /// Catacombs version ("Cata Nif", column 67): figures the server can't show (the Stone/Shade/Mummy Minotaurs).</summary>
+    public IEnumerable<int> UnusedFigureRows()
+    {
+        var used = new HashSet<int>();
+        foreach (string[] m in _monsters.Values)
+            foreach (int col in new[] { 2, CatacombsFigure.CataNifColumn })
+                if (col < m.Length && int.TryParse(m[col], out int n))
+                    used.Add(n);
+        return _monnifs.Keys.Where(k => !used.Contains(k)).Order();
+    }
+
+    /// <summary>Figure row <paramref name="monnifsId"/> on its own, as no model dresses it: a classic figure in its
+    /// parts' own textures (<see cref="FigureSpec.ModelId"/> is the row id), or null for a Catacombs row or a
+    /// missing one.</summary>
+    public FigureSpec? ResolveFigureRow(int monnifsId)
+    {
+        if (!_monnifs.TryGetValue(monnifsId, out string[]? n) || n.Length < 3 || n[2].Trim().Length == 0)
+            return null;
+        int version = n.Length > 12 && int.TryParse(n[12], out int v) ? v : 0;
+        if (version >= 3)
+            return null;
+        // The skins of a model drawn with the same figure file (the row is often a revamp or copy of one in use).
+        if (Sibling(n[2], 2) is { } m && Resolve(m) is { } dressed)
+            return dressed with { ModelId = monnifsId, Name = n[1].Trim(), Scale = 1f, Clips = ClipsOf(n) };
+        // No model uses the file: a skin named after it, "DR_Hulker" -> DR_Hulker.dds, "DR_rat" -> DR_Rat_Diseased.dds
+        // (ours: a name match, for catalog pictures only; a NIF with no texture of its own is otherwise drawn white).
+        string stem = n[2].Trim();
+        var skins = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (_skins.OrderBy(kv => kv.Key).Select(kv => kv.Value).FirstOrDefault(f => Path.GetFileNameWithoutExtension(f) is var x
+                && (x.Equals(stem, StringComparison.OrdinalIgnoreCase) || x.StartsWith(stem + "_", StringComparison.OrdinalIgnoreCase))) is { } named)
+            skins["Body"] = named;
+        return new FigureSpec(monnifsId, n[1].Trim(), stem + ".nif", version, skins, 1f) { Clips = ClipsOf(n) };
+    }
+
+    // The first monsters.csv row whose figure in <paramref name="column"/> (2 "#", or 67 "Cata Nif") is a monnifs row with
+    // NIF name <paramref name="nif"/>: its model id, or null.
+    private int? Sibling(string nif, int column)
+    {
+        foreach ((int id, string[] m) in _monsters.OrderBy(kv => kv.Key))
+            if (column < m.Length && int.TryParse(m[column], out int r) && _monnifs.TryGetValue(r, out string[]? other)
+                && other.Length > 2 && other[2].Trim().Equals(nif.Trim(), StringComparison.OrdinalIgnoreCase))
+                return id;
+        return null;
+    }
+
+    /// <summary>Catacombs figure row <paramref name="monnifsId"/> on its own: dressed in the skins of a model drawn on the
+    /// same race's figure when there is one, else (daoc-re's rule for the catalog) each slot's default part: the first part of each slot but the cloak, worn only when an item gives one; the head
+    /// in the race's first face, the first hair style in its first colour; the body parts in their own textures.
+    /// Null for a classic row.</summary>
+    public CataSpec? ResolveCatacombsRow(int monnifsId)
+    {
+        if (!_monnifs.TryGetValue(monnifsId, out string[]? n) || n.Length < 16 || !int.TryParse(n[12], out int version) || version < 3
+            || !int.TryParse(n[13], out int figure) || !int.TryParse(n[15], out int skeletonArchive))
+            return null;
+        // A model drawn on the same race's figure (bri_m, mino) lends its skins: this row's parts, that model's textures.
+        if (Sibling(n[2], CatacombsFigure.CataNifColumn) is { } sib && _monsters[sib].Clone() is string[] m)
+        {
+            m[CatacombsFigure.CataNifColumn] = monnifsId.ToString(CultureInfo.InvariantCulture);
+            if (m.Length > 81) m[81] = "";
+            if (CatacombsFigure.Resolve(monnifsId, m, _monnifs, _skins, _fig3map, _fig3parts, r => ClipsOf(r, combat: false), _hairColours) is { } lent)
+                return lent with { Name = n[1].Trim(), Variants = new Dictionary<int, IReadOnlyList<CataPart?>>(), FullHelms = [] };
+        }
+        CataLooks? looks = Looks(figure);
+        var parts = new List<CataPart>();
+        foreach (int slot in new[] { 0, 1, 2, 3, 4, 5, 6, 8 })
+        {
+            if (!_fig3map.TryGetValue((figure, slot), out string[]? ids)
+                || ids.FirstOrDefault(i => int.TryParse(i, out _)) is not { } first
+                || !_fig3parts.TryGetValue(int.Parse(first, CultureInfo.InvariantCulture), out string[]? p) || p.Length < 6
+                || !int.TryParse(p[5], out int archive))
+                continue;
+            string? skin = slot == 0 ? looks?.Faces.FirstOrDefault(f => f is not null)
+                : slot == 8 && looks is { HairColours.Count: > 0 } && looks.HairColours[0].Count > 0 ? looks.HairColours[0][0].Texture : null;
+            parts.Add(new CataPart(slot, archive, p[2].Trim() + ".nif", skin));
+        }
+        return parts.Count == 0 ? null
+            : new CataSpec(monnifsId, n[1].Trim(), skeletonArchive, n[2].Trim() + "_skeleton.nif", parts, 1f)
+            { Figure = figure, Clips = ClipsOf(n, combat: false) };
+    }
+
     /// <summary>The figure for server model id <paramref name="modelId"/>, or null if a table lacks it.</summary>
     public FigureSpec? Resolve(int modelId)
     {

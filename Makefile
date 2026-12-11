@@ -214,6 +214,14 @@ $(FIGURES): $(INDEX) $(MODEL_SRC) $(wildcard $(A)/Figures/*.cs) \
 	$(MPK) figures --gamedata $(CLIENT)/gamedata.mpk --index $(INDEX) --library $(LIB)
 	@touch $@
 
+# --- creatures: figure rows no model uses, for a model catalog's pictures (models/creatures/; the world never loads them) ---
+CREATURES := $(LIB)/models/creatures/creatures.csv
+.PHONY: creatures
+creatures: $(CREATURES)
+$(CREATURES): $(INDEX) $(MODEL_SRC) $(wildcard $(A)/Figures/*.cs) $(CLI_SRC) $(X)/Cli.Figures.cs $(X)/CataConverter.cs | $(TOOL)
+	@mkdir -p $(@D)
+	$(MPK) creatures --gamedata $(CLIENT)/gamedata.mpk --index $(INDEX) --library $(LIB)
+
 # --- server objects: the models a server-placed object (0xD9: carts, banners, items on the ground) can name ------
 OBJECTS := $(LIB)/models/objects.csv
 .PHONY: objects

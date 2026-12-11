@@ -218,6 +218,69 @@ internal static partial class Cli
         return 0;
     }
 
+    // The figure rows (monnifs.csv) no monsters.csv row uses, for a model catalog's pictures (daoc-re's request): each as
+    // models/creatures/creature<row>.glb, in the skins of a model drawn on the same figure file when one exists, else
+    // a classic figure in its parts' own textures and a Catacombs one in each slot's default part (CataConverter.Creature); models/creatures/creatures.csv lists them (row, kind, name, file). The world
+    // never loads these: no server model can name them.
+    private static int CreaturesCmd(string[] args)
+    {
+        if (FigureOptions(args, 1) is not var (gamedata, indexPath, libDir)) return Usage();
+        var tables = DaocAssets.Figures.MonsterTables.Read(gamedata);
+        var index = AssetIndex.Load(indexPath);
+        var library = new AssetLibrary(index, libDir).Scoped("figures", FigureFolders);
+        string dir = Path.Combine(libDir, "models", "creatures");
+        Directory.CreateDirectory(dir);
+        using var cata = new CataConverter(gamedata, tables, library, Path.Combine(libDir, "models"));
+        string install = Path.GetDirectoryName(Path.GetFullPath(gamedata))!;
+        string animNode = Path.Combine(install, "figures", "animnode.dat");
+        string[] boneNames = File.Exists(animNode)
+            ? DaocAssets.InstallFiles.ReadAllLines(animNode, System.Text.Encoding.Latin1).Select(l => l.Trim()).ToArray() : [];
+        var animFiles = Directory.Exists(Path.Combine(install, "anims"))
+            ? Directory.EnumerateFiles(Path.Combine(install, "anims")).ToDictionary(f => Path.GetFileName(f), StringComparer.OrdinalIgnoreCase)
+            : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var list = new System.Text.StringBuilder("row,kind,name,file\n");
+        int classic = 0, catacombs = 0, missing = 0, failed = 0;
+        foreach (int row in tables.UnusedFigureRows())
+        {
+            string outPath = Path.Combine(dir, $"creature{row}.glb");
+            if (tables.ResolveCatacombsRow(row) is { } cspec)
+            {
+                if (cata.Creature(cspec, outPath)) { catacombs++; list.Append(FormattableString.Invariant($"{row},cata,{cspec.Name.Replace(',', ' ')},creatures/creature{row}.glb\n")); }
+                else failed++;
+                continue;
+            }
+            if (tables.ResolveFigureRow(row) is not { } spec) { missing++; Console.Error.WriteLine($"  creature {row}: no figure (no classic file, no Catacombs parts)"); continue; }
+            byte[]? bytes = FigureFile(index, spec.Nif);
+            if (bytes is null) { missing++; Console.Error.WriteLine($"  creature {row} ({spec.Name}): {spec.Nif} not among the install's figures"); continue; }
+            try
+            {
+                NifModel dressed = DaocAssets.Figures.MonsterFigure.Dress(NifFile.ReadFigure(bytes), spec);
+                var clips = new Dictionary<string, KfaClip>();
+                foreach ((string clip, string kfa) in spec.Clips)
+                {
+                    string? path = animFiles.GetValueOrDefault(kfa);
+                    try { if (path is not null) clips[clip] = KfaClip.Read(DaocAssets.InstallFiles.ReadAllBytes(path), boneNames); }
+                    catch (NifFormatException) { }
+                }
+                GltfExporter.SaveGlb(dressed, outPath + ".tmp", clips);
+                File.Move(outPath + ".tmp", outPath, overwrite: true);
+                foreach (string t in FigureTextures(dressed))
+                    library.GatherTexture(t);
+                classic++;
+                list.Append(FormattableString.Invariant($"{row},classic,{spec.Name.Replace(',', ' ')},creatures/creature{row}.glb\n"));
+            }
+            catch (Exception e) when (e is NifFormatException or InvalidOperationException or ArgumentException)
+            {
+                failed++;
+                Console.Error.WriteLine($"  creature {row} ({spec.Name}): {e.Message}");
+            }
+        }
+        File.WriteAllText(Path.Combine(dir, "creatures.csv"), list.ToString());
+        Console.WriteLine($"creatures: {classic} classic and {catacombs} Catacombs figure rows no model uses converted; " +
+            $"{missing} without a figure file, {failed} failed, {cata.MissingParts} parts missing");
+        return failed == 0 ? 0 : 1;
+    }
+
     // models/cata_gear.json: every held item and helm (CataGear): {"items": {model: {nif, belt, shield,
     // stance, left, helms: {prefix: nif}, helm_hair, texture, helm_texture,
     // full_helm: the figure's fullhelm<i> mesh or null}}, "nifs": {nif: {held, belt, back}}}, each NIF
