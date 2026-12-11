@@ -351,7 +351,7 @@ public sealed class TerrainTests
     [Fact]
     public void AFlipMirrorsTheTileTexturesButNotTheHeights()
     {
-        // W16 (daoc-re RE/69): flip_x / flip_y mirror the ground textures inside each tile; heights stay.
+        // W16/W70 (daoc-re RE/69, 2026-12-11): flip_x / flip_y mirror the zone's ground textures; heights stay.
         string Zone(string flips)
         {
             byte[] sector = System.Text.Encoding.Latin1.GetBytes("[terrain]\nscalefactor=8\noffsetfactor=32\n" + flips);
@@ -359,19 +359,28 @@ public sealed class TerrainTests
             File.WriteAllBytes(path, MpkBuilder.Build(("terrain.pcx", FlatPcx(8, 8, 10)), ("offset.pcx", FlatPcx(8, 8, 0)), ("SECTOR.DAT", sector)));
             return path;
         }
-        string plain = Zone(""), flipped = Zone("flip_x=1\nflip_y=1\nuse_texture=006\n");
+        string plain = Zone(""), flipped = Zone("flip_x=1\nflip_y=1\nuse_texture=006\n"),
+            minus = Zone("flip_x=-1\nflip_y=\n"), zero = Zone("flip_x=0\nflip_y=0\n");
         try
         {
             ZoneTerrain a = ZoneTerrain.Read(plain, 1, 1), b = ZoneTerrain.Read(flipped, 1, 1);
             Assert.Equal((false, false, (int?)null), (a.FlipX, a.FlipY, a.UseTexture));
             Assert.Equal((true, true, (int?)6), (b.FlipX, b.FlipY, b.UseTexture));
+            // W70 (daoc-re 2026-12-11): any non-zero value flips; blank is 0.
+            ZoneTerrain m = ZoneTerrain.Read(minus, 1, 1), z = ZoneTerrain.Read(zero, 1, 1);
+            Assert.Equal((true, false), (m.FlipX, m.FlipY));
+            Assert.Equal((false, false), (z.FlipX, z.FlipY));
             var ma = a.BuildTiledMesh(0, 0, 1).Single();
             var mb = b.BuildTiledMesh(0, 0, 1).Single();
             Assert.Equal(ma.Vertices, mb.Vertices);
             for (int i = 0; i < ma.TexCoords!.Length; i++)
                 Assert.Equal(new System.Numerics.Vector2(1, 1) - ma.TexCoords[i], mb.TexCoords![i]);
+            // The tiles are taken in reverse order along a flipped axis; the meshes keep their places' names.
+            var ta = a.BuildTiledMesh(0, 0, 2); var tm = m.BuildTiledMesh(0, 0, 2);
+            Assert.Equal(ta.Select(x => x.Name), tm.Select(x => x.Name));
+            Assert.Equal(["tex01-00.dds", "tex00-00.dds", "tex01-01.dds", "tex00-01.dds"], tm.Select(x => x.TextureFile!));
         }
-        finally { File.Delete(plain); File.Delete(flipped); }
+        finally { foreach (string f in new[] { plain, flipped, minus, zero }) File.Delete(f); }
     }
 
     [Fact]

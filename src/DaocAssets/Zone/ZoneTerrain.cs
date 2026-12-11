@@ -39,8 +39,13 @@ public sealed class ZoneTerrain
     public float CellSize => (float)RegionWidth / Cells;
 
     /// <summary>
-    /// SECTOR.DAT [terrain] flip_x / flip_y: the ground textures are mirrored inside each tile (u → 1 − u, v → 1 − v); the
-    /// heights are not (daoc-re RE/69, W16). Zones that set flip_y borrow a neighbour's look (use_texture).
+    /// SECTOR.DAT [terrain] flip_x / flip_y: the zone's ground texture is mirrored as a whole, the heights are not (W16, W70).
+    /// Any non-zero value flips (-1 as 1; blank or missing = 0), per daoc-re 2026-12-11: retail reads them with atol and
+    /// tests != 0. A flip mirrors the UVs inside each tile (u → 1 − u, v → 1 − v, RE/69) and also takes the tiles in
+    /// reverse column (row) order (sector c uses tile 7 − c; daoc-re: inferred, the draw side wasn't traced). Together a
+    /// borrowed zone's ground runs on across the edge it shares with the zone it borrows from (the housing satellites lie
+    /// mirrored around Caerwent, Erikstaad and Meath). Retail forces both to 0 when a client setting it has (unidentified)
+    /// is on and the zone says ignore_use_texture=1 (zones 4, 116, 216); we keep them.
     /// </summary>
     public bool FlipX { get; init; }
     public bool FlipY { get; init; }
@@ -85,7 +90,7 @@ public sealed class ZoneTerrain
         IniFile ini = IniFile.Parse(sector);
         return new ZoneTerrain(terrain, offset, Ini(ini, "scalefactor") ?? 1, Ini(ini, "offsetfactor") ?? 0, sizeX, sizeY)
         {
-            FlipX = Ini(ini, "flip_x") == 1, FlipY = Ini(ini, "flip_y") == 1, UseTexture = Ini(ini, "use_texture"),
+            FlipX = (Ini(ini, "flip_x") ?? 0) != 0, FlipY = (Ini(ini, "flip_y") ?? 0) != 0, UseTexture = Ini(ini, "use_texture"),
         };
     }
 
@@ -208,6 +213,8 @@ public sealed class ZoneTerrain
                 tris[t++] = (b, c, d);
             }
 
+            // The mesh keeps its place's name (the Atlantis layers bind by place); a flipped zone takes the mirrored tile.
+            int sc = FlipX ? tiles - 1 - tc : tc, sr = FlipY ? tiles - 1 - tr : tr;
             meshes.Add(new Nif.NifMesh
             {
                 Name = $"tex{tc:00}-{tr:00}",
@@ -215,7 +222,7 @@ public sealed class ZoneTerrain
                 Normals = normals,
                 TexCoords = uvs,
                 Triangles = tris,
-                TextureFile = $"tex{tc:00}-{tr:00}.dds",
+                TextureFile = $"tex{sc:00}-{sr:00}.dds",
             });
         }
         return meshes;
