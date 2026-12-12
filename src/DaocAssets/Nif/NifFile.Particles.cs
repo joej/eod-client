@@ -216,7 +216,8 @@ public static partial class NifFile
         return NifParticleReader.Assemble(shapes, Raw, Next, i => world.TryGetValue(i, out Matrix4x4 m) ? m : null, MeshLook);
     }
 
-    // Each system's moving node: the nearest mover at or above its particle shape, else at or above its emitter.
+    // Each system's moving nodes: the nearest mover at or above its particle shape (it rides on it), and the nearest at or
+    // above its emitter when that is another (its emitter moves on its own: a trail).
     private static List<NifParticleSystem> WithMovers(List<NifParticleSystem> systems, DoorScan doors, Func<int, int[]> children)
     {
         if (systems.Count == 0 || doors.MoverOf.Count == 0)
@@ -238,6 +239,7 @@ public static partial class NifFile
                     return m;
             return -1;
         }
-        return systems.Select(s => s with { Mover = At(s.ShapeBlock) is >= 0 and var m ? m : At(s.EmitterBlock) }).ToList();
+        return systems.Select(s => At(s.ShapeBlock) is var ride && At(s.EmitterBlock) is var emit
+            ? s with { Mover = ride, EmitterMover = emit != ride ? emit : -1 } : s).ToList();
     }
 }

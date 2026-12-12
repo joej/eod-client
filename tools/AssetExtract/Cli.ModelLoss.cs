@@ -125,7 +125,8 @@ internal static partial class Cli
         // The moving nodes that carry a drawn mesh (a mesh's Mover is the nearest moving node above it).
         var carried = model.Meshes.Where(m => !m.Helper && m.Mover >= 0).Select(m => model.Movers[m.Mover]).ToHashSet();
         int drawn = outside.Count(m => Moves(m) && carried.Contains(m));
-        var ridden = model.Particles.Where(p => p.Mover >= 0 && p.Mover < model.Movers.Count).Select(p => model.Movers[p.Mover]).ToHashSet();
+        var ridden = model.Particles.SelectMany(p => new[] { p.Mover, p.EmitterMover })
+            .Where(m => m >= 0 && m < model.Movers.Count).Select(m => model.Movers[m]).ToHashSet();
         bool particles = outside.Any(m => Moves(m) && ridden.Contains(m));
         string what = moving == 0 ? $"{outside.Count} nodes, none moves"
             : $"{moving} of {outside.Count} nodes move ({string.Join(", ", outside.Where(Moves).Select(m => m.Node).Take(4))}), " +

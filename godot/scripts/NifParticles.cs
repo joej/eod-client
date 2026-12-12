@@ -14,8 +14,9 @@
 // The mapping of the controller's fields and of the odd blends follows the Offline DAoC / DAoC Sandbox client (GPL-3.0,
 // nif_particles.gd), as do the pool cap and the degrees in NiParticleRotation.
 //
-// A system whose particle shape or emitter sits under a moving node rides on that node's animation (all its particles
-// move with it; ours when only the emitter moves, where retail leaves the ones already born behind).
+// A system whose particle shape sits under a moving node rides on that node's animation (all its particles move with it);
+// one whose emitter alone moves (emitter_mover) is born where the emitter has gone and leaves the particles already born
+// where they are, a trail (UpdateTrails).
 // Bombs (NiParticleBomb) push every live particle during their own window of the system's cycle (start to start +
 // duration), by delta-v over the duration: a planar bomb along its direction (away from its plane, on the emitter's
 // side), a spherical or cylindrical one outward (ours: from the emitter, not the bomb's point; decay ignored). Inferred
@@ -74,6 +75,15 @@ public static class NifParticles
                     Node parent = s.TryGetProperty("mover", out JsonElement mv) && mv.ValueKind == JsonValueKind.String
                         && model.FindChild(mv.GetString()!.ValidateNodeName(), true, false) is Node3D carrier ? carrier : model;
                     parent.AddChild(p);
+                    // An emitter that moves on its own (emitter_mover): new particles are born where it has gone, the
+                    // ones already born stay (UpdateTrails).
+                    if (s.TryGetProperty("emitter_mover", out JsonElement em) && em.ValueKind == JsonValueKind.String
+                        && model.FindChild(em.GetString()!.ValidateNodeName(), true, false) is Node3D emitterCarrier)
+                    {
+                        p.SetMeta(TrailMoverMeta, emitterCarrier.Name);
+                        p.SetMeta(TrailDirectionMeta, ((ParticleProcessMaterial)p.ProcessMaterial).Direction);
+                        p.AddToGroup(TrailGroup, persistent: true);
+                    }
                     added++;
                 }
             if (fire.Count > 0)
@@ -343,6 +353,50 @@ public static class NifParticles
                     p.AddToGroup(TimelineGroup);
             }
     }
+
+    public const string TrailGroup = "particle_trail";
+    private const string TrailMoverMeta = "trail_mover", TrailDirectionMeta = "trail_direction", TrailOwnerMeta = "trail_owner";
+
+    /// <summary>
+    /// Every system whose emitter moves on its own: its particles stay in its own frame (so the ones already born stay
+    /// where they were) while the emission point and direction follow the emitter's node. The node's motion relative to the
+    /// system's parent (both at rest where the model is baked) is carried into the system's frame: E⁻¹ × motion × E.
+    /// Ours: the start box keeps its rest orientation; the emitter's own velocity isn't passed on.
+    /// </summary>
+    public static void UpdateTrails(SceneTree tree)
+    {
+        foreach (Node n in tree.GetNodesInGroup(TrailGroup))
+        {
+            if (n is not GpuParticles3D p || !p.IsVisibleInTree() || p.GetParent() is not Node3D parent
+                || p.ProcessMaterial is not ParticleProcessMaterial pm)
+                continue;
+            Node3D? carrier = TrailCarriers.TryGetValue(p, out Node3D? c) && GodotObject.IsInstanceValid(c) ? c : null;
+            if (carrier is null)
+            {
+                // In the same model: under the system's parent (the model root), or, for a system riding a carrier, under the
+                // nearest node above it that holds it.
+                string name = p.GetMeta(TrailMoverMeta).AsString();
+                for (Node? r = parent; r is not null && carrier is null; r = r.GetParent())
+                    carrier = r.FindChild(name, true, false) as Node3D;
+                if (carrier is null)
+                    continue;
+                TrailCarriers.AddOrUpdate(p, carrier);
+            }
+            // Its own material: placed copies of a template share the template's.
+            if (!p.HasMeta(TrailOwnerMeta) || p.GetMeta(TrailOwnerMeta).AsUInt64() != p.GetInstanceId())
+            {
+                pm = (ParticleProcessMaterial)pm.Duplicate();
+                p.ProcessMaterial = pm;
+                p.SetMeta(TrailOwnerMeta, p.GetInstanceId());
+            }
+            Transform3D motion = parent.GlobalTransform.AffineInverse() * carrier.GlobalTransform;
+            Transform3D local = p.Transform.AffineInverse() * motion * p.Transform;
+            pm.EmissionShapeOffset = local.Origin;
+            pm.Direction = (local.Basis * p.GetMeta(TrailDirectionMeta).AsVector3()).Normalized();
+        }
+    }
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GpuParticles3D, Node3D> TrailCarriers = new();
 
     /// <summary>Every timed system in the tree: emitting in its window, shown by its keys.</summary>
     public static void UpdateTimelines(SceneTree tree)

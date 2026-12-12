@@ -79,6 +79,19 @@ public sealed class NifParticlesTests
     }
 
     [Fact]
+    public void ARidingSystemAndATrailNameTheirNodesApart()
+    {
+        // A system whose shape rides on node 0 and whose emitter alone moves with node 1 (an orbiting spark leaving a
+        // trail); and one that only rides.
+        var trail = new NifParticleSystem { Name = "sparks", Emitter = Matrix4x4.Identity, Texture = "spark.dds", Mover = 0, EmitterMover = 1 };
+        var ride = new NifParticleSystem { Name = "glow", Emitter = Matrix4x4.Identity, Texture = "glow.dds", Mover = 1 };
+        JsonElement j = JsonDocument.Parse(NifParticleJson.ToJson([trail, ride], ["all__ring", "all__spark"])).RootElement.GetProperty("systems");
+        Assert.Equal(("all__ring", "all__spark"), (j[0].GetProperty("mover").GetString(), j[0].GetProperty("emitter_mover").GetString()));
+        Assert.Equal(JsonValueKind.Null, j[1].GetProperty("emitter_mover").ValueKind);
+        Assert.Equal("all__spark", j[1].GetProperty("mover").GetString());
+    }
+
+    [Fact]
     public void ForcePointsAreStoredInTheParticleShapesFrame()
     {
         // A torch flame whose particle shape sits 400 units along x, turned a quarter about z: its gravity point 20 units

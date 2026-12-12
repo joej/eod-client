@@ -97,13 +97,15 @@ public static class GltfExporter
                 : scene.AddRigidMesh(BuildMesh(mesh, nifSpace: false), mover.CreateNode(node)))
                 .WithName(node);
         }
-        // A moving node that only particles ride on (an effect's orbiting sparks): in the scene anyway, with its motion, for
-        // the client to hang the particles on. One whose meshes already brought its tree in isn't added twice.
+        // A moving node that only particles ride on (an effect's orbiting sparks) or that carries only an emitter (a trail):
+        // in the scene anyway, with its motion, for the client to hang the particles on or follow. One whose meshes already
+        // brought its tree in isn't added twice.
         var inScene = new HashSet<NodeBuilder>(model.Meshes.Where(m => m.Mover >= 0 && m.Mover < movers.Length && (!m.Helper || m.Collision || m.Climb != 0))
             .Select(m => movers[m.Mover].Root));
         foreach (NifParticleSystem p in model.Particles)
-            if (p.Mover >= 0 && p.Mover < movers.Length && inScene.Add(movers[p.Mover].Root))
-                scene.AddNode(movers[p.Mover].Root);
+            foreach (int m in new[] { p.Mover, p.EmitterMover })
+                if (m >= 0 && m < movers.Length && inScene.Add(movers[m].Root))
+                    scene.AddNode(movers[m].Root);
         return scene;
     }
 

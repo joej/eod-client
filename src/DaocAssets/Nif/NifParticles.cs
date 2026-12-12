@@ -61,10 +61,13 @@ public sealed record NifParticleSystem
     /// <summary>When the system is shown: the visibility keys of the NiVisController on it or its nearest animated parent
     /// (an effect's later bursts are hidden shapes shown partway in), or null: always.</summary>
     public NifVisibility? Visibility { get; init; }
-    /// <summary>The moving node it rides on (an index into <see cref="NifModel.Movers"/>: the nearest above its particle
-    /// shape, else above its emitter), or -1. Its particles then follow that node's animation (ours, when only the emitter
-    /// moves: retail leaves the particles already born where they are).</summary>
+    /// <summary>The moving node it rides on (an index into <see cref="NifModel.Movers"/>: the nearest at or above its
+    /// particle shape), or -1. All its particles follow that node's animation.</summary>
     public int Mover { get; init; } = -1;
+    /// <summary>The moving node its emitter is on when that isn't <see cref="Mover"/> (the nearest at or above the
+    /// emitter), or -1: the emitter moves on its own, so new particles are born where it is now and the ones already
+    /// born stay where they were (a trail), as the stock particle system leaves them.</summary>
+    public int EmitterMover { get; init; } = -1;
     internal int ShapeBlock { get; init; } = -1;
     internal int EmitterBlock { get; init; } = -1;
 }
