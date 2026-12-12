@@ -1218,6 +1218,7 @@ public partial class WorldView : Node3D
         NifParticles.UpdateTrails(GetTree());      // emitters moving on their own leave their particles behind
         UpdateSpellFx();
         UpdateTrails((float)delta);
+        FarAnims.Update(GetTree(), _body.GlobalPosition, RegionMetresPerUnit);   // moving parts pause beyond their far distance
         MaterialAnims.Update(GetTree());   // fades, colour changes, scrolling textures, blinking parts
         UpdateDoors();
         UpdateSound(delta);

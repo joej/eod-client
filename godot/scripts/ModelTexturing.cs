@@ -47,14 +47,15 @@ public static class ModelTexturing
         MaterialAnims.Attach(scene, path);
         Billboards.Attach(scene);
         PrepareOwnAnimations(scene);
+        FarAnims.Register(scene, state);   // world objects' moving parts pause beyond their far distance
         return scene;
     }
 
     /// <summary>
     /// A model's own animations outside doors (NifAnimation): "anims", the "anim…" nodes of a world object (a windmill's
     /// sails, a banner), loops from when the model enters the world (every placed copy, as retail plays them continuously);
-    /// "all", every moving node, loops too and is what an effect plays (<see cref="PlayOwnAnimation"/>). Retail pauses
-    /// "anim…" nodes beyond their far distance (8000 units by default); ours always runs (not visible from there).
+    /// "all", every moving node, loops too and is what an effect plays (<see cref="PlayOwnAnimation"/>). Beyond their far
+    /// distance (8000 units by default) "anim…" nodes pause, as retail's do (<see cref="FarAnims"/>).
     /// </summary>
     private static void PrepareOwnAnimations(Node3D scene)
     {

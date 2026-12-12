@@ -24,7 +24,13 @@ public static class GltfExporter
     public static void SaveGlb(NifModel model, string path, IReadOnlyDictionary<string, KfaClip>? clips = null)
     {
         SceneBuilder scene = BuildScene(model, clips);
-        scene.ToGltf2().SaveGLB(path);
+        var root = scene.ToGltf2();
+        // The world object's "anims" carries its far distance (region units): retail advances anim… nodes only while the
+        // player is within it (the -D suffix or faranim extra data, else 8000).
+        foreach (NifAnimation a in model.Animations)
+            if (a.Name == NifAnimation.Anims && root.LogicalAnimations.FirstOrDefault(x => x.Name == a.Name) is { } anim)
+                anim.Extras = new System.Text.Json.Nodes.JsonObject { ["far_units"] = a.FarUnits };
+        root.SaveGLB(path);
     }
 
     /// <summary>Builds a glTF scene from the model (exposed for tests that inspect it in memory).

@@ -156,6 +156,8 @@ public static class MaterialAnims
                 : (float)now;
             Track[] tracks = Models[i];
             bool effect = model.HasMeta("anim_born") || model.HasMeta(AllTracksMeta);
+            if (!effect && model.GetMeta(FarAnims.FrozenMeta, false).AsBool())
+                continue;   // scenery beyond its far distance (FarAnims): its tracks don't advance
             if (!Meshes.TryGetValue(model, out MeshInstance3D?[]? meshes))
             {
                 meshes = tracks.Select(tr => model.FindChild(tr.Node, true, false) as MeshInstance3D).ToArray();

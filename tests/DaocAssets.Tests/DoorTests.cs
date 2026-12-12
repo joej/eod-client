@@ -97,6 +97,30 @@ public sealed class DoorTests
         Assert.Null(gltf.LogicalNodes.Single(n => n.Name == "wall").VisualParent);   // the rest stays where it was
     }
 
+    [Fact]
+    public void AWorldObjectsAnimsCarryTheirFarDistance()
+    {
+        // A windmill's sails under an anim… node, paused by the client beyond 16000 units (a "-D1" name): the distance
+        // rides on the "anims" animation as glTF extras; "all" (what an effect plays) has none.
+        var keys = new KfaTrack("sails", [(0f, Quaternion.Identity), (2f, Quaternion.CreateFromAxisAngle(Vector3.UnitX, 1f))], [], []);
+        var model = new NifModel
+        {
+            Version = new NifVersion(10, 1, 0, 0),
+            Meshes = [Tri("sails", 0)],
+            Movers = [new NifMover("", "sails", Matrix4x4.Identity, Matrix4x4.Identity, Matrix4x4.Identity, keys) { InAnim = true }],
+            Animations = [new NifAnimation(NifAnimation.All, 2, 16000), new NifAnimation(NifAnimation.Anims, 2, 16000)],
+        };
+        string path = Path.Combine(Path.GetTempPath(), $"anims-{Guid.NewGuid():N}.glb");
+        try
+        {
+            GltfExporter.SaveGlb(model, path);
+            var gltf = SharpGLTF.Schema2.ModelRoot.Load(path);
+            Assert.Equal(16000, gltf.LogicalAnimations.Single(a => a.Name == NifAnimation.Anims).Extras?["far_units"]?.GetValue<float>());
+            Assert.Null(gltf.LogicalAnimations.Single(a => a.Name == NifAnimation.All).Extras);
+        }
+        finally { File.Delete(path); }
+    }
+
     [Theory]
     [InlineData(98, 0, "door001", 98000001u)]       // Hibernia's Darkspire: OpenDAoC's database row
     [InlineData(191, 5, "door001H", 191000501u)]    // Galladoria's room 5: its other row
