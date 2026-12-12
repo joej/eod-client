@@ -261,6 +261,13 @@ public partial class WorldView
         // --no-panels hides the dev panels (status, layers, inspect), as F12 does: shots for the site.
         if (System.Array.IndexOf(args, "--no-panels") >= 0)
             _dev.PanelsVisible = false;
+        // --hide-interface hides the game interface (as Toggle interface does) from 3 s in: clean shots for a page.
+        if (System.Array.IndexOf(args, "--hide-interface") >= 0)
+            GetTree().CreateTimer(3).Timeout += () =>
+            {
+                if (_overlay is { Visible: true })
+                    ToggleInterface();
+            };
         // --modern-particles draws particles as Settings → Modern particles does (soft), without saving the setting.
         if (System.Array.IndexOf(args, "--modern-particles") >= 0)
             NifParticles.ForceModern = true;
@@ -513,7 +520,15 @@ public partial class WorldView
         for (int pi = System.Array.IndexOf(args, "--press"); pi >= 0 && pi + 1 < args.Length;
              pi = System.Array.IndexOf(args, "--press", pi + 2), pressAt += 1)
         {
-            Key key = OS.FindKeycodeFromString(args[pi + 1]);
+            // FindKeycodeFromString drops a modifier ("Alt+Z" gives Z), so the modifiers are read here.
+            string[] parts = args[pi + 1].Split('+');
+            Key key = OS.FindKeycodeFromString(parts[^1]);
+            foreach (string mod in parts[..^1])
+                key |= mod.ToLowerInvariant() switch
+                {
+                    "alt" => (Key)KeyModifierMask.MaskAlt, "ctrl" => (Key)KeyModifierMask.MaskCtrl,
+                    "shift" => (Key)KeyModifierMask.MaskShift, _ => 0,
+                };
             GetTree().CreateTimer(pressAt).Timeout += () =>
             {
                 GD.Print($"[world] dev pressed: {OS.GetKeycodeString(key)}");
