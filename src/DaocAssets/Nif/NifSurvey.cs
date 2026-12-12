@@ -87,7 +87,7 @@ public sealed partial class NifSurvey
                 "NiTriShapeData" or "NiTriStripsData" or "NiSourceTexture" or "NiTexturingProperty"
                     or "NiMaterialProperty" or "NiStencilProperty" => NifCoverage.Partial,
                 "NiGeomMorpherController" or "NiMorphData" => NifCoverage.Partial,
-                "NiKeyframeController" or "NiKeyframeData" or "NiStringExtraData" => NifCoverage.Partial,
+                "NiKeyframeController" or "NiKeyframeData" or "NiStringExtraData" or "NiPathController" => NifCoverage.Partial,
                 "NiPixelData" or "NiPalette" or "NiVertexColorProperty" => NifCoverage.Partial,
                 _ when IsParticleType(type) || IsMaterialAnimType(type) => NifCoverage.Partial,
                 _ => NifCoverage.Unhandled,
@@ -95,7 +95,7 @@ public sealed partial class NifSurvey
         return type switch
         {
             _ when IsParticleType(type) || IsMaterialAnimType(type) => NifCoverage.Partial,
-            "NiKeyframeController" or "NiKeyframeData" or "NiStringExtraData" => NifCoverage.Partial,
+            "NiKeyframeController" or "NiKeyframeData" or "NiStringExtraData" or "NiPathController" => NifCoverage.Partial,
             "NiVisController" => NifCoverage.Partial,
             "NiPixelData" or "NiPalette" or "NiVertexColorProperty" => NifCoverage.Partial,
             "NiNode" or "NiTriShape" or "NiTriStrips" or "NiAlphaProperty" => NifCoverage.Handled,
@@ -114,7 +114,7 @@ public sealed partial class NifSurvey
     {
         "NiMaterialColorController" => "diffuse and self-illumination colour animated (<model>.anim.json); ambient and specular not drawn",
         "NiTextureTransformController" => "offset and tiling animated; rotation not drawn",
-        "NiFloatData" or "NiPosData" => "keys of the fades, colour and texture controllers (and a particle system's); elsewhere ignored",
+        "NiFloatData" or "NiPosData" => "keys of the fades, colour, texture and path controllers (and a particle system's); elsewhere ignored",
         "NiVisData" => "keys of the visibility controllers: particle systems and meshes shown and hidden over time",
         _ => "animated on the mesh it drives (<model>.anim.json)",
     };
@@ -127,9 +127,10 @@ public sealed partial class NifSurvey
     private static string ParticleNote(string type) => type switch
     {
         "NiParticleSystemController" => "emission, lifetime, size, count and the modifier chain written for the client " +
-            "(<model>.particles.json); the saved particles and play-once timing not used",
-        "NiParticleBomb" => "read, not drawn yet",
-        "NiParticleMeshModifier" => "read, not drawn yet (particles draw as cards)",
+            "(<model>.particles.json), with its emit window and cycle (play once, bursts); the saved particles not used",
+        "NiParticleBomb" => "pushes the live particles in its window of the cycle (planar along its direction; spherical and " +
+            "cylindrical outward from the emitter); decay ignored",
+        "NiParticleMeshModifier" => "each particle drawn as its mesh's card (size, texture and blend), not the mesh itself",
         "NiColorData" => "a particle colour modifier's keys; elsewhere (animated material colour) ignored",
         "NiGravity" => "planar and spherical (spherical as one direction from the emitter); decay ignored",
         _ => "read as a particle system for the client (NifParticles)",
@@ -162,6 +163,7 @@ public sealed partial class NifSurvey
                 "NiGeomMorpherController" or "NiMorphData" =>
                     "morph targets and their FM/HM codes exported on skinned shapes (Catacombs face sliders); keys (animated morphs) ignored",
                 "NiKeyframeController" or "NiKeyframeData" => DoorKeysNote,
+                "NiPathController" => PathNote,
                 "NiStringExtraData" => DoorExtraNote,
                 _ when IsParticleType(type) => ParticleNote(type),
                 _ when IsMaterialAnimType(type) => MaterialAnimNote(type),
@@ -185,6 +187,7 @@ public sealed partial class NifSurvey
             "NiMaterialProperty" => "diffuse, alpha and emissive (emissive for dungeons only); ambient/specular/glossiness dropped",
             "NiStencilProperty" => "draw mode (sidedness) only",
             "NiKeyframeController" or "NiKeyframeData" => DoorKeysNote,
+            "NiPathController" => PathNote,
             "NiStringExtraData" => DoorExtraNote,
             "NiVisController" => "its keys show and hide particle systems and meshes over time; its next-controller link " +
                 "leads on to a keyframe controller after it (a keep gate's leaves)",
@@ -194,7 +197,10 @@ public sealed partial class NifSurvey
 
     private const string DoorKeysNote =
         "exported as glTF animations: a door's parts (the door's animation), a world object's anim nodes (anims), every " +
-        "moving node (all, for effects); path controllers ignored (clips: KfaClip)";
+        "moving node (all, for effects); a path controller's motion over the node's translation (NifPath; clips: KfaClip)";
+    private const string PathNote =
+        "the node moves along its curve (linear, quadratic or TBC keys; constant velocity by length), turned along it " +
+        "with follow (flip too), sampled at 30/s into its keyframes (NifPath); banking and smoothing not applied";
     private const string DoorExtraNote = "a door's maxframes/midframe only";
 
     /// <summary>Surveys one NIF file. Throws <see cref="NifFormatException"/> if it isn't one.</summary>

@@ -90,3 +90,6 @@ extra	NiString: userpropbuffer / nostrip*	the client doesn't read it (daoc-re 20
 extra	NiString: userpropbuffer / nihide*	the client doesn't read it (daoc-re 2026-12-06)
 extra	NiInteger: basemap#index*	the client doesn't read it (daoc-re 2026-12-06)
 block	NiDitherProperty @ *	dithering only changes colour on a 16-bit back buffer; retail on current cards and our client draw in 32-bit or more, so it has no visible effect (daoc-re 2026-12-06: stock, negligible)
+loss	Relic_Battle_Trident_NI4.glb : texture gryfireshell4c.dds not in the library	named by the model but in no file of the OpenDAoC install (checked 2026-12-12; retail 1.130 not checked): the surface draws without it
+loss	VFX_Epic_wpn_DF_Ranger_Bow.glb : texture energylicks02.dds not in the library	named by the model but in no file of the OpenDAoC install (checked 2026-12-12; retail 1.130 not checked): the surface draws without it
+loss	effects/kaleidoscope_butterflies01.glb : texture Butter_orangeBlk.dds not in the library	named by the model but in no file of the OpenDAoC install (checked 2026-12-12; retail 1.130 not checked): the surface draws without it

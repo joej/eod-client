@@ -249,6 +249,10 @@ public static partial class NifFile
                     }
                     catch (NifFormatException) { b.DataRef = -1; }
                     break;
+                case "NiPathController":
+                    try { b.NextRef = c.I32(); }   // its Next Controller, so the chain goes on past it (NifPath reads the rest)
+                    catch (NifFormatException) { }
+                    break;
                 case "NiVisController":
                     // Its Next Controller, so a chain reaches a keyframe controller behind it (a keep gatehouse's vis1:
                     // NiVisController, then the NiKeyframeController that swings the leaf); and its keys' data, for a

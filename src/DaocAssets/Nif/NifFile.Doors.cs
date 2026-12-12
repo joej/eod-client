@@ -289,7 +289,7 @@ public static partial class NifFile
 
     /// <summary>Whether any node could move: a door, or a keyframe controller anywhere.</summary>
     private static bool MayMove(IEnumerable<string> names, IEnumerable<string> types) =>
-        names.Any(IsDoorNode) || types.Any(t => t == "NiKeyframeController");
+        names.Any(IsDoorNode) || types.Any(t => t is "NiKeyframeController" or "NiPathController");
 
     // maxframes and midframe: a "-F<n>" / "-M<n>" in the name, else extra data ("maxframes=45", one key per line in a
     // UserPropBuffer, or a string of its own), else 15 frames and no mid frame.
@@ -308,6 +308,12 @@ public static partial class NifFile
                 else if (key.Equals("midframe", StringComparison.OrdinalIgnoreCase)) mid ??= v;
             }
         return (frames is > 0 ? frames.Value : DefaultDoorFrames, mid);
+    }
+
+    private static System.Numerics.Quaternion Rest(Matrix4x4 local)
+    {
+        Matrix4x4.Decompose(local, out _, out System.Numerics.Quaternion r, out _);
+        return r;
     }
 
     // The block audit: a keyframe controller and its data are used when the keys they give move something.
@@ -342,12 +348,18 @@ public static partial class NifFile
 
         public KfaTrack? Keys(int i, string name)
         {
+            KfaTrack? keys = null;
+            int path = -1;
             for (int c = blocks[i].Controller, guard = 0; c >= 0 && c < blocks.Length && guard < 16; c = blocks[c].NextRef, guard++)
-                if (blocks[c].Type == "NiKeyframeController" && blocks[c].DataRef is int d && d >= 0 && d < blocks.Length
+                if (keys is null && blocks[c].Type == "NiKeyframeController" && blocks[c].DataRef is int d && d >= 0 && d < blocks.Length
                     && blocks[d].Type == "NiKeyframeData")
-                    try { return MarkKeys(c, d, KfaClip.ReadKeysAt(bytes, blocks[d].Offset, name, skipType: true)); }
+                    try { keys = MarkKeys(c, d, KfaClip.ReadKeysAt(bytes, blocks[d].Offset, name, skipType: true)); }
                     catch (NifFormatException) { return null; }
-            return null;
+                else if (path < 0 && blocks[c].Type == "NiPathController")
+                    path = c;
+            // A path controller moves the node along its curve (NifPath), over any keyframe controller's translation.
+            return path >= 0 && NifPath.Track(bytes, path, b => b >= 0 && b < blocks.Length ? (blocks[b].Type, blocks[b].Offset) : null,
+                typePrefixed: true, name, keys, Rest(Local(i))) is { } moved ? moved : keys;
         }
     }
 
@@ -367,11 +379,16 @@ public static partial class NifFile
 
         public KfaTrack? Keys(int i, string name)
         {
+            KfaTrack? keys = null;
+            int path = -1;
             for (int c = _b[i].Controller, guard = 0; c >= 0 && c < _b.Length && guard < 16; c = _b[c].NextController, guard++)
-                if (_b[c] is { Type: "NiKeyframeController" } k && k.DataRef >= 0 && k.DataRef < _b.Length && _b[k.DataRef]?.Type == "NiKeyframeData")
-                    try { return MarkKeys(c, k.DataRef, KfaClip.ReadKeysAt(bytes, _b[k.DataRef].Offset, name, skipType: false)); }
+                if (keys is null && _b[c] is { Type: "NiKeyframeController" } k && k.DataRef >= 0 && k.DataRef < _b.Length && _b[k.DataRef]?.Type == "NiKeyframeData")
+                    try { keys = MarkKeys(c, k.DataRef, KfaClip.ReadKeysAt(bytes, _b[k.DataRef].Offset, name, skipType: false)); }
                     catch (NifFormatException) { return null; }
-            return null;
+                else if (path < 0 && _b[c] is { Type: "NiPathController" })
+                    path = c;
+            return path >= 0 && NifPath.Track(bytes, path, b => b >= 0 && b < _b.Length && _b[b] is { } x ? (x.Type, x.Offset) : null,
+                typePrefixed: false, name, keys, Rest(Local(i))) is { } moved ? moved : keys;
         }
     }
 }
