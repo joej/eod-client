@@ -10,6 +10,7 @@
 // As retail: on scenery only the tracks under an "anim…" node run, the rest stay at rest; an effect runs all of its own
 // (daoc-re's trail/distbld note, 2026-11-30, for fixtures). A dungeon's rooms (dungeon.place, not fixtures) run all of
 // theirs until that's known for them (ours: Volcanus's lava and the sewers' water keep flowing; asked of daoc-re). A part hidden in the file and shown by its visibility controller starts hidden.
+// A self-illumination track is the material's emissive, times the texture as retail lights it (Classic: the lit emissive).
 // Ours: ambient and specular colour tracks and texture rotation aren't drawn; an opaque material's alpha has no effect.
 
 using System.Text.Json;
@@ -201,7 +202,13 @@ public static class MaterialAnims
                 break;
             }
             case "color" when track.Target == 3 && v.Length >= 3:
-                m.SetShaderParameter("emission", new Color(v[0], v[1], v[2]));
+                // Self-illumination is the material's emissive, which retail's lighting adds before the texture
+                // multiplies in: a Classic-lit surface takes it as its lit emissive (a black texel stays black); an
+                // effect's own shader keeps its glow colour.
+                if (ClassicLighting.Source(m) is not null)
+                    m.SetShaderParameter("lit_emissive", new Vector3(v[0], v[1], v[2]));
+                else
+                    m.SetShaderParameter("emission", new Color(v[0], v[1], v[2]));
                 break;
             case "uv" or "texture":
             {
@@ -228,8 +235,16 @@ public static class MaterialAnims
                 m.AlbedoColor = new Color(v[0], v[1], v[2], m.AlbedoColor.A);
                 break;
             case "color" when track.Target == 3 && v.Length >= 3:
+                // Times the texture, as retail's emissive is (added to the light, then the texture multiplies in), not
+                // added flat over it: a trap rune's red pulse lights its glyph, not the whole disc.
                 m.EmissionEnabled = true;
                 m.Emission = new Color(v[0], v[1], v[2]);
+                m.EmissionEnergyMultiplier = 1;
+                if (m.AlbedoTexture is { } tex)
+                {
+                    m.EmissionTexture = tex;
+                    m.EmissionOperator = BaseMaterial3D.EmissionOperatorEnum.Multiply;
+                }
                 break;
             case "uv" or "texture":
             {
