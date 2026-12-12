@@ -5,7 +5,7 @@
 //
 //   DAOC_PASSWORD=... dotnet run --project tools/DaocCli -- <host> <account>
 //       [--port 10300] [--realm albion|midgard|hibernia]
-//       [--create <Name> | --delete <slot> | --enter <slot> [--goto <zone>] [--stay <seconds>]]
+//       [--create <Name> [--class <id>] | --delete <slot> | --enter <slot> [--goto <zone>] [--stay <seconds>]]
 //       [--idle <seconds> [--no-keepalive]] [--log | --hex] [--quit-checks]
 //       [--cmd "<text>"]... [--probe-hookpoints <keepId> <componentId>]
 //
@@ -169,6 +169,10 @@ try
             _ => new NewCharacter(createName, Realm.Hibernia, slot, ClassId: 44, Race: 9, Female: false, Model: 302,
                 new CharacterStats(70, 70, 70, 60, 60, 60, 60, 60)),
         };
+        // --class N: another class id (eCharacterClass; e.g. 9 Infiltrator, 23 Shadowblade, 49 Nightshade) on the same race,
+        // stats and model; the server refuses a class the race can't be.
+        if (Int("--class") is int classId)
+            character = character with { ClassId = (byte)classId };
         Print(realm, await session.CreateCharacterAsync(character));
     }
     else if (deleteSlot is int slot)
@@ -588,5 +592,5 @@ static void Print(Realm realm, CharacterOverview overview)
 
 partial class Program
 {
-    private const string Usage = "usage: DAOC_PASSWORD=... DaocCli <host> <account> [--port 10300] [--realm albion|midgard|hibernia] [--create <Name> | --delete <slot> | --enter <slot> [--goto <zone>] [--stay <seconds>]] [--idle <seconds> [--no-keepalive]] [--log | --hex] [--quit-checks] [--cmd \"<text>\"]... [--probe-hookpoints <keepId> <componentId>]";
+    private const string Usage = "usage: DAOC_PASSWORD=... DaocCli <host> <account> [--port 10300] [--realm albion|midgard|hibernia] [--create <Name> [--class <id>] | --delete <slot> | --enter <slot> [--goto <zone>] [--stay <seconds>]] [--idle <seconds> [--no-keepalive]] [--log | --hex] [--quit-checks] [--cmd \"<text>\"]... [--probe-hookpoints <keepId> <componentId>]";
 }
