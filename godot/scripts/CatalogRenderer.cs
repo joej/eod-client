@@ -41,7 +41,13 @@ public partial class CatalogRenderer : Node
 
     public override void _Ready()
     {
-        GetWindow().SetFlag(Window.Flags.NoFocus, true);
+        // A small window kept above the others: on macOS Godot draws no frames while its window is covered, and every shot
+        // waits for a drawn frame, so a covered window stalled a long run without an error (twice, 2026-12-12).
+        Window window = GetWindow();
+        window.SetFlag(Window.Flags.NoFocus, true);
+        window.Mode = Window.ModeEnum.Windowed;
+        window.Size = new Vector2I(320, 180);
+        window.SetFlag(Window.Flags.AlwaysOnTop, true);
         GetViewport().GuiDisableInput = true;
         int size = int.TryParse(Arg("--size"), out int s) ? s : 512;
         _view = new SubViewport

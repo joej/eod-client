@@ -865,6 +865,9 @@ public partial class WorldView
         DirAccess.MakeDirRecursiveAbsolute(dir);
         string stamp = Time.GetDatetimeStringFromSystem().Replace(":", "-").Replace("T", "_");
         string path = dir.PathJoin($"shot_{stamp}.png");
+        // Several in one second (--shot 2.3,2.6,…: an effect frame by frame): numbered, not written over each other.
+        for (int n = 2; Godot.FileAccess.FileExists(path); n++)
+            path = dir.PathJoin($"shot_{stamp}_{n}.png");
 
         Error err = img.SavePng(path);
         // Show only the file NAME in the overlay, never the full local path: these shots are
