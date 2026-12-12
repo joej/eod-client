@@ -110,6 +110,35 @@ public static class MaterialAnims
                         mi.SetSurfaceOverrideMaterial(s, own);
     }
 
+    /// <summary>
+    /// Holds an effect's material animations still at the moment it shows most (all its tracks, as an effect runs them;
+    /// on materials of its own): for a picture of a flash that fades in from nothing, its alpha peak rather than its first
+    /// frame. The moment is the earliest one, in 64 steps over its longest track, where its alpha keys and shown parts add
+    /// up highest. Returns that time, or null when the model has no material animations.
+    /// </summary>
+    public static float? PoseBrightest(Node3D model)
+    {
+        if (!model.HasMeta("material_anims"))
+            return null;
+        Restart(model);
+        Track[] tracks = Models[(int)model.GetMeta("material_anims")];
+        float end = tracks.Max(t => t.Cycle == 1 ? 2 * (t.Stop - t.Start) : t.Stop - t.Start);
+        float best = 0, bestScore = float.MinValue;
+        for (int i = 0; i <= 64; i++)
+        {
+            float t = end * i / 64f, score = 0;
+            foreach (Track tr in tracks)
+                if (tr.Kind is "alpha" or "vis")
+                    score += tr.At(t)[0];
+            if (score > bestScore + 1e-4f)
+                (best, bestScore) = (t, score);
+        }
+        foreach (Track tr in tracks)
+            if (model.FindChild(tr.Node, true, false) is MeshInstance3D mi)
+                Apply(mi, tr, tr.At(best));
+        return best;
+    }
+
     /// <summary>Every animated model in the tree, at its time.</summary>
     public static void Update(SceneTree tree)
     {

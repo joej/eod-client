@@ -8,7 +8,9 @@
 // JOBS.tsv (written by tools/catalog_jobs.py): one model per line, "name<TAB>glb path<TAB>texture scope", e.g.
 // "npc-1<TAB>models/model1.glb<TAB>figures"; a relative path is under --library. Each model is drawn at a 3/4 view under
 // a neutral studio light on a transparent background, framed on the pixels it actually draws (a figure as the world
-// shows it, holding its idle clip), and saved as DIR/<name>.webp; a model that draws nothing is a failure. --turntable also writes DIR/<name>-turn.webp: eight
+// shows it, holding its idle clip; an effect at the moment its material animations show it most, its particles a second
+// in), and saved as DIR/<name>.webp; an effect that only tints what is behind it (a multiply blend) is shown on a grey
+// card instead of the transparent background; a model that draws nothing on either is a failure. --turntable also writes DIR/<name>-turn.webp: eight
 // views 45° apart side by side.
 // Resumable: a name whose picture exists is skipped. Failures are written to DIR/failures.tsv (name, reason); the run
 // ends with the counts. It reads the library only; nothing is copied.
@@ -29,6 +31,13 @@ public partial class CatalogRenderer : Node
     private SubViewport _view = null!;
     private Node3D _stage = null!;
     private Camera3D _camera = null!;
+    private Godot.Environment _env = null!;
+
+    // The grey card an effect that only darkens or tints what is behind it (a multiply blend) is shown on; elsewhere the
+    // background is transparent.
+    private static readonly Color Card = new(0.5f, 0.5f, 0.5f, 1);
+    private bool _onCard;
+    private Color32 _cardPixel;   // the card as it comes out of the renderer (tonemapped), measured on an empty stage
 
     public override void _Ready()
     {
@@ -46,7 +55,7 @@ public partial class CatalogRenderer : Node
         AddChild(_view);
         _view.AddChild(new WorldEnvironment
         {
-            Environment = new Godot.Environment
+            Environment = _env = new Godot.Environment
             {
                 BackgroundMode = Godot.Environment.BGMode.ClearColor,
                 AmbientLightSource = Godot.Environment.AmbientSource.Color,
@@ -149,7 +158,9 @@ public partial class CatalogRenderer : Node
             TransparentGlows(model);
             // Shown as the world shows it: a figure file holds the parts it was converted with, in its idle pose.
             ModelViewer.PlayClip(model, "idle", "0.5");
-            foreach (var p in model.FindChildren("*", "GpuParticles3D", true, false).OfType<GpuParticles3D>())
+            // An effect as it shows most: many fade in from nothing, so their first frame is empty.
+            MaterialAnims.PoseBrightest(model);
+            foreach (var p in model.FindChildren("*", "GPUParticles3D", true, false).OfType<GpuParticles3D>())
                 p.Preprocess = Math.Max(p.Preprocess, 1.0);   // a representative moment of an effect, not its first frame
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             // A dressed piece is framed on itself (its slot's meshes, 70% of the picture, so a little of the figure
@@ -167,37 +178,44 @@ public partial class CatalogRenderer : Node
             // A skinned figure's mesh bounds are its rest pose, not where the posed figure stands, and an effect's are
             // its emitter: the first view is only a start. Each pass finds the drawn pixels and re-aims and zooms on
             // them (90% of the picture), so the framing follows what is actually on screen.
-            Vector3 look = bounds.GetCenter();
-            float radius = Math.Max(bounds.Size.Length() * 0.5f, 0.05f);
-            float distance = radius / Mathf.Sin(Mathf.DegToRad(_camera.Fov * 0.5f));
-            Vector3 dir = Direction(35);
+            // Nothing drawn on the transparent background: once more on the grey card, for an effect that only tints.
+            Vector3 look = Vector3.Zero;
+            float distance = 0;
             bool seen = false;
             (Vector3, float)? framed = null;
-            for (int pass = 0; pass < 8; pass++)
+            Vector3 dir = Direction(35);
+            for (int attempt = 0; attempt < 2 && !seen; attempt++)
             {
-                Image probe = await Shot(look, dir, distance);
-                if (_debug)
-                    GD.Print($"[catalog] {Path.GetFileName(glb)} pass {pass}: bounds {bounds}, look {look}, distance {distance}, drawn {Drawn(probe)?.ToString() ?? "none"}");
-                if (Drawn(probe) is not Rect2I box)
+                await UseCard(attempt == 1);
+                look = bounds.GetCenter();
+                float radius = Math.Max(bounds.Size.Length() * 0.5f, 0.05f);
+                distance = radius / Mathf.Sin(Mathf.DegToRad(_camera.Fov * 0.5f));
+                for (int pass = 0; pass < 8; pass++)
                 {
-                    if (seen || pass >= 3)
+                    Image probe = await Shot(look, dir, distance);
+                    if (_debug)
+                        GD.Print($"[catalog] {Path.GetFileName(glb)} pass {pass}: bounds {bounds}, look {look}, distance {distance}, drawn {Drawn(probe)?.ToString() ?? "none"}");
+                    if (Drawn(probe) is not Rect2I box)
+                    {
+                        if (seen || pass >= 3)
+                            break;
+                        distance *= 4;   // nothing in view yet: step back
+                        continue;
+                    }
+                    seen = true;
+                    int size = probe.GetWidth();
+                    float perPixel = 2 * distance * Mathf.Tan(Mathf.DegToRad(_camera.Fov * 0.5f)) / size;
+                    Vector2 off = box.GetCenter() - new Vector2(size, size) / 2;
+                    Basis b = _camera.GlobalTransform.Basis;
+                    float fill = Math.Max(box.Size.X, box.Size.Y) / (float)size;
+                    bool touches = box.Position.X <= 0 || box.Position.Y <= 0 || box.End.X >= size || box.End.Y >= size;
+                    if (!touches)
+                        framed = (look, distance);   // this view holds the whole model: the fallback if the next ones don't settle
+                    if (!touches && Math.Abs(fill - want) < 0.04f && off.Length() < size * 0.02f)
                         break;
-                    distance *= 4;   // nothing in view yet: step back
-                    continue;
+                    look += b.X * off.X * perPixel - b.Y * off.Y * perPixel;
+                    distance *= touches ? 1.6f : Math.Clamp(fill / want, 0.2f, 5f);
                 }
-                seen = true;
-                int size = probe.GetWidth();
-                float perPixel = 2 * distance * Mathf.Tan(Mathf.DegToRad(_camera.Fov * 0.5f)) / size;
-                Vector2 off = box.GetCenter() - new Vector2(size, size) / 2;
-                Basis b = _camera.GlobalTransform.Basis;
-                float fill = Math.Max(box.Size.X, box.Size.Y) / (float)size;
-                bool touches = box.Position.X <= 0 || box.Position.Y <= 0 || box.End.X >= size || box.End.Y >= size;
-                if (!touches)
-                    framed = (look, distance);   // this view holds the whole model: the fallback if the next ones don't settle
-                if (!touches && Math.Abs(fill - want) < 0.04f && off.Length() < size * 0.02f)
-                    break;
-                look += b.X * off.X * perPixel - b.Y * off.Y * perPixel;
-                distance *= touches ? 1.6f : Math.Clamp(fill / want, 0.2f, 5f);
             }
             foreach (var mi in hidden)
                 mi.Visible = true;
@@ -235,6 +253,7 @@ public partial class CatalogRenderer : Node
         }
         finally
         {
+            _ = UseCard(false);
             _stage.RemoveChild(model);
             model.QueueFree();
         }
@@ -428,8 +447,27 @@ public partial class CatalogRenderer : Node
         return _view.GetTexture().GetImage();
     }
 
-    // The box around the pixels that were drawn (alpha above 24 of 255: the faintest haze around a glow does not count), or null when none were.
-    private static Rect2I? Drawn(Image img)
+    private async Task UseCard(bool on)
+    {
+        if (_onCard == on)
+            return;
+        _onCard = on;
+        _view.TransparentBg = !on;
+        _env.BackgroundMode = on ? Godot.Environment.BGMode.Color : Godot.Environment.BGMode.ClearColor;
+        _env.BackgroundColor = Card;
+        if (on && _cardPixel == default)
+        {
+            _stage.Visible = false;
+            Image empty = await Shot(Vector3.Zero, Vector3.Back, 1);
+            _stage.Visible = true;
+            Color c = empty.GetPixel(empty.GetWidth() / 2, empty.GetHeight() / 2);
+            _cardPixel = new Color32(c.R8, c.G8, c.B8);
+        }
+    }
+
+    // The box around the pixels that were drawn (alpha above 24 of 255: the faintest haze around a glow does not count;
+    // on the grey card, a channel 12 of 255 off the card's grey), or null when none were.
+    private Rect2I? Drawn(Image img)
     {
         if (img.GetFormat() != Image.Format.Rgba8)
             img.Convert(Image.Format.Rgba8);
@@ -437,7 +475,7 @@ public partial class CatalogRenderer : Node
         int w = img.GetWidth(), h = img.GetHeight(), x0 = w, y0 = h, x1 = -1, y1 = -1;
         for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++)
-                if (data[(y * w + x) * 4 + 3] > 24)
+                if (_onCard ? Off(data, (y * w + x) * 4, _cardPixel) : data[(y * w + x) * 4 + 3] > 24)
                 {
                     if (x < x0) x0 = x;
                     if (x > x1) x1 = x;
@@ -446,6 +484,11 @@ public partial class CatalogRenderer : Node
                 }
         return x1 < 0 ? null : new Rect2I(x0, y0, x1 - x0 + 1, y1 - y0 + 1);
     }
+
+    private static bool Off(byte[] data, int i, Color32 card) =>
+        Math.Abs(data[i] - card.R) > 12 || Math.Abs(data[i + 1] - card.G) > 12 || Math.Abs(data[i + 2] - card.B) > 12;
+
+    private readonly record struct Color32(int R, int G, int B);
 
     private static string? Arg(string name)
     {
