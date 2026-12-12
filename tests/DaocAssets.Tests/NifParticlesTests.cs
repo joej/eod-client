@@ -79,6 +79,47 @@ public sealed class NifParticlesTests
     }
 
     [Fact]
+    public void CollidersReadToTheirBlocksEnd()
+    {
+        // twnksphere_hit's deflector as stored: next -1, controller 16, bounce 0.7, no spawn, no die, radius 50, its centre
+        // 72.25 units below the particle shape; then a 1200 x 1200 floor facing up (dark_spire_crystal_02).
+        var w = new List<byte>();
+        void I(int v) => w.AddRange(BitConverter.GetBytes(v));
+        void F(float v) => w.AddRange(BitConverter.GetBytes(v));
+        I(-1); I(16); F(0.7f); w.Add(0); w.Add(0); F(50); F(0); F(0); F(-72.25f);
+        var c = new NifCursor([.. w]);
+        var sphere = Assert.IsType<NifParticleCollider>(Assert.IsType<NifParticleReader.Modifier>(NifParticleReader.Read(ref c, "NiSphericalCollider")).Value);
+        Assert.Equal(w.Count, c.Pos);
+        Assert.Equal((0.7f, false, false, 50f, -72.25f, false), (sphere.Bounce, sphere.Spawn, sphere.Die, sphere.Radius, sphere.Position.Z, sphere.Planar));
+
+        w.Clear();
+        I(-1); I(3); F(0.5f); w.Add(0); w.Add(1); F(1200); F(1200); F(0); F(0); F(-195.6f);
+        F(1); F(0); F(0); F(0); F(1); F(0); F(0); F(0); F(1); F(-195.6f);
+        c = new NifCursor([.. w]);
+        var plane = Assert.IsType<NifParticleCollider>(Assert.IsType<NifParticleReader.Modifier>(NifParticleReader.Read(ref c, "NiPlanarCollider")).Value);
+        Assert.Equal(w.Count, c.Pos);
+        Assert.True(plane.Planar && plane.Die);
+        Assert.Equal((1200f, 1200f, new Vector3(0, 0, 1)), (plane.Width, plane.Height, plane.Normal));
+    }
+
+    [Fact]
+    public void ASphereColliderIsPlacedLikeTheForces()
+    {
+        // The deflector 72 units below a shape 112 units up: 40 units (1 m) up in the model, NIF z = glTF y; radius in metres.
+        Matrix4x4 shape = Matrix4x4.CreateTranslation(0, 0, 112);
+        var s = new NifParticleSystem
+        {
+            Name = "spell", Emitter = shape, Shape = shape, Texture = "gldspike.tga",
+            Modifiers = [new NifParticleCollider(0.7f, false, false, new Vector3(0, 0, -72), 50)],
+        };
+        JsonElement c = JsonDocument.Parse(NifParticleJson.ToJson([s])).RootElement.GetProperty("systems")[0].GetProperty("modifiers")[0];
+        Assert.Equal("sphere", c.GetProperty("type").GetString());
+        Assert.Equal(1f, c.GetProperty("position")[1].GetSingle(), 4);
+        Assert.Equal(1.25f, c.GetProperty("radius").GetSingle(), 4);
+        Assert.Equal(0.7f, c.GetProperty("bounce").GetSingle(), 4);
+    }
+
+    [Fact]
     public void ARidingSystemAndATrailNameTheirNodesApart()
     {
         // A system whose shape rides on node 0 and whose emitter alone moves with node 1 (an orbiting spark leaving a

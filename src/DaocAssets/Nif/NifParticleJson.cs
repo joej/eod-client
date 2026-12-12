@@ -65,6 +65,7 @@ public static class NifParticleJson
             Matrix4x4 sh = toNif * s.Shape * a;
             float[] P(Vector3 v) => V(Vector3.Transform(Vector3.Transform(v, a), sh));
             Vector3 D(Vector3 v) => Vector3.TransformNormal(Dir(v), sh) is var d && d.LengthSquared() > 0 ? Vector3.Normalize(d) : Vector3.Zero;
+            static float Scale(Matrix4x4 t) => new Vector3(t.M11, t.M12, t.M13).Length();
             var mods = new List<Dictionary<string, object?>>();
             foreach (NifParticleModifier mod in s.Modifiers)
                 mods.Add(mod switch
@@ -89,6 +90,14 @@ public static class NifParticleJson
                         ["type"] = "bomb", ["decay"] = b.Decay, ["duration"] = b.Duration, ["delta_v"] = b.DeltaV * m,
                         ["start"] = b.Start, ["decay_type"] = b.DecayType, ["symmetry"] = b.Symmetry,
                         ["position"] = P(b.Position), ["direction"] = V(D(b.Direction)),
+                    },
+                    // In the model's frame like the forces; lengths scaled by the shape's own scale.
+                    NifParticleCollider c => new()
+                    {
+                        ["type"] = c.Planar ? "plane" : "sphere", ["bounce"] = c.Bounce, ["spawn"] = c.Spawn, ["die"] = c.Die,
+                        ["position"] = P(c.Position), ["radius"] = c.Radius * m * Scale(sh),
+                        ["width"] = c.Width * m * Scale(sh), ["height"] = c.Height * m * Scale(sh),
+                        ["x_axis"] = V(D(c.XAxis)), ["y_axis"] = V(D(c.YAxis)), ["normal"] = V(D(c.Normal)),
                     },
                     NifParticleMeshes pm => new()
                     {

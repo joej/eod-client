@@ -67,6 +67,7 @@ public sealed partial class NifSurvey
         "NiSpecularProperty", "NiWireframeProperty", "NiShadeProperty", "NiDitherProperty",
         "NiKeyframeController", "NiKeyframeData", "NiStringExtraData", "NiTextKeyExtraData",
         "NiPixelData", "NiPalette",
+        "NiSphericalCollider", "NiPlanarCollider",   // the reader's own layout (NifParticleReader), checked here
     };
 
     /// <summary>
@@ -122,7 +123,8 @@ public sealed partial class NifSurvey
     // Particle systems (NifParticles): the shape, its controller and modifiers, and colour keys.
     private static bool IsParticleType(string type) => type is "NiParticles" or "NiAutoNormalParticles" or "NiRotatingParticles"
         or "NiParticleMeshes" or "NiParticleSystemController" or "NiParticleColorModifier" or "NiParticleGrowFade"
-        or "NiParticleRotation" or "NiGravity" or "NiParticleBomb" or "NiParticleMeshModifier" or "NiColorData";
+        or "NiParticleRotation" or "NiGravity" or "NiParticleBomb" or "NiParticleMeshModifier" or "NiColorData"
+        or "NiSphericalCollider" or "NiPlanarCollider";
 
     private static string ParticleNote(string type) => type switch
     {
@@ -132,6 +134,8 @@ public sealed partial class NifSurvey
             "cylindrical outward from the emitter); decay ignored",
         "NiParticleMeshModifier" => "each particle drawn as its mesh's card (size, texture and blend), not the mesh itself",
         "NiColorData" => "a particle colour modifier's keys; elsewhere (animated material colour) ignored",
+        "NiSphericalCollider" or "NiPlanarCollider" => "particles bounce off the sphere's outside / the plane's front (the " +
+            "controller's collider list); bounce above 1 capped at 1, particles born inside a sphere pushed out, spawn on collide not built (no file sets it)",
         "NiGravity" => "planar and spherical (spherical as one direction from the emitter); decay ignored",
         _ => "read as a particle system for the client (NifParticles)",
     };
@@ -320,6 +324,10 @@ public sealed partial class NifSurvey
     {
         switch (type)
         {
+            case "NiSphericalCollider":
+            case "NiPlanarCollider":
+                NifParticleReader.Read(ref c, type);
+                break;
             case "NiNode":
             case "NiBillboardNode":
             case "NiLODNode":

@@ -288,6 +288,8 @@ internal static class Gamebryo1010
             case "NiParticleRotation":
             case "NiGravity":
             case "NiParticleBomb":
+            case "NiSphericalCollider":
+            case "NiPlanarCollider":
             case "NiParticleMeshModifier":
                 // Read as data for the client (NifParticles); the layout is the 4.x one.
                 b.Particle = NifParticleReader.Read(ref c, type);

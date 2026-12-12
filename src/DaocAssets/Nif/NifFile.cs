@@ -293,6 +293,8 @@ public static partial class NifFile
                 case "NiParticleGrowFade":
                 case "NiParticleRotation":
                 case "NiParticleBomb":
+                case "NiSphericalCollider":
+                case "NiPlanarCollider":
                 case "NiParticleMeshModifier":
                 case "NiColorData":
                 case "NiVisData":

@@ -38,6 +38,11 @@ internal static partial class Cli
                     I($"decl {p.Declination:0.##}±{p.DeclinationVariation:0.##} max {p.MaxParticles} box ({p.StartRandom.X:0},{p.StartRandom.Y:0},{p.StartRandom.Z:0}) ") +
                     I($"emit {p.EmitStart:0.##}-{p.EmitStop:0.##} flags 0x{p.ControllerFlags:X}/0x{p.EmitFlags:X} ") +
                     $"[{string.Join(", ", p.Modifiers.Select(m => m.GetType().Name.Replace("NifParticle", "")))}]");
+            foreach (NifParticleSystem p in model.Particles)
+                foreach (NifParticleCollider c in p.Modifiers.OfType<NifParticleCollider>())
+                    Console.WriteLine(I($"    collider of {p.Name}: {(c.Planar ? $"plane {c.Width:0.#} x {c.Height:0.#} normal ({c.Normal.X:0.##},{c.Normal.Y:0.##},{c.Normal.Z:0.##})" : $"sphere r {c.Radius:0.#}")} ") +
+                        I($"at ({c.Position.X:0.#},{c.Position.Y:0.#},{c.Position.Z:0.#}) bounce {c.Bounce:0.##}{(c.Spawn ? " spawn" : "")}{(c.Die ? " die" : "")}; ") +
+                        I($"shape at ({p.Shape.M41:0},{p.Shape.M42:0},{p.Shape.M43:0}), emitter at ({p.Emitter.M41:0},{p.Emitter.M42:0},{p.Emitter.M43:0})"));
             if (Environment.GetCommandLineArgs().Contains("--nodes"))
                 foreach ((string name, System.Numerics.Matrix4x4 w) in model.NodeWorlds.OrderBy(n => n.Key, StringComparer.OrdinalIgnoreCase))
                     Console.WriteLine(I($"  node {name,-28} at ({w.M41:F1}, {w.M42:F1}, {w.M43:F1})"));

@@ -169,6 +169,7 @@ public static class NifParticles
 
         Basis toLocal = emitter.Basis.Inverse();
         var bombs = new System.Collections.Generic.List<Bomb>();
+        var colliders = new System.Collections.Generic.List<JsonElement>();
         Color ramp = Colors.Black;   // the colour over life, averaged (weighted by alpha): a firelight's colour
         foreach (JsonElement m in s.GetProperty("modifiers").EnumerateArray())
             switch (m.GetProperty("type").GetString())
@@ -214,6 +215,10 @@ public static class NifParticles
                     if (BombFrom(m, emitter, toLocal) is Bomb bomb)
                         bombs.Add(bomb);
                     break;
+                case "sphere":
+                case "plane":
+                    colliders.Add(m);
+                    break;
                 case "spin":
                 {
                     // Radians per second; some DAoC models write degrees (333.3: about a turn a second, as 6.28 is).
@@ -225,6 +230,7 @@ public static class NifParticles
                 }
             }
         p.ProcessMaterial = pm;
+        AddColliders(p, pm, emitter, colliders);
 
         // The space the system can fill: what it may travel in its life, so it isn't culled while visible.
         float size = F(s, "size", 1);
@@ -253,6 +259,57 @@ public static class NifParticles
                     box.Length() + size * 2 + speed * life));
         }
         return p;
+    }
+
+    // ----- colliders -----
+
+    /// <summary>The render layer a system with colliders draws on as well (layer 20); its colliders touch only that
+    /// layer, so they don't push other systems' particles about.</summary>
+    private const uint ColliderLayer = 1u << 19;
+
+    // NiSphericalCollider / NiPlanarCollider: particles bounce off the sphere's outside or the plane's front, their speed
+    // reflected and scaled by the bounce (every collider in the install reads that way: deflectors under falling sparks
+    // and debris, spheres the Hibernian glow motes circle). Godot's GPU colliders do the same; ours: bounce capped at 1
+    // (the motes' 1.1), a particle born inside a sphere pushed out rather than ignored, spawn on collide not built (no file
+    // sets it). Die on collide hides the particle.
+    private static void AddColliders(GpuParticles3D p, ParticleProcessMaterial pm, Transform3D emitter,
+        System.Collections.Generic.List<JsonElement> colliders)
+    {
+        if (colliders.Count == 0)
+            return;
+        bool die = colliders.Any(c => c.TryGetProperty("die", out JsonElement d) && d.GetBoolean());
+        pm.CollisionMode = die ? ParticleProcessMaterial.CollisionModeEnum.HideOnContact : ParticleProcessMaterial.CollisionModeEnum.Rigid;
+        pm.CollisionBounce = Mathf.Clamp(colliders.Max(c => F(c, "bounce")), 0, 1);
+        pm.CollisionFriction = 0;
+        p.Layers |= ColliderLayer;
+        p.CollisionBaseSize = 0;
+        Transform3D toLocal = emitter.AffineInverse();
+        foreach (JsonElement c in colliders)
+        {
+            Vector3 at = V(c, "position");
+            GpuParticlesCollision3D node;
+            Transform3D place;
+            if (c.GetProperty("type").GetString() == "sphere")
+            {
+                node = new GpuParticlesCollisionSphere3D { Radius = Mathf.Max(F(c, "radius"), 0.01f) };
+                place = new Transform3D(Basis.Identity, at);
+            }
+            else
+            {
+                // A thin slab whose top face is the plane: x along the plane's x axis, y its normal, z its y axis.
+                const float thick = 0.25f;
+                Vector3 n = V(c, "normal").Normalized(), x = V(c, "x_axis").Normalized();
+                if (n == Vector3.Zero) n = Vector3.Up;
+                if (x == Vector3.Zero || Mathf.Abs(x.Dot(n)) > 0.99f) x = n.Cross(Vector3.Forward).Normalized();
+                Vector3 z = x.Cross(n).Normalized();
+                node = new GpuParticlesCollisionBox3D { Size = new Vector3(Mathf.Max(F(c, "width"), 0.01f), thick, Mathf.Max(F(c, "height"), 0.01f)) };
+                place = new Transform3D(new Basis(x, n, z), at - n * thick * 0.5f);
+            }
+            node.Name = "collider_" + c.GetProperty("type").GetString();
+            node.CullMask = ColliderLayer;
+            node.Transform = toLocal * place;   // under the system: placed in the model's frame, moving with it
+            p.AddChild(node);
+        }
     }
 
     // ----- timing -----

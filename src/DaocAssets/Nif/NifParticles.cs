@@ -94,6 +94,17 @@ public sealed record NifParticleSpin(bool RandomAxis, Vector3 Axis, float Speed)
 public sealed record NifParticleBomb(float Decay, float Duration, float DeltaV, float Start, uint DecayType, uint Symmetry,
     Vector3 Position, Vector3 Direction) : NifParticleModifier;
 
+/// <summary>A surface the particles bounce off (NiSphericalCollider, NiPlanarCollider), in the particle shape's frame (NIF
+/// units): velocity reflected and scaled by <paramref name="Bounce"/>; a particle that hits it may die or spawn new ones.
+/// A sphere has a radius at <paramref name="Position"/>; a plane is a width x height rectangle there, spanned by
+/// <paramref name="XAxis"/> and <paramref name="YAxis"/>, facing <paramref name="Normal"/>.</summary>
+public sealed record NifParticleCollider(float Bounce, bool Spawn, bool Die, Vector3 Position, float Radius,
+    float Width = 0, float Height = 0, Vector3 XAxis = default, Vector3 YAxis = default, Vector3 Normal = default)
+    : NifParticleModifier
+{
+    public bool Planar => Width > 0 || Height > 0 || Normal != default;
+}
+
 /// <summary>NiParticleMeshModifier: each particle draws a small mesh (a card) instead of a sprite: the first mesh's size
 /// (its two largest spans, units), texture and alpha flags.</summary>
 public sealed record NifParticleMeshes(int Count, float Width = 0, float Height = 0, string? Texture = null, ushort AlphaFlags = 0)
@@ -109,7 +120,7 @@ internal static class NifParticleReader
     internal sealed record Controller(int Next, ushort Flags, float StartTime, float StopTime, float Speed, float SpeedRandom,
         float Declination, float DeclinationVariation, float PlanarAngle, float PlanarAngleVariation, float Size,
         float EmitStart, float EmitStop, float EmitRate, float Lifetime, float LifetimeRandom, ushort EmitFlags,
-        Vector3 StartRandom, int Emitter, int Particles, int Modifier);
+        Vector3 StartRandom, int Emitter, int Particles, int Modifier, int Collider = -1);
 
     internal sealed record Modifier(int Next, NifParticleModifier? Value, int ColorData = -1);
 
@@ -155,6 +166,23 @@ internal static class NifParticleReader
             float decay = k.F32(), duration = k.F32(), deltaV = k.F32(), start = k.F32();
             uint decayType = k.U32(), symmetry = k.U32();
             return new NifParticleBomb(decay, duration, deltaV, start, decayType, symmetry, k.Vec3(), k.Vec3());
+        }),
+        // NiParticleCollider: Bounce Factor, Spawn on Collide, Die on Collide (bytes from 4.2.0.2), then the shape.
+        "NiSphericalCollider" => ReadModifier(ref c, (ref NifCursor k) =>
+        {
+            float bounce = k.F32();
+            bool spawn = k.U8() != 0, die = k.U8() != 0;
+            float radius = k.F32();
+            return new NifParticleCollider(bounce, spawn, die, k.Vec3(), radius);
+        }),
+        "NiPlanarCollider" => ReadModifier(ref c, (ref NifCursor k) =>
+        {
+            float bounce = k.F32();
+            bool spawn = k.U8() != 0, die = k.U8() != 0;
+            float height = k.F32(), width = k.F32();
+            Vector3 pos = k.Vec3(), x = k.Vec3(), y = k.Vec3(), normal = k.Vec3();
+            k.F32();                                        // the plane's constant: normal . position
+            return new NifParticleCollider(bounce, spawn, die, pos, 0, width, height, x, y, normal);
         }),
         "NiParticleMeshModifier" => ReadModifier(ref c, (ref NifCursor k) =>
         {
@@ -211,10 +239,10 @@ internal static class NifParticleReader
         for (int i = 0; i < particles * 40; i++) c.U8();  // the particles as saved (velocity, lifetime, ...)
         c.I32();                                          // Unknown Link
         int modifier = c.I32();                           // Particle Extra: the first modifier
-        c.I32();                                          // Unknown Link 2
+        int collider = c.I32();                           // "Unknown Link 2": the first collider (a list of its own)
         c.U8();                                           // Trailer
         return new Controller(next, flags, start, stop, speed, speedRandom, decl, declVar, planar, planarVar, size,
-            emitStart, emitStop, rate, life, lifeRandom, emitFlags, startRandom, emitter, particles, modifier);
+            emitStart, emitStop, rate, life, lifeRandom, emitFlags, startRandom, emitter, particles, modifier, collider);
     }
 
     // NiVisController: NiTimeController, then its NiVisData.
@@ -299,7 +327,9 @@ internal static class NifParticleReader
                 continue;
             var mods = new List<NifParticleModifier>();
             seen = 0;
-            for (int m = ctl.Modifier; m >= 0 && seen++ < 32; )
+            // The modifiers, then the colliders: the controller keeps them on two lists, each chained by its next ref.
+            foreach (int head in new[] { ctl.Modifier, ctl.Collider })
+            for (int m = head; m >= 0 && seen++ < 64; )
             {
                 if (raw(m) is not Modifier mod)
                     break;
