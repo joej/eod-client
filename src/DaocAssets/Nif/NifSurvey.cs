@@ -204,7 +204,8 @@ public sealed partial class NifSurvey
         "moving node (all, for effects); a path controller's motion over the node's translation (NifPath; clips: KfaClip)";
     private const string PathNote =
         "the node moves along its curve (linear, quadratic or TBC keys; constant velocity by length), turned along it " +
-        "with follow (flip too), sampled at 30/s into its keyframes (NifPath); banking and smoothing not applied";
+        "with follow (flip too) and banked into its turns (inferred formula), sampled at 30/s into its keyframes (NifPath); " +
+        "smoothing not applied";
     private const string DoorExtraNote = "a door's maxframes/midframe only";
 
     /// <summary>Surveys one NIF file. Throws <see cref="NifFormatException"/> if it isn't one.</summary>

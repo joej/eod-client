@@ -11,7 +11,10 @@
 // point in the curve's key time; with follow, the node turns so its follow axis (0 X, 1 Y, 2 Z) points along the
 // curve (flip: against it). The keys are interpolated by their type: linear, quadratic (Hermite with the stored
 // tangents) or TBC (Kochanek–Bartels).
-// Ours: banking and the smoothing are not applied; a followed node keeps the world's up (NIF Z) as its roll reference;
+// Banking (flag 8, only with follow): the node rolls about its direction of travel into the turn, by bank dir x max bank
+// angle x the path's turn there (its curvature about NIF Z) over the sharpest turn on the path (inferred: Gamebryo's own
+// formula isn't published; 4 controllers in the install bank, moths and butterflies, 0.1 rad at most).
+// Ours: the smoothing is not applied; a followed node keeps the world's up (NIF Z) as its roll reference;
 // TBC tangents are not adjusted for uneven key spacing. The motion is sampled at 30 per second into ordinary keyframes,
 // so the exporter's glTF animation carries it like a keyframe controller's.
 
@@ -27,7 +30,8 @@ internal static class NifPath
     /// the extras (quadratic: forward then backward tangent; TBC: tension, continuity, bias).</summary>
     internal sealed record Keys(uint Type, (float Time, float[] Value, float[] Extra)[] Items);
 
-    private sealed record Controller(ushort Flags, float Start, float Stop, ushort PathFlags, int FollowAxis, int PathData, int PercentData);
+    private sealed record Controller(ushort Flags, float Start, float Stop, ushort PathFlags, int FollowAxis, int PathData, int PercentData,
+        int BankDir = 1, float MaxBank = 0);
 
     /// <summary>
     /// The keys a path controller gives its node (translations, and rotations when it follows the curve), merged over
@@ -59,6 +63,7 @@ internal static class NifPath
         NifUse.Mark(ctl.PercentData, "path");
 
         bool constantVelocity = (ctl.PathFlags & 16) != 0, follow = (ctl.PathFlags & 32) != 0, flip = (ctl.PathFlags & 64) != 0;
+        bool bank = follow && (ctl.PathFlags & 8) != 0 && ctl.MaxBank != 0;
         float start = ctl.Start, stop = ctl.Stop > ctl.Start ? ctl.Stop : percent.Items[^1].Time;
         if (stop <= start)
             stop = start + 1f / SamplesPerSecond;
@@ -68,20 +73,36 @@ internal static class NifPath
 
         var translations = new (float, Vector3)[n];
         var rotations = follow ? new (float, Quaternion)[n] : null;
+        var pathTimes = new float[n];
         for (int i = 0; i < n; i++)
         {
             float t = start + (stop - start) * i / (n - 1);
             float pct = Math.Clamp(Sample(percent, t)[0], 0, 1);
-            float pathTime = arc is { } a ? TimeAtLength(a, pct * a.Lengths[^1]) : pathStart + pct * (pathEnd - pathStart);
-            Vector3 p = Vec(Sample(path, pathTime));
-            translations[i] = (t, p);
-            if (rotations is not null)
+            pathTimes[i] = arc is { } a ? TimeAtLength(a, pct * a.Lengths[^1]) : pathStart + pct * (pathEnd - pathStart);
+            translations[i] = (t, Vec(Sample(path, pathTimes[i])));
+        }
+        if (rotations is not null)
+        {
+            float h = Math.Max((pathEnd - pathStart) / 512, 1e-4f);
+            Vector3 At(float pt) => Vec(Sample(path, Math.Clamp(pt, pathStart, pathEnd)));
+            // The turn about NIF Z at each sample: (v x a).z / |v|^3, from the curve around it.
+            var turn = new float[n];
+            if (bank)
+                for (int i = 0; i < n; i++)
+                {
+                    Vector3 back = At(pathTimes[i] - h), here = At(pathTimes[i]), next = At(pathTimes[i] + h);
+                    Vector3 v = (next - back) / (2 * h), acc = (next - 2 * here + back) / (h * h);
+                    float speed = v.Length();
+                    turn[i] = speed < 1e-6f ? 0 : Vector3.Cross(v, acc).Z / (speed * speed * speed);
+                }
+            float sharpest = turn.Length == 0 ? 0 : turn.Max(MathF.Abs);
+            for (int i = 0; i < n; i++)
             {
-                float h = Math.Max((pathEnd - pathStart) / 512, 1e-4f);
-                Vector3 ahead = Vec(Sample(path, Math.Min(pathTime + h, pathEnd))) - Vec(Sample(path, Math.Max(pathTime - h, pathStart)));
-                rotations[i] = (t, ahead.LengthSquared() < 1e-12f
+                Vector3 ahead = At(pathTimes[i] + h) - At(pathTimes[i] - h);
+                float roll = bank && sharpest > 1e-9f ? ctl.BankDir * ctl.MaxBank * turn[i] / sharpest : 0;
+                rotations[i] = (translations[i].Item1, ahead.LengthSquared() < 1e-12f
                     ? (i > 0 ? rotations[i - 1].Item2 : restRotation)
-                    : Facing(Vector3.Normalize(flip ? -ahead : ahead), ctl.FollowAxis));
+                    : Facing(Vector3.Normalize(flip ? -ahead : ahead), ctl.FollowAxis, roll));
             }
         }
         return new KfaTrack(name, rotations ?? keys?.Rotations ?? [], translations, keys?.Scales ?? []);
@@ -89,12 +110,15 @@ internal static class NifPath
 
     private static Vector3 Vec(float[] v) => new(v[0], v[1], v[2]);
 
-    // A rotation that turns the follow axis onto the direction, rolled to keep NIF Z (up) as near up as it can.
-    private static Quaternion Facing(Vector3 dir, int followAxis)
+    // A rotation that turns the follow axis onto the direction, rolled to keep NIF Z (up) as near up as it can, then by
+    // <paramref name="bank"/> radians about the direction: positive leans the top toward the left of travel (into a left turn).
+    internal static Quaternion Facing(Vector3 dir, int followAxis, float bank = 0)
     {
         Vector3 up = MathF.Abs(Vector3.Dot(dir, Vector3.UnitZ)) > 0.999f ? Vector3.UnitY : Vector3.UnitZ;
         Vector3 side = Vector3.Normalize(Vector3.Cross(up, dir));
         Vector3 top = Vector3.Cross(dir, side);
+        if (bank != 0)
+            (side, top) = (side * MathF.Cos(bank) - top * MathF.Sin(bank), top * MathF.Cos(bank) + side * MathF.Sin(bank));
         // Columns: where the node's X, Y and Z axes go.
         (Vector3 x, Vector3 y, Vector3 z) = followAxis switch
         {
@@ -207,10 +231,12 @@ internal static class NifPath
         float start = c.F32(), stop = c.F32();
         c.I32();
         ushort pathFlags = typePrefixed ? (ushort)(flags >> 4) : c.U16();
-        c.I32(); c.F32(); c.F32();          // bank dir, max bank angle, smoothing
+        int bankDir = c.I32();
+        float maxBank = c.F32();
+        c.F32();                            // smoothing
         int axis = c.U16();
         int pathData = c.I32(), percentData = c.I32();
-        return new Controller(flags, start, stop, pathFlags, axis, pathData, percentData);
+        return new Controller(flags, start, stop, pathFlags, axis, pathData, percentData, bankDir, maxBank);
     }
 
     // A KeyGroup (NiPosData: size 3; NiFloatData: size 1): count, then (with keys) the type and the keys.

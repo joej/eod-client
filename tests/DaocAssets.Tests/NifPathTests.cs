@@ -66,8 +66,10 @@ public sealed class NifPathTests
     }
 
     // A 10.1 NiPathController + NiPosData + NiFloatData laid out in one buffer, looked up by index.
-    private static (byte[] Bytes, Func<int, (string, int)?> Block) PathFile(ushort pathFlags, int followAxis)
+    private static (byte[] Bytes, Func<int, (string, int)?> Block) PathFile(ushort pathFlags, int followAxis,
+        int bankDir = 1, float maxBank = 0, Vector3[]? points = null)
     {
+        points ??= [Vector3.Zero, new Vector3(4, 0, 0)];   // a straight path from the origin to (4, 0, 0)
         var w = new List<byte>();
         void F(params float[] fs) { foreach (float f in fs) w.AddRange(BitConverter.GetBytes(f)); }
         void I(int i) => w.AddRange(BitConverter.GetBytes(i));
@@ -75,9 +77,11 @@ public sealed class NifPathTests
         void S(ushort s) => w.AddRange(BitConverter.GetBytes(s));
         int ctl = w.Count;
         I(-1); S(8); F(1, 0, 0, 2); I(-1);              // NiTimeController: start 0, stop 2
-        S(pathFlags); I(1); F(0, 0); S((ushort)followAxis); I(1); I(2);
+        S(pathFlags); I(bankDir); F(maxBank, 0); S((ushort)followAxis); I(1); I(2);
         int pos = w.Count;
-        U(2); U(1); F(0, 0, 0, 0); F(1, 4, 0, 0);       // a straight path from the origin to (4, 0, 0)
+        U((uint)points.Length); U(1);                    // linear keys at even path times 0..1
+        for (int k = 0; k < points.Length; k++)
+            F((float)k / (points.Length - 1), points[k].X, points[k].Y, points[k].Z);
         int pct = w.Count;
         U(2); U(1); F(0, 0); F(2, 1);                   // 0 → 1 over two seconds
         (string, int)[] blocks = [("NiPathController", ctl), ("NiPosData", pos), ("NiFloatData", pct)];
@@ -96,6 +100,26 @@ public sealed class NifPathTests
         // Follow axis Y turned onto the path's direction (+X).
         Vector3 y = Vector3.Transform(Vector3.UnitY, t.Rotations[10].Value);
         Assert.True(Vector3.Distance(y, Vector3.UnitX) < 1e-4f, $"follow axis points {y}");
+    }
+
+    [Theory]
+    [InlineData(8 | 32, 1, 0.1f)]      // banked: leans into the left turn by the max bank angle
+    [InlineData(8 | 32, -1, -0.1f)]    // bank dir -1: leans out of it
+    [InlineData(32, 1, 0f)]            // no bank flag: stays upright
+    public void ABankedNodeLeansIntoItsTurn(int flags, int bankDir, float lean)
+    {
+        // A quarter circle of radius 4 turning left (counter-clockwise from above), followed along X: half way round the
+        // node's top (Z) tilts toward the circle's centre by the bank angle.
+        Vector3[] arc = Enumerable.Range(0, 33).Select(k => k * MathF.PI / 2 / 32)
+            .Select(a => new Vector3(4 * MathF.Cos(a), 4 * MathF.Sin(a), 0)).ToArray();
+        (byte[] bytes, var block) = PathFile((ushort)flags, followAxis: 0, bankDir, maxBank: 0.1f, arc);
+        KfaTrack t = NifPath.Track(bytes, 0, block, typePrefixed: false, "moth", null, Quaternion.Identity)!;
+        (float time, Quaternion r) = t.Rotations[30];
+        Vector3 at = t.Translations[30].Value, top = Vector3.Transform(Vector3.UnitZ, r);
+        Vector3 centre = Vector3.Normalize(-at with { Z = 0 });
+        Assert.Equal(1f, time, 3);
+        Assert.Equal(MathF.Sin(lean), Vector3.Dot(top, centre), 2);
+        Assert.Equal(MathF.Cos(lean), top.Z, 2);
     }
 
     [Fact]
