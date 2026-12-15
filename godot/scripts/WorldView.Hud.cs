@@ -275,6 +275,7 @@ public partial class WorldView
         private string _alphaKey;                                    // whose opacity: the window's, or (chat) its front tab's
         private float _defaultAlpha;
         public System.Action<int>? Wheel;                            // the mouse wheel over it: -1 up, +1 down
+        private float _panNotches;                                   // a trackpad scroll's part notches, kept until whole
         private Vector2? _dragFrom;
 
         public string Key => _key;
@@ -427,6 +428,20 @@ public partial class WorldView
             if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown } wheel && Wheel is not null)
             {
                 Wheel(wheel.ButtonIndex == MouseButton.WheelUp ? -1 : 1);
+                AcceptEvent();
+                return;
+            }
+            // A trackpad or Magic Mouse scroll comes as pan gestures: one wheel notch per TrackpadNotches-scaled unit, as the
+            // camera counts them (ours).
+            if (e is InputEventPanGesture pan && Wheel is not null)
+            {
+                _panNotches += pan.Delta.Y * TrackpadNotches;
+                while (Mathf.Abs(_panNotches) >= 1)
+                {
+                    int notch = _panNotches > 0 ? 1 : -1;
+                    _panNotches -= notch;
+                    Wheel(notch);
+                }
                 AcceptEvent();
                 return;
             }

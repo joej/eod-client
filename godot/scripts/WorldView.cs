@@ -812,6 +812,10 @@ public partial class WorldView : Node3D
         // A click on a game window (quickbar, summary, target) is the window's, not the world's: no mouse-look.
         if (@event is InputEventMouseButton { Pressed: true } over && OverHud(over.Position) && !_lookActive)
             return;
+        // So is a trackpad or Magic Mouse scroll (a pan gesture, not wheel buttons) or a pinch over one: the chat window
+        // scrolls instead of the camera zooming.
+        if (@event is InputEventGesture gesture && OverHud(gesture.Position) && !_lookActive)
+            return;
 
         // Left-drag pans the chase camera round the character (retail); a left click without a drag still inspects.
         if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false } up && _panActive)
