@@ -28,10 +28,11 @@ public static class MaterialAnims
     private sealed record Track(string Node, string Kind, int Target, float[] Times, float[][] Values, int Cycle, float Start, float Stop,
         bool InAnim, bool RestHidden, int Set = 0)
     {
-        public float[] At(float t)
+        // loop: play as a loop whatever the stored cycle (scenery under anim… nodes, which retail switches to LOOP).
+        public float[] At(float t, bool loop = false)
         {
             float span = Mathf.Max(Stop - Start, 0.001f);
-            float local = Cycle switch
+            float local = (loop ? 0 : Cycle) switch
             {
                 2 => Mathf.Clamp(t + Start, Start, Stop),                                         // clamp: once
                 1 => Start + span - Mathf.Abs(Mathf.PosMod(t, 2 * span) - span),                 // reverse: back and forth
@@ -167,7 +168,11 @@ public static class MaterialAnims
             for (int k = 0; k < tracks.Length; k++)
                 if (meshes[k] is { } mi && GodotObject.IsInstanceValid(mi))
                     if (effect || tracks[k].InAnim)   // otherwise its controller never runs: it stays as stored
-                        Apply(mi, tracks[k], tracks[k].At(t));
+                        // Scenery under anim… nodes loops whatever the NIF's cycle (retail sets every controller of a
+                        // placed model to CLAMP, then its anim… subtrees to LOOP: daoc-re 2026-11-30, 2026-12-07; the
+                        // camwall flames' 0 → 1 UV scroll, stored CLAMP, froze at its end). Effects and dungeon rooms keep
+                        // the stored cycles.
+                        Apply(mi, tracks[k], tracks[k].At(t, loop: !effect));
         }
     }
 
