@@ -125,6 +125,7 @@ public partial class WorldView
         || ItemWindowsHave(at)
         || GroupWindowsHave(at)
         || QuestWindowsHave(at)
+        || ChatSetupWindowsHave(at)
         || (_tradeWindow?.Visible == true && _tradeWindow.GetGlobalRect().HasPoint(at))
         || (_petWindow?.Visible == true && _petWindow.GetGlobalRect().HasPoint(at))
         || (_siegeWindow?.Visible == true && _siegeWindow.GetGlobalRect().HasPoint(at))

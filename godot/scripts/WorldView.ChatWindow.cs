@@ -11,8 +11,11 @@
 // - 0xC8-0xCB in the middle of the screen (0xCA/0xCB also in chat, as Say).
 // - resizable, as retail's (its layout line keeps the window's width and height): ours by a grip in the bottom-right
 //   corner (how retail resizes isn't known), kept between 160 x 80 skin pixels and the game window, saved.
-// Ours: the client's own lines (local command replies) show on every tab; how long a middle-of-screen line stays (5 s)
-// and its sizes; no chat options window yet (retail's per-tab filters and colours are editable and saved per character).
+// - the player's tabs (ChatTabSetup): right-click a tab for Messages & channels (what it shows), Rename, New tab, Remove
+//   tab and Restore default tabs; up to 5, saved per character, as retail lets the player do from the tab's menu.
+// Ours: the client's own lines (local command replies) show on every tab; Main also shows System by default (command
+// replies, owner 2026-12-15); chat lines stay unless Settings → Fade old chat lines; how long a middle-of-screen line
+// stays (5 s) and its sizes; per-type colours aren't editable yet.
 
 using DaocProtocol.Packets;
 using DaocProtocol.Session;
@@ -24,7 +27,10 @@ public partial class WorldView
 {
     private readonly record struct ChatLine(string Text, ChatType? Type, Color Colour, double At);
 
-    private static readonly ChatTab[] ChatTabs = [ChatRules.Main, ChatRules.Combat];
+    private List<ChatTab> _chatTabs = [];
+    private string? _chatTabsOf;                // whose tabs are loaded (by character name)
+    private HudWindow? _chatFilterWindow, _chatRenameWindow;
+    private const float ChatFilterRow = 13;    // the filter window's row pitch (skin pixels)
     private static readonly Vector2 ChatDefaultSize = new(312, 195);   // retail's default.ini, skin pixels
     private static readonly Vector2 ChatMinSize = new(160, 80);
     private Vector2 ChatSize = ChatDefaultSize;                         // the window's size now (skin pixels)
@@ -34,7 +40,7 @@ public partial class WorldView
     private readonly List<ChatLine> _chatHistory = [];
     private HudWindow? _chatWindow;
     private readonly List<Button> _chatTabButtons = [];
-    private int _chatTab;                       // 0 Main, 1 Combat
+    private int _chatTab;                       // the front tab (0 Main, 1 Combat by default)
     private ChatMode _chatMode = ChatMode.Say;
     private bool _chatScrolledUp;
     private int _chatWritten;                   // lines in the label now
@@ -55,12 +61,13 @@ public partial class WorldView
         {
             Wheel = ChatWheel,
         };
-        _chatTabButtons.Clear();
-        for (int i = 0; i < ChatTabs.Length; i++)
+        if (_chatTabsOf != PlayerName || _chatTabs.Count == 0)
         {
-            int tab = i;
-            _chatTabButtons.Add(_chatWindow.Button(ChatTabs[i].Name, new Vector2(2 + 50 * i, 1), 48, () => SelectChatTab(tab), 12));
+            _chatTabs = ChatTabSetup.Load(ClientSettings.ChatTabs(PlayerName)).ToList();
+            _chatTabsOf = PlayerName;
         }
+        _chatTab = System.Math.Clamp(_chatTab, 0, _chatTabs.Count - 1);
+        BuildChatTabButtons();
         _chatLog = new RichTextLabel
         {
             BbcodeEnabled = false, ScrollFollowing = true, SelectionEnabled = false,
@@ -177,7 +184,7 @@ public partial class WorldView
     private void SelectChatTab(int tab)
     {
         _chatTab = tab;
-        ChatTab t = ChatTabs[tab];
+        ChatTab t = _chatTabs[tab];
         _chatMode = t.Channel;   // the mode starts as the front tab's default channel
         for (int i = 0; i < _chatTabButtons.Count; i++)
             _chatTabButtons[i].AddThemeColorOverride("font_color", i == tab ? Colors.White : new Color(0.6f, 0.62f, 0.66f));
@@ -187,19 +194,193 @@ public partial class WorldView
         UpdateChatPrompt();
     }
 
+    // One button a tab; a right click opens the tab's menu.
+    private void BuildChatTabButtons()
+    {
+        if (_chatWindow is null)
+            return;
+        foreach (Button b in _chatTabButtons)
+            if (IsInstanceValid(b))   // already gone with a rebuilt window
+                b.QueueFree();
+        _chatTabButtons.Clear();
+        for (int i = 0; i < _chatTabs.Count; i++)
+        {
+            int tab = i;
+            Button b = _chatWindow.Button(_chatTabs[i].Name, new Vector2(2 + 50 * i, 1), 48, () => SelectChatTab(tab), 12);
+            b.TooltipText = "Right-click: messages & channels, rename, new tab";
+            b.GuiInput += e =>
+            {
+                if (e is InputEventMouseButton { ButtonIndex: MouseButton.Right } r)
+                {
+                    if (!r.Pressed)
+                        ChatTabMenu(tab, r.GlobalPosition);
+                    b.AcceptEvent();   // not the window's opacity menu
+                }
+            };
+            _chatTabButtons.Add(b);
+        }
+    }
+
+    private void ChatTabMenu(int tab, Vector2 at)
+    {
+        if (_chatWindow is null)
+            return;
+        var menu = new PopupMenu();
+        menu.AddItem("Messages & channels…", 0);
+        menu.AddItem("Rename…", 1);
+        menu.AddItem("New tab", 2);
+        menu.SetItemDisabled(2, _chatTabs.Count >= ChatTabSetup.MaxTabs);
+        menu.AddItem("Remove tab", 3);
+        menu.SetItemDisabled(3, _chatTabs.Count <= 1);
+        menu.AddSeparator();
+        menu.AddItem("Restore default tabs", 4);
+        menu.IdPressed += id =>
+        {
+            switch (id)
+            {
+                case 0:
+                    OpenChatFilter(tab);
+                    break;
+                case 1:
+                    OpenChatRename(tab);
+                    break;
+                case 2:
+                    _chatTabs.Add(ChatTabSetup.New($"Tab {_chatTabs.Count + 1}"));
+                    ChatTabsChanged(_chatTabs.Count - 1);
+                    OpenChatFilter(_chatTabs.Count - 1);   // a new tab shows nothing until the player picks
+                    break;
+                case 3:
+                    _chatTabs.RemoveAt(tab);
+                    ChatTabsChanged(System.Math.Min(_chatTab == tab ? 0 : _chatTab - (_chatTab > tab ? 1 : 0), _chatTabs.Count - 1));
+                    break;
+                case 4:
+                    _chatTabs = ChatTabSetup.Defaults().ToList();
+                    ChatTabsChanged(0);
+                    break;
+            }
+        };
+        menu.PopupHide += () => menu.QueueFree();
+        _chatWindow.AddChild(menu);
+        menu.Popup(new Rect2I((Vector2I)at, Vector2I.Zero));
+    }
+
+    // Saves the tabs, rebuilds their buttons and brings <front> forward; the filter and rename windows close (their tab
+    // may have moved).
+    private void ChatTabsChanged(int front)
+    {
+        ClientSettings.SaveChatTabs(PlayerName, _chatTabs.Select(ChatTabSetup.Save).ToArray());
+        CloseChatSetupWindows();
+        BuildChatTabButtons();
+        SelectChatTab(System.Math.Clamp(front, 0, _chatTabs.Count - 1));
+    }
+
+    private void CloseChatSetupWindows()
+    {
+        foreach (HudWindow? w in new[] { _chatFilterWindow, _chatRenameWindow })
+            if (w is not null && IsInstanceValid(w))
+                w.QueueFree();
+        _chatFilterWindow = _chatRenameWindow = null;
+    }
+
+    // Messages & channels: a tick box per type, in two columns; changes show and are saved at once.
+    private void OpenChatFilter(int tab)
+    {
+        if (_chatWindow?.GetParent() is not Node overlay)
+            return;
+        CloseChatSetupWindows();
+        float s = UiScale;
+        int rows = ChatTabSetup.Filters.Max(g => g.Types.Length);
+        var size = new Vector2(300, 36 + rows * ChatFilterRow);
+        var w = new HudWindow("chatfilter", size, s, screen => new Vector2(System.Math.Min(ChatSize.X + 8, screen.X - size.X), screen.Y - size.Y - 36));
+        Label title = w.Label(new Vector2(0, 3), new Vector2(size.X, 14), 10, centred: true);
+        title.Text = $"Messages & channels: {_chatTabs[tab].Name}";
+        w.Arrow("✕", new Vector2(size.X - 18, 1), new Vector2(17, 14), CloseChatSetupWindows);
+        for (int g = 0; g < ChatTabSetup.Filters.Length; g++)
+        {
+            (string group, (ChatType Type, string Label)[] types) = ChatTabSetup.Filters[g];
+            float x = 8 + g * 148;
+            Label head = w.Label(new Vector2(x, 19), new Vector2(140, 13), 9);
+            head.Text = group;
+            head.AddThemeColorOverride("font_color", new Color(0.55f, 0.85f, 1f));
+            for (int i = 0; i < types.Length; i++)
+            {
+                ChatType type = types[i].Type;
+                bool staff = type == ChatType.Staff;
+                var box = new CheckBox
+                {
+                    Text = types[i].Label, ButtonPressed = _chatTabs[tab].Has(type), FocusMode = Control.FocusModeEnum.None,
+                    Position = new Vector2(x, 32 + i * ChatFilterRow) * s, Disabled = staff,
+                    TooltipText = staff ? "Staff messages always show." : "",
+                };
+                box.AddThemeFontSizeOverride("font_size", Mathf.RoundToInt(8 * s));
+                // No padding: the default style's made each box taller than its row.
+                foreach (string state in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled", "focus" })
+                    box.AddThemeStyleboxOverride(state, new StyleBoxEmpty());
+                FixSize(box, new Vector2(140, ChatFilterRow) * s);
+                box.Toggled += on =>
+                {
+                    _chatTabs[tab] = ChatTabSetup.With(_chatTabs[tab], type, on);
+                    ClientSettings.SaveChatTabs(PlayerName, _chatTabs.Select(ChatTabSetup.Save).ToArray());
+                    if (tab == _chatTab)
+                        RenderChat();
+                };
+                w.AddChild(box);
+            }
+        }
+        _chatFilterWindow = w;
+        overlay.AddChild(w);
+    }
+
+    // Rename…: a name box; Enter or OK keeps it, an empty name is refused.
+    private void OpenChatRename(int tab)
+    {
+        if (_chatWindow?.GetParent() is not Node overlay)
+            return;
+        CloseChatSetupWindows();
+        float s = UiScale;
+        var size = new Vector2(200, 40);
+        var w = new HudWindow("chatrename", size, s, screen => new Vector2(System.Math.Min(ChatSize.X + 8, screen.X - size.X), screen.Y - size.Y - 36));
+        Label title = w.Label(new Vector2(0, 3), new Vector2(size.X, 14), 10, centred: true);
+        title.Text = "Rename tab";
+        w.Arrow("✕", new Vector2(size.X - 18, 1), new Vector2(17, 14), CloseChatSetupWindows);
+        var name = new LineEdit { Text = _chatTabs[tab].Name, MaxLength = ChatTabSetup.MaxNameLength, Position = new Vector2(6, 20) * s };
+        name.AddThemeFontSizeOverride("font_size", Mathf.RoundToInt(9 * s));
+        FixSize(name, new Vector2(140, 16) * s);
+        void Keep()
+        {
+            string clean = ChatTabSetup.CleanName(name.Text);
+            if (clean.Length == 0)
+                return;
+            _chatTabs[tab] = _chatTabs[tab] with { Name = clean };
+            name.ReleaseFocus();
+            ChatTabsChanged(tab);
+        }
+        name.TextSubmitted += _ => Keep();
+        name.FocusExited += KeyBindings.TypingEnded;
+        w.AddChild(name);
+        w.Button("OK", new Vector2(152, 20), 40, Keep, 16);
+        _chatRenameWindow = w;
+        overlay.AddChild(w);
+        name.GrabFocus();
+        name.SelectAll();
+    }
+
+    private bool ChatSetupWindowsHave(Vector2 at) =>
+        new[] { _chatFilterWindow, _chatRenameWindow }.Any(w => w is { Visible: true } && IsInstanceValid(w) && w.GetGlobalRect().HasPoint(at));
+
     private void UpdateChatPrompt()
     {
         if (_chatInput is not null && IsInstanceValid(_chatInput))
             _chatInput.PlaceholderText = $"Enter to chat ({_chatMode}), / for a command";
     }
 
-    private bool ChatShows(ChatLine line) => line.Type is not ChatType type || ChatTabs[_chatTab].Has(type);
+    private bool ChatShows(ChatLine line) => line.Type is not ChatType type || _chatTabs[_chatTab].Has(type);
 
     private Color ChatColour(ChatLine line)
     {
         if (line.Type is not ChatType type)
             return line.Colour;
-        (byte r, byte g, byte b) = ChatRules.Palette[ChatTabs[_chatTab].ColourIndex(type)];
+        (byte r, byte g, byte b) = ChatRules.Palette[_chatTabs[_chatTab].ColourIndex(type)];
         return Color.Color8(r, g, b);
     }
 

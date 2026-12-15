@@ -406,6 +406,18 @@ public static class ClientSettings
 
     public static void SavePanelSize(string window, Vector2 size) => SaveIn("window_size", window, size);
 
+    /// <summary>A character's chat tabs as ChatTabSetup lines (empty: none saved). Retail keeps them per character too
+    /// (its ini [Chat]); ours by the character's name.</summary>
+    public static string[] ChatTabs(string character)
+    {
+        ConfigFile cfg = Load();
+        string key = character.ToLowerInvariant();
+        return cfg.HasSectionKey("chat_tabs", key) ? cfg.GetValue("chat_tabs", key).AsStringArray() : [];
+    }
+
+    public static void SaveChatTabs(string character, string[] lines) =>
+        SaveIn("chat_tabs", character.ToLowerInvariant(), lines);
+
     /// <summary>A game window's opacity (0.01-1), as the player set it from the window's right-click menu, or null: its
     /// default (retail's default.ini: 68%, the clock 38%, the chat tabs 58% / 38%).</summary>
     public static float? WindowAlpha(string window)
