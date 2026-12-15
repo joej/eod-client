@@ -137,6 +137,14 @@ public static class ClientSettings
         set => SaveIn("game", "compass", value);
     }
 
+    /// <summary>Chat lines hide 90 s after they arrive while the window shows the newest (retail, RE/85). Off by default
+    /// (ours, owner 2026-12-15): lines stay until scrolled away.</summary>
+    public static bool ChatFade
+    {
+        get => Load().GetValue("game", "chat_fade", false).AsBool();
+        set => SaveIn("game", "chat_fade", value);
+    }
+
     /// <summary>The torch (T), kept between sessions as retail's user.dat `torchmode` is (per install, not per
     /// character); on for a new settings file, as retail's defaults are (daoc-re 2026-11-19).</summary>
     public static bool Torch

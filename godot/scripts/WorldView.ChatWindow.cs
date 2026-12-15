@@ -39,6 +39,8 @@ public partial class WorldView
     private bool _chatScrolledUp;
     private int _chatWritten;                   // lines in the label now
     private double _chatNextExpiry = double.MaxValue;
+    private bool _chatFade;                     // Settings → Fade old chat lines (retail's 90 s; off by default)
+    private bool _chatFadeSubscribed;
     private string? _lastChatSent;
     private double _lastChatSentAt = -1;
     private Label? _centreText;
@@ -72,8 +74,14 @@ public partial class WorldView
         FixSize(_chatLog, new Vector2(ChatSize.X - 8, ChatSize.Y - 34) * s);
         foreach (string f in new[] { "normal_font_size", "bold_font_size", "italics_font_size", "mono_font_size" })
             _chatLog.AddThemeFontSizeOverride(f, Mathf.RoundToInt(ChatFont * s));
-        _chatLog.GetVScrollBar().Modulate = new Color(1, 1, 1, 0.5f);
-        _chatWindow.AddChild(_chatLog);
+        _chatWindow.AddChild(_chatLog);   // its scroll bar fully drawn (was half-transparent, easy to miss)
+        _chatFade = ClientSettings.ChatFade;
+        if (!_chatFadeSubscribed)
+        {
+            _chatFadeSubscribed = true;
+            ClientSettings.Changed += OnChatFadeSetting;
+            TreeExiting += () => ClientSettings.Changed -= OnChatFadeSetting;
+        }
         string typed = _chatInput is not null && IsInstanceValid(_chatInput) ? _chatInput.Text : "";
         _chatInput = new LineEdit
         {
@@ -205,8 +213,18 @@ public partial class WorldView
         if (_chatLog is null || !IsInstanceValid(_chatLog) || !ChatShows(line))
             return;
         WriteChatLine(line);
-        if (!_chatScrolledUp)
+        if (_chatFade && !_chatScrolledUp)
             _chatNextExpiry = System.Math.Min(_chatNextExpiry, line.At + ChatRules.LineSeconds);
+    }
+
+    // Read when a setting changes, not per line (each read opens the settings file).
+    private void OnChatFadeSetting(bool display)
+    {
+        bool fade = ClientSettings.ChatFade;
+        if (fade == _chatFade)
+            return;
+        _chatFade = fade;
+        RenderChat();
     }
 
     private void WriteChatLine(ChatLine line)
@@ -218,7 +236,7 @@ public partial class WorldView
         _chatLog.Pop();
     }
 
-    // The front tab's lines: all of them while scrolled up, else those under 90 s old.
+    // The front tab's lines: all of them, unless fading is on and the window is at the bottom: then those under 90 s old.
     private void RenderChat()
     {
         if (_chatLog is null || !IsInstanceValid(_chatLog))
@@ -230,7 +248,7 @@ public partial class WorldView
         {
             if (!ChatShows(line))
                 continue;
-            if (!_chatScrolledUp)
+            if (_chatFade && !_chatScrolledUp)
             {
                 double expires = line.At + ChatRules.LineSeconds;
                 if (expires <= _seconds)

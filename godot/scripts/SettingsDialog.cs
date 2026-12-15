@@ -392,6 +392,17 @@ public partial class SettingsDialog : AcceptDialog
             ClientSettings.NotifyChanged(display: false);
         };
         column.AddChild(clock);
+        var chatFade = new CheckBox
+        {
+            Text = "Fade old chat lines", ButtonPressed = ClientSettings.ChatFade, FocusMode = Control.FocusModeEnum.None,
+            TooltipText = "Retail's chat: a line hides 90 s after it arrives (scroll up to see it again).",
+        };
+        chatFade.Toggled += on =>
+        {
+            ClientSettings.ChatFade = on;
+            ClientSettings.NotifyChanged(display: false);
+        };
+        column.AddChild(chatFade);
         var summaryRow = new HBoxContainer();
         summaryRow.AddChild(new Label { Text = "Summary" });
         var summary = new OptionButton { FocusMode = Control.FocusModeEnum.None };
