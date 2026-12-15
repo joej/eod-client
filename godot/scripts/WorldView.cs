@@ -845,6 +845,10 @@ public partial class WorldView : Node3D
             _lookActive = mb.Pressed;
             // Mouselook turns the character and keeps the camera's orbit angle (retail; snapback is off by default).
             Input.MouseMode = mb.Pressed ? Input.MouseModeEnum.Captured : Input.MouseModeEnum.Visible;
+            // Capturing moves the pointer to the middle of the window: put it back where the button went down, so a
+            // right click on someone doesn't leave the pointer in the centre (owner 2026-12-15).
+            if (!mb.Pressed)
+                GetViewport().WarpMouse(_rightFrom);
             _freshCapture = mb.Pressed;   // swallow the first (often huge) motion delta after capture
         }
         else if (@event is InputEventMouseButton { Pressed: true } wheel && _chase)
