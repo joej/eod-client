@@ -201,14 +201,14 @@ public static class MaterialAnims
         {
             case "alpha":
             {
-                Color c = m.GetShaderParameter("albedo_color").AsColor();
-                m.SetShaderParameter("albedo_color", c with { A = Mathf.Clamp(v[0], 0, 1) });
+                Color c = ShaderColor(m, "albedo_color");
+                SetShaderColor(m, "albedo_color", c with { A = Mathf.Clamp(v[0], 0, 1) });
                 break;
             }
             case "color" when track.Target == 1 && v.Length >= 3:
             {
-                Color c = m.GetShaderParameter("albedo_color").AsColor();
-                m.SetShaderParameter("albedo_color", new Color(v[0], v[1], v[2], c.A));
+                Color c = ShaderColor(m, "albedo_color");
+                SetShaderColor(m, "albedo_color", new Color(v[0], v[1], v[2], c.A));
                 break;
             }
             case "color" when track.Target == 3 && v.Length >= 3:
@@ -218,7 +218,7 @@ public static class MaterialAnims
                 if (ClassicLighting.Source(m) is not null)
                     m.SetShaderParameter("lit_emissive", new Vector3(v[0], v[1], v[2]));
                 else
-                    m.SetShaderParameter("emission", new Color(v[0], v[1], v[2]));
+                    SetShaderColor(m, "emission", new Color(v[0], v[1], v[2]));
                 break;
             case "uv" or "texture":
             {
@@ -233,6 +233,23 @@ public static class MaterialAnims
                 break;
             }
         }
+    }
+
+    // A colour parameter in its uniform's own type: Color for a source_color vec4 (the Classic-lit materials), Vector4 for a
+    // plain vec4 (the additive effect shader, ModelTexturing.EffectMaterial), whose copies drop a Color stored there.
+    private static Color ShaderColor(ShaderMaterial m, string key)
+    {
+        Variant v = m.GetShaderParameter(key);
+        return v.VariantType == Variant.Type.Vector4 ? new Color(v.AsVector4().X, v.AsVector4().Y, v.AsVector4().Z, v.AsVector4().W)
+            : v.VariantType == Variant.Type.Color ? v.AsColor() : Colors.White;
+    }
+
+    private static void SetShaderColor(ShaderMaterial m, string key, Color c)
+    {
+        if (ModelTexturing.IsGlow(m))
+            m.SetShaderParameter(key, ModelTexturing.ToVector4(c));
+        else
+            m.SetShaderParameter(key, c);
     }
 
     private static void ApplyStandard(BaseMaterial3D m, Track track, float[] v)

@@ -301,14 +301,18 @@ public static class ModelTexturing
         m.SetShaderParameter("scene_light", Mark("lighting") != "emissive");
         m.SetShaderParameter("vertex_colors", marks.ContainsKey("vertexColors"));
         // Every value the material animations read back is set here, so a track changing one part keeps the rest.
-        m.SetShaderParameter("albedo_color", materialColor);
-        m.SetShaderParameter("emission", ParseColor(Mark("emissive")) ?? Colors.Black);
+        // As Vector4, the plain vec4 uniforms' own type: a Color stored there is dropped when the material is copied (each
+        // effect copy gets its own, MaterialAnims.Restart), which left the emissive black.
+        m.SetShaderParameter("albedo_color", ToVector4(materialColor));
+        m.SetShaderParameter("emission", ToVector4(ParseColor(Mark("emissive")) ?? Colors.Black));
         m.SetShaderParameter("uv1_offset", Vector3.Zero);
         m.SetShaderParameter("uv1_scale", Vector3.One);
         m.SetShaderParameter("uv2_offset", Vector3.Zero);
         m.SetShaderParameter("uv2_scale", Vector3.One);
         return m;
     }
+
+    internal static Vector4 ToVector4(Color c) => new(c.R, c.G, c.B, c.A);
 
     /// <summary>An "r g b" colour as the converter writes it (the emissive mark), or null.</summary>
     private static Color? ParseColor(string text)
