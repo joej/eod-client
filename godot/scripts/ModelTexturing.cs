@@ -136,9 +136,8 @@ public static class ModelTexturing
                     && material.GetMeta(LayersMeta).AsGodotDictionary() is { } marks
                     && marks.TryGetValue("additive", out Variant add) && add.AsBool())
                 {
-                    mi.SetSurfaceOverrideMaterial(s, EffectMaterial(tex,
-                        marks.TryGetValue("dark", out Variant dk) ? LoadTexture(dirs, dk.AsString(), cache) : null,
-                        marks.TryGetValue("glow", out Variant gl) ? LoadTexture(dirs, gl.AsString(), cache) : null));
+                    mi.SetSurfaceOverrideMaterial(s, EffectMaterial(tex, material.AlbedoColor, marks,
+                        name => LoadTexture(dirs, name, cache)));
                     textured++;
                     continue;
                 }
@@ -184,12 +183,8 @@ public static class ModelTexturing
                     : new Color(1, 1, 1, material.AlbedoColor.A);
                 Color glow = DungeonGlow;
                 if (fix.KeepEmissive)
-                    glow = marks is not null && marks.TryGetValue("emissive", out Variant e)
-                        && e.AsString().Split(' ') is { Length: 3 } rgb
-                        && float.TryParse(rgb[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float r)
-                        && float.TryParse(rgb[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float g)
-                        && float.TryParse(rgb[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float b)
-                        ? new Color(r, g, b) : Colors.Black;
+                    glow = marks is not null && marks.TryGetValue("emissive", out Variant e) && ParseColor(e.AsString()) is { } ec
+                        ? ec : Colors.Black;
                 m.EmissionEnabled = glow.R + glow.G + glow.B > 0;
                 m.Emission = glow;
                 m.EmissionEnergyMultiplier = 1f;
@@ -204,43 +199,125 @@ public static class ModelTexturing
         }
     }
 
-    // An additive effect surface drawn as the original's fixed-function texture stages did: the base texture,
-    // multiplied by the dark map (an effect's mist, on the second UV set), plus the glow map (the thin bright
-    // line of the teleporter ring), weighted by the base's alpha and added to what is behind (SRCALPHA onto
-    // ONE), unlit: the texturing property's apply mode "replace" leaves out lighting and the material colour.
-    // The base and glow textures take the material animations' offset and tiling (uv1_offset, uv1_scale: flames scroll).
-    // Not yet: the detail map, open question W42.
+    // An additive effect surface drawn as the original's fixed-function stages did (daoc-re RE/100 §2-3), added to what is
+    // behind it by its alpha (SRCALPHA onto ONE), unlit by Godot:
+    // - colour: the texturing property's apply mode "replace" (the converter's "apply" mark; ~185 surfaces in the install,
+    //   the teleporter's ground ring) takes the base texture alone; "modulate" (nearly all the others) multiplies it by the
+    //   lit colour and its alpha by the material's (which the alpha tracks animate). The lit colour is the material's
+    //   emissive (the colour tracks animate it) when the vertex colour property's lighting mode is "emissive" (the Acid Puff
+    //   waves: green), plus the material colour (or the vertex colours) times the scene's ambient, sun and player light
+    //   when it is "emissive + ambient + diffuse", the Classic light's formula (classic_light.gdshaderinc), per vertex,
+    //   clamped. Without either mark the surface is drawn as replace (older libraries, a shape without the properties).
+    // - then the dark map times (on the second UV set), the detail map twice over (colour and alpha, clamped: MODULATE2X;
+    //   on the second UV set, or the third when there is a dark map too), and the glow map added (base coordinates).
+    // The base and glow textures take the material animations' offset and tiling (uv1_offset, uv1_scale: flames scroll),
+    // the second set its own (uv2_*: the Acid Puff's detail scrolls separately; which set a controller moves is inferred).
+    // Ours: with Modern lighting the scene light is the Classic globals' defaults (WorldView sets them only for Classic).
     private static Shader? _effectShader;
 
     /// <summary>Whether a surface is an additive glow (<see cref="EffectMaterial"/>): a flame's or lamp's light, a spell's.</summary>
     public static bool IsGlow(Material? m) => m is ShaderMaterial sm && _effectShader is not null && sm.Shader == _effectShader;
 
-    private static ShaderMaterial EffectMaterial(Texture2D baseTex, Texture2D? dark, Texture2D? glow)
+    private static ShaderMaterial EffectMaterial(Texture2D baseTex, Color materialColor, Godot.Collections.Dictionary marks,
+        Func<string, Texture2D?> load)
     {
         _effectShader ??= new Shader
         {
             Code = """
                 shader_type spatial;
                 render_mode blend_add, unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+                global uniform vec3 classic_ambient;
+                global uniform vec3 classic_sun;
+                global uniform vec3 classic_sun_dir;
+                global uniform vec3 classic_player;
+                global uniform float classic_units_per_metre;
                 uniform sampler2D base_tex : source_color, filter_linear_mipmap, repeat_enable;
                 uniform sampler2D dark_tex : source_color, hint_default_white, filter_linear_mipmap, repeat_enable;
+                uniform sampler2D detail_tex : source_color, hint_default_white, filter_linear_mipmap, repeat_enable;
                 uniform sampler2D glow_tex : source_color, hint_default_black, filter_linear_mipmap, repeat_enable;
+                uniform bool modulate = false;       // apply mode modulate: times the lit colour; else replace
+                uniform bool scene_light = false;    // lighting emissive + ambient + diffuse; else emissive only
+                uniform bool vertex_colors = false;  // the vertex colours stand in for the material colour
+                uniform bool has_detail = false;
+                uniform bool detail_on_third = false;  // the detail map's coordinates are the third set (a dark map has the second)
+                // The material: colour and alpha (alpha and colour tracks), emissive (self-illumination tracks).
+                uniform vec4 albedo_color = vec4(1.0);
+                uniform vec4 emission = vec4(0.0, 0.0, 0.0, 1.0);
                 // Texture offset and tiling, which material animations scroll (MaterialAnims: a sconce's flame).
                 uniform vec3 uv1_offset = vec3(0.0);
                 uniform vec3 uv1_scale = vec3(1.0);
+                uniform vec3 uv2_offset = vec3(0.0);
+                uniform vec3 uv2_scale = vec3(1.0);
+                varying vec3 lit;
+                varying vec2 detail_uv;
+                void vertex() {
+                    vec3 e = emission.rgb;
+                    if (scene_light) {
+                        vec3 n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+                        vec3 to_player = classic_player - (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+                        float metres = max(length(to_player), 0.001);
+                        float player = 2.0 / max(0.006 * metres * classic_units_per_metre, 0.001) * max(dot(n, to_player / metres), 0.0);
+                        vec3 sum = classic_ambient + classic_sun * max(dot(n, classic_sun_dir), 0.0) + vec3(player);
+                        vec3 m = vertex_colors ? COLOR.rgb : albedo_color.rgb;
+                        e += m * sum;
+                    }
+                    lit = clamp(e, vec3(0.0), vec3(1.0));
+                    detail_uv = (detail_on_third ? CUSTOM0.xy : UV2) * uv2_scale.xy + uv2_offset.xy;
+                }
                 void fragment() {
                     vec2 uv = UV * uv1_scale.xy + uv1_offset.xy;
                     vec4 b = texture(base_tex, uv);
-                    ALBEDO = b.rgb * texture(dark_tex, UV2).rgb + texture(glow_tex, uv).rgb;
-                    ALPHA = b.a;
+                    vec3 c = b.rgb;
+                    float a = b.a;
+                    if (modulate) {
+                        c *= lit;
+                        a *= clamp(albedo_color.a, 0.0, 1.0);
+                    }
+                    c *= texture(dark_tex, UV2 * uv2_scale.xy + uv2_offset.xy).rgb;
+                    if (has_detail) {
+                        vec4 d = texture(detail_tex, detail_uv);
+                        c = clamp(c * d.rgb * 2.0, vec3(0.0), vec3(1.0));
+                        a = clamp(a * d.a * 2.0, 0.0, 1.0);
+                    }
+                    ALBEDO = c + texture(glow_tex, uv).rgb;
+                    ALPHA = a;
                 }
                 """,
         };
+        Texture2D? Layer(string key) => marks.TryGetValue(key, out Variant v) ? load(v.AsString()) : null;
+        string Mark(string key) => marks.TryGetValue(key, out Variant v) ? v.AsString() : "";
         var m = new ShaderMaterial { Shader = _effectShader };
         m.SetShaderParameter("base_tex", baseTex);
+        Texture2D? dark = Layer("dark"), detail = Layer("detail");
         if (dark is not null) m.SetShaderParameter("dark_tex", dark);
-        if (glow is not null) m.SetShaderParameter("glow_tex", glow);
+        if (Layer("glow") is { } glow) m.SetShaderParameter("glow_tex", glow);
+        if (detail is not null)
+        {
+            m.SetShaderParameter("detail_tex", detail);
+            m.SetShaderParameter("has_detail", true);
+            m.SetShaderParameter("detail_on_third", marks.ContainsKey("dark"));
+        }
+        m.SetShaderParameter("modulate", Mark("apply") == "modulate");
+        m.SetShaderParameter("scene_light", Mark("lighting") != "emissive");
+        m.SetShaderParameter("vertex_colors", marks.ContainsKey("vertexColors"));
+        // Every value the material animations read back is set here, so a track changing one part keeps the rest.
+        m.SetShaderParameter("albedo_color", materialColor);
+        m.SetShaderParameter("emission", ParseColor(Mark("emissive")) ?? Colors.Black);
+        m.SetShaderParameter("uv1_offset", Vector3.Zero);
+        m.SetShaderParameter("uv1_scale", Vector3.One);
+        m.SetShaderParameter("uv2_offset", Vector3.Zero);
+        m.SetShaderParameter("uv2_scale", Vector3.One);
         return m;
+    }
+
+    /// <summary>An "r g b" colour as the converter writes it (the emissive mark), or null.</summary>
+    private static Color? ParseColor(string text)
+    {
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        const System.Globalization.NumberStyles f = System.Globalization.NumberStyles.Float;
+        return text.Split(' ') is { Length: 3 } rgb && float.TryParse(rgb[0], f, inv, out float r)
+            && float.TryParse(rgb[1], f, inv, out float g) && float.TryParse(rgb[2], f, inv, out float b)
+            ? new Color(r, g, b) : null;
     }
 
     /// <summary>

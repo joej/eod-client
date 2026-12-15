@@ -115,6 +115,8 @@ public static partial class NifFile
         public int DetailTextureRef = -1, DetailUvSet; // NiTexturingProperty detail slot
         public int GlowTextureRef = -1, GlowUvSet;     // NiTexturingProperty glow slot (added light: effects)
         public int VertexMode = -1;   // NiVertexColorProperty: 0 ignore, 1 emissive, 2 ambient + diffuse
+        public int LightingMode = -1; // NiVertexColorProperty: 0 emissive only, 1 emissive + ambient + diffuse
+        public int ApplyMode = -1;    // NiTexturingProperty: 0 replace, 1 decal, 2 modulate
         public string? TextureFile;   // for NiSourceTexture blocks
         public int PixelDataRef = -1; // NiSourceTexture with its pixels in the file -> its NiPixelData
         public string? Embedded;      // NiSourceTexture -> the content name of its decoded pixels (NifPixels)
@@ -272,6 +274,19 @@ public static partial class NifFile
                 case "NiParticleMeshes":
                     if (TryReadAvObject(ref c, out Xform px, out int[] pprops, out string pname, out ushort pflags, out _, out b.Controller))
                         (b.Name, b.Flags, b.Local, b.Props) = (pname, pflags, px, pprops);
+                    break;
+                case "NiGeomMorpherController":
+                    // An effect's shape blending between poses (NifMaterialAnims: its weights; Walk4x: the targets).
+                    try
+                    {
+                        b.Particle = NifMaterialAnimReader.ReadMorpher4x(ref c);
+                        b.NextRef = ((NifMaterialAnimReader.Controller)b.Particle).Next;
+                    }
+                    catch (NifFormatException) { b.Particle = null; }
+                    break;
+                case "NiMorphData":
+                    try { b.Particle = NifMaterialAnimReader.ReadMorphData4x(ref c); }
+                    catch (NifFormatException) { b.Particle = null; }
                     break;
                 case "NiAlphaController":
                 case "NiMaterialColorController":
@@ -567,9 +582,31 @@ public static partial class NifFile
                         Emissive = ShapeEmissive(blocks, b), KeepsMaterial = keeps, Mover = moves, Branches = branches,
                         KeepMaterial = ShapeKeepMaterial(blocks, b), Billboard = billboard,
                         RestHidden = underRestHidden, InAnim = underAnim,
+                        MorphTargets = skeleton is null ? Morphs4x(blocks, b, geom.Vertices.Length, w) : null,
                     });
             }
         }
+    }
+
+    // A rigid shape's animated morph targets (its NiGeomMorpherController's NiMorphData: an effect's wave changing shape,
+    // alb_grnpenta_gat), as offsets from the base pose in the baked (world) space; entry i is the file's morph i + 1. Null
+    // when the shape has none, or none of its morphs after the base has weight keys.
+    private static Vector3[][]? Morphs4x(Block[] blocks, Block shape, int vertexCount, Xform w)
+    {
+        for (int i = shape.Controller, seen = 0; i >= 0 && i < blocks.Length && seen++ < 32; i = blocks[i].NextRef)
+        {
+            if (blocks[i].Particle is not NifMaterialAnimReader.Controller { Kind: NifMaterialAnim.Morph } mc
+                || mc.Data < 0 || mc.Data >= blocks.Length || blocks[mc.Data].Particle is not NifMaterialAnimReader.MorphData md)
+                continue;
+            if (md.Vectors.Length < 2 || md.Vectors.Any(v => v.Length != vertexCount) || md.Weights.Skip(1).All(k => k.Length == 0))
+                return null;
+            NifUse.Mark(i, "morph");
+            NifUse.Mark(mc.Data, "morph");
+            Vector3[] baseShape = md.Vectors[0];
+            return md.Vectors.Skip(1).Select(target => target.Select((v, k) =>
+                w.Apply(md.Relative ? v : v - baseShape[k]) - w.Trans).ToArray()).ToArray();
+        }
+        return null;
     }
 
     // DAoC NIFs carry helper geometry the retail client never draws as a visible surface: collision
@@ -878,6 +915,7 @@ public static partial class NifFile
         string? glow = tp >= 0 && blocks[tp].GlowUvSet == 0 ? Slot(blocks, mesh, blocks[tp].GlowTextureRef, 0).Item1 : null;
         return mesh with
         {
+            ApplyMode = tp >= 0 ? blocks[tp].ApplyMode : -1, LightingMode = vc >= 0 ? blocks[vc].LightingMode : -1,
             Alpha = mode, AlphaCutoff = cutoff, DoubleSided = bothSides, VertexColors = colors,
             TextureMissing = mesh.TextureFile is null && baseSlot,
             Additive = a >= 0 && Additive(blocks[a].AlphaFlags),
@@ -1115,7 +1153,7 @@ public static partial class NifFile
             c.SizedString();   // Name
             c.I32(); c.I32();  // Extra Data ref, Controller ref
             c.U16();           // Flags
-            c.U32();           // Apply Mode
+            b.ApplyMode = (int)c.U32();
             uint count = c.U32(); // Texture Count: slots base, dark, detail, gloss, glow, bump, decal...
             for (int slot = 0; slot < Math.Min(count, 7u); slot++)
             {
@@ -1151,6 +1189,7 @@ public static partial class NifFile
             c.I32(); c.I32();
             c.U16();
             b.VertexMode = (int)c.U32();
+            b.LightingMode = (int)c.U32();
         }
         catch (NifFormatException) { b.VertexMode = -1; }
     }

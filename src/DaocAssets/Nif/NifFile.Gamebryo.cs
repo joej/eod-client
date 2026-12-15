@@ -325,12 +325,14 @@ public static partial class NifFile
             Vector4? color = null;
             Vector3? emissive = null;
             bool baseSlot = false;
+            int apply = -1;
             foreach (int p in shape.Props)
             {
                 Gb10Block prop = blocks[p];
                 if (prop.Type == "NiTexturingProperty")
                 {
                     NifUse.Mark(p, "texturing");
+                    apply = prop.ApplyMode;
                     if (prop.BaseSourceRef >= 0)
                     {
                         (texture, uvSet, baseSlot) = (blocks[prop.BaseSourceRef].TextureFile, prop.BaseUvSet, true);
@@ -407,6 +409,8 @@ public static partial class NifFile
                 DetailTexCoords = detail is null ? null : Set(detailUv),
                 BaseColor = color,
                 Emissive = emissive,
+                ApplyMode = apply,
+                LightingMode = vc >= 0 ? blocks[vc].LightingMode : -1,
                 Alpha = mode,
                 Additive = a >= 0 && Additive(blocks[a].AlphaFlags),
                 AlphaCutoff = cutoff,

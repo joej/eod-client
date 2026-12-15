@@ -75,6 +75,8 @@ internal sealed class Gb10Block
     public uint DarkUvSet, DetailUvSet;
     // NiVertexColorProperty vertex mode (2 = vertex colours give ambient + diffuse), -1 when not one
     public int VertexMode = -1;
+    // NiVertexColorProperty lighting mode (0 emissive only, 1 emissive + ambient + diffuse), NiTexturingProperty apply mode
+    public int LightingMode = -1, ApplyMode = -1;
     // NiTriShapeData / NiTriStripsData vertex colours, if any
     public Vector4[]? Colors;
     // NiSourceTexture: the external file name, or the content name of its decoded pixels (NifPixels); and the
@@ -500,6 +502,7 @@ internal static class Gamebryo1010
             {
                 ObjectNet(ref c, b, nb, f);
                 uint apply = c.U32();
+                b.ApplyMode = (int)apply;
                 if (apply != 2) Bump(f, $"NiTexturingProperty: apply mode {ApplyModeName(apply)}");
                 uint count = c.U32();
                 string[] slots = ["base", "dark", "detail", "gloss", "glow", "bump", "decal 0"];
@@ -558,6 +561,7 @@ internal static class Gamebryo1010
                 c.U16();
                 uint vertexMode = c.U32(), lightingMode = c.U32();
                 b.VertexMode = (int)vertexMode;
+                b.LightingMode = (int)lightingMode;
                 Bump(f, $"NiVertexColorProperty: vertex mode {vertexMode}, lighting mode {lightingMode}");
                 break;
             }

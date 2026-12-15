@@ -446,7 +446,8 @@ public static class GltfExporter
     // The shape's morph targets (a Catacombs head's face sliders and moods), in file order: target i is
     // the file's morph i + 1. SharpGLTF keys a delta by the base vertex's position, so vertices sharing a
     // position share a delta (the file gives them the same one: seam copies of one point).
-    private static void AddMorphs(IMeshBuilder<MaterialBuilder> builder, NifMesh m)
+    // A rigid mesh's are in the glTF (Y-up, metre) space unless it is written in NIF space (an animated effect's wave).
+    private static void AddMorphs(IMeshBuilder<MaterialBuilder> builder, NifMesh m, bool nifSpace = true)
     {
         if (m.MorphTargets is null)
             return;
@@ -455,7 +456,8 @@ public static class GltfExporter
             Vector3[] deltas = m.MorphTargets[t];
             var target = builder.UseMorphTarget(t);
             for (int i = 0; i < m.Vertices.Length && i < deltas.Length; i++)
-                target.SetVertexDelta(m.Vertices[i], new VertexGeometryDelta(deltas[i], Vector3.Zero, Vector3.Zero));
+                target.SetVertexDelta(nifSpace ? m.Vertices[i] : ToYUp(m.Vertices[i]),
+                    new VertexGeometryDelta(nifSpace ? deltas[i] : ToYUp(deltas[i]), Vector3.Zero, Vector3.Zero));
         }
     }
 
@@ -481,6 +483,7 @@ public static class GltfExporter
                     hasUv ? m.TexCoords![i] : Vector2.Zero, hasUv2 ? uv2![i] : Vector2.Zero, more[0][i]));
             foreach (var (a, b, c) in m.Triangles)
                 tp.AddTriangle(TV(a), TV(b), TV(c));
+            AddMorphs(three, m, nifSpace);
             return three;
         }
         if (more.Length > 0)
@@ -493,6 +496,7 @@ public static class GltfExporter
                     hasUv ? m.TexCoords![i] : Vector2.Zero, hasUv2 ? uv2![i] : Vector2.Zero, At(more, 0, i), At(more, 1, i)));
             foreach (var (a, b, c) in m.Triangles)
                 fp.AddTriangle(FV(a), FV(b), FV(c));
+            AddMorphs(four, m, nifSpace);
             return four;
         }
         if (hasUv2 || hasColors)
@@ -505,6 +509,7 @@ public static class GltfExporter
                     hasUv ? m.TexCoords![i] : Vector2.Zero, hasUv2 ? uv2![i] : Vector2.Zero));
             foreach (var (a, b, c) in m.Triangles)
                 lp.AddTriangle(LV(a), LV(b), LV(c));
+            AddMorphs(layered, m, nifSpace);
             return layered;
         }
 
@@ -526,6 +531,7 @@ public static class GltfExporter
                 Vertex(m, b, hasNormals, hasUv, nifSpace),
                 Vertex(m, c, hasNormals, hasUv, nifSpace));
         }
+        AddMorphs(builder, m, nifSpace);
         return builder;
     }
 
@@ -597,7 +603,15 @@ public static class GltfExporter
         if (!string.IsNullOrEmpty(m.GlowTextureFile))
             extras["glow"] = System.IO.Path.GetFileNameWithoutExtension(m.GlowTextureFile);
         if (m.Additive && m.Alpha == SurfaceAlpha.Blend)
+        {
             extras["additive"] = true;
+            // How the effect is coloured (ModelTexturing.EffectMaterial): the texture alone (replace) or times the lit colour
+            // (modulate), lit by the emissive only or also by the scene's ambient and diffuse light.
+            if (m.ApplyMode is >= 0 and <= 2)
+                extras["apply"] = m.ApplyMode switch { 0 => "replace", 1 => "decal", _ => "modulate" };
+            if (m.LightingMode is 0 or 1)
+                extras["lighting"] = m.LightingMode == 0 ? "emissive" : "emissiveAmbientDiffuse";
+        }
         // For a dungeon's material fix-up (the client applies it per zone): the NIF's emissive colour, and the meshes it
         // leaves alone.
         if (m.Emissive is { } e)

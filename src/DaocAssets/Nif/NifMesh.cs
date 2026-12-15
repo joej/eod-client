@@ -118,6 +118,14 @@ public sealed record NifMesh
     /// FM = face, HM = hair under a helm), 0 when unlabelled; same order as <see cref="MorphTargets"/>.</summary>
     public int[]? MorphCodes { get; init; }
 
+    /// <summary>The shape's NiTexturingProperty apply mode (0 replace: the texture alone, unlit; 1 decal; 2 modulate: the
+    /// texture times the lit colour), -1 without one.</summary>
+    public int ApplyMode { get; init; } = -1;
+
+    /// <summary>The shape's (or an ancestor's) NiVertexColorProperty lighting mode: 0 = the lit colour is the material's
+    /// emissive only, 1 = emissive + ambient + diffuse (the default without the property, -1 here).</summary>
+    public int LightingMode { get; init; } = -1;
+
     /// <summary>Every UV set the shape's data carries (set 0 is <see cref="TexCoords"/>); the extra
     /// texture slots name which set they use.</summary>
     public Vector2[][]? UvSets { get; init; }
@@ -164,6 +172,7 @@ public sealed record NifMesh
         (BaseColor is { } c ? $", rgba({c.X:0.##},{c.Y:0.##},{c.Z:0.##},{c.W:0.##})" : "") +
         (Emissive is { } e ? $", emissive({e.X:0.##},{e.Y:0.##},{e.Z:0.##})" : "") + (KeepsMaterial ? ", keeps material" : "") +
         (Alpha == SurfaceAlpha.Opaque ? "" : $", {Alpha.ToString().ToLowerInvariant()} {AlphaCutoff:0.###}") +
+        (Additive ? $", additive (apply {ApplyMode}, lighting {LightingMode})" : "") +
         (DoubleSided ? ", two-sided" : "") + (Helper ? ", helper" : "") + (Collision ? ", collision" : "") + (Skin is null ? "" : ", skinned") +
         (MorphTargets is null ? "" : $", {MorphTargets.Length} morphs (codes {string.Join(" ", MorphCodes ?? [])})");
 }

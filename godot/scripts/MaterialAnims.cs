@@ -26,7 +26,7 @@ public static class MaterialAnims
     public const string AllTracksMeta = "material_all_tracks";
 
     private sealed record Track(string Node, string Kind, int Target, float[] Times, float[][] Values, int Cycle, float Start, float Stop,
-        bool InAnim, bool RestHidden)
+        bool InAnim, bool RestHidden, int Set = 0)
     {
         public float[] At(float t)
         {
@@ -78,7 +78,8 @@ public static class MaterialAnims
                     (t.GetProperty("flags").GetInt32() >> 1) & 3, t.GetProperty("start").GetSingle(), t.GetProperty("stop").GetSingle(),
                     // Older files have neither: every track ran, nothing started hidden.
                     !t.TryGetProperty("anim", out JsonElement a) || a.GetBoolean(),
-                    t.TryGetProperty("restHidden", out JsonElement h) && h.GetBoolean()));
+                    t.TryGetProperty("restHidden", out JsonElement h) && h.GetBoolean(),
+                    t.TryGetProperty("set", out JsonElement s) ? s.GetInt32() : 0));
             }
             if (tracks.Count == 0)
                 return;
@@ -177,6 +178,13 @@ public static class MaterialAnims
             mi.Visible = v[0] >= 0.5f;
             return;
         }
+        if (track.Kind == "morph")
+        {
+            // A morph target's weight (an effect's wave changing shape); the converter writes the targets as blend shapes.
+            if (track.Target < mi.GetBlendShapeCount())
+                mi.SetBlendShapeValue(track.Target, Mathf.Clamp(v[0], 0, 1));
+            return;
+        }
         if (mi.Mesh is not { } mesh)
             return;
         for (int s = 0; s < mesh.GetSurfaceCount(); s++)
@@ -217,7 +225,8 @@ public static class MaterialAnims
                 (int axis, bool scale) = Uv(track);
                 if (axis < 0)
                     break;
-                string key = scale ? "uv1_scale" : "uv1_offset";
+                // The second layer's coordinates (UV set 1: an effect's detail map) scroll on their own.
+                string key = (track.Kind == "uv" && track.Set == 1 ? "uv2" : "uv1") + (scale ? "_scale" : "_offset");
                 Vector3 u = m.GetShaderParameter(key).AsVector3();
                 u[axis] = v[0];
                 m.SetShaderParameter(key, u);
@@ -253,6 +262,15 @@ public static class MaterialAnims
                 (int axis, bool scale) = Uv(track);
                 if (axis < 0)
                     break;
+                if (track.Kind == "uv" && track.Set == 1)
+                {
+                    // The second layer's coordinates (the detail layer's UV2).
+                    string key2 = scale ? "uv2_scale" : "uv2_offset";
+                    Vector3 u2 = m.Get(key2).AsVector3();
+                    u2[axis] = v[0];
+                    m.Set(key2, u2);
+                    break;
+                }
                 Vector3 u = scale ? m.Uv1Scale : m.Uv1Offset;
                 u[axis] = v[0];
                 if (scale) m.Uv1Scale = u; else m.Uv1Offset = u;

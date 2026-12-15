@@ -165,7 +165,8 @@ public sealed partial class NifSurvey
                 "NiMaterialProperty" => "diffuse, alpha and emissive (emissive for dungeons only)",
                 "NiStencilProperty" => "draw mode (sidedness) only",
                 "NiGeomMorpherController" or "NiMorphData" =>
-                    "morph targets and their FM/HM codes exported on skinned shapes (Catacombs face sliders); keys (animated morphs) ignored",
+                    "morph targets and their FM/HM codes exported on skinned shapes (Catacombs face sliders); keys (animated morphs) ignored there; " +
+                    "4.x rigid shapes: animated morphs exported as morph targets, their weight keys as anim.json morph tracks",
                 "NiKeyframeController" or "NiKeyframeData" => DoorKeysNote,
                 "NiPathController" => PathNote,
                 "NiStringExtraData" => DoorExtraNote,
@@ -180,8 +181,8 @@ public sealed partial class NifSurvey
             "NiLODNode" => "nearest level only (smallest near extent; by node name if a node has no ranges)",
             "NiBillboardNode" => "faces the camera (a bb<mode>__ node the client turns each frame: modes 0-4); on a figure a plain joint; a patch's donated billboard stays as stored",
             "NiTriShapeData" or "NiTriStripsData" => "vertex colours kept where a NiVertexColorProperty says ambient + diffuse; UV sets beyond the texture slots' dropped",
-            "NiTexturingProperty" => "base, dark, detail and glow (on UV set 0) textures; gloss/bump/decal slots, " +
-                "apply mode and clamp/filter dropped",
+            "NiTexturingProperty" => "base, dark, detail and glow (on UV set 0) textures; apply mode on additive surfaces; " +
+                "gloss/bump/decal slots and clamp/filter dropped",
             "NiSkinInstance" or "NiSkinData" =>
                 "self-contained skins exported (top 4 weights) with every node as a joint; a figure's rigid parts " +
                 "are bound to their parent node (NifFile.ReadFigure)",
