@@ -175,4 +175,24 @@ public static class ChatRules
         }
         return sb.ToString();
     }
+
+    /// <summary>The most lines, and characters a line, a server text window (0xC4) may have to be shown as a chat notice.</summary>
+    public const int NoticeLines = 2, NoticeLineLength = 200;
+
+    /// <summary>
+    /// A short server text window (0xC4) shown as a notice line in chat instead of a window (ours, owner 2026-12-15):
+    /// OpenDAoC sends one-line notices such as its rent reminder this way, and a 300 x 448 window over the game for one
+    /// sentence hides the world and needs closing. Retail would open its info window. Long or continued text (delve,
+    /// help, lists) stays a window. Null when it stays a window.
+    /// </summary>
+    public static string? Notice(DetailWindow window, bool continues)
+    {
+        if (continues || window.More != 0)
+            return null;
+        var lines = window.Lines.Where(l => l.Trim().Length > 0).ToList();
+        if (lines.Count is 0 or > NoticeLines || lines.Any(l => l.Length > NoticeLineLength))
+            return null;
+        string body = string.Join(" ", lines.Select(l => l.Trim()));
+        return window.Caption.Trim().Length > 0 ? $"{window.Caption.Trim()}: {body}" : body;
+    }
 }

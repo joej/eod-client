@@ -99,4 +99,22 @@ public class ChatRulesTests
         Assert.True(m.FromPlayer);
         Assert.Equal("Testjoe sends, \"hi\"", m.Text);
     }
+
+    [Fact]
+    public void AShortServerTextWindowBecomesAChatNotice()
+    {
+        var rent = new DetailWindow(0, 0, "Personal House Rent Reminder", ["Rent for personal house 1 due in 6 days!"]);
+        Assert.Equal("Personal House Rent Reminder: Rent for personal house 1 due in 6 days!", ChatRules.Notice(rent, false));
+    }
+
+    [Fact]
+    public void LongOrContinuedTextWindowsStayWindows()
+    {
+        var lines = Enumerable.Range(1, 3).Select(i => $"line {i}").ToList();
+        Assert.Null(ChatRules.Notice(new DetailWindow(0, 0, "Item", lines), false));
+        Assert.Null(ChatRules.Notice(new DetailWindow(0, 1, "Item", ["first part"]), false));   // more follows
+        Assert.Null(ChatRules.Notice(new DetailWindow(0, 0, "Item", ["second part"]), true));   // a continuation
+        Assert.Null(ChatRules.Notice(new DetailWindow(0, 0, "Item", [new string('x', 201)]), false));
+        Assert.Null(ChatRules.Notice(new DetailWindow(0, 0, "Empty", [" "]), false));
+    }
 }

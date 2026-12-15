@@ -21,6 +21,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using DaocProtocol.Packets;
+using DaocProtocol.Session;
 using DaocProtocol.World;
 using Godot;
 
@@ -281,6 +282,14 @@ public partial class WorldView
     // A 0xC4 text window: a new one replaces the info window's text; a continued one adds to it.
     private void ShowDetail(DetailWindow w, bool continues)
     {
+        // A one- or two-line server notice (OpenDAoC's rent reminder) goes to chat, on every tab, in the alert colour.
+        if (ChatRules.Notice(w, continues) is string notice)
+        {
+            var (r, g, b) = ChatRules.Palette[ChatRules.DefaultColour(ChatType.Important)];
+            AppendChat(notice, Color.Color8(r, g, b));
+            GD.Print($"[world] text window \"{w.Caption}\" shown as a chat notice");
+            return;
+        }
         if (_infoWindow is null || !IsInstanceValid(_infoWindow) || _infoText is null)
             return;
         _infoSkill = null;
