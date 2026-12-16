@@ -17,12 +17,12 @@ change; a packet without a tier shows as `?`.
 |---|---|---|---|---|
 | 0 | C→S | 12 | 12 | 0 |
 | 0 | S→C | 16 | 16 | 0 |
-| P1 | C→S | 34 | 26 | 8 |
-| P1 | S→C | 51 | 40 | 11 |
-| P2 | C→S | 21 | 1 | 20 |
-| P2 | S→C | 20 | 1 | 19 |
-| P3 | C→S | 5 | 0 | 5 |
-| P3 | S→C | 15 | 6 | 9 |
+| P1 | C→S | 34 | 30 | 4 |
+| P1 | S→C | 51 | 49 | 2 |
+| P2 | C→S | 21 | 2 | 19 |
+| P2 | S→C | 20 | 4 | 16 |
+| P3 | C→S | 5 | 2 | 3 |
+| P3 | S→C | 15 | 10 | 5 |
 | dev | C→S | 1 | 0 | 1 |
 | dev | S→C | 1 | 0 | 1 |
 | - | C→S | 3 | 0 | 3 |
@@ -65,8 +65,8 @@ change; a packet without a tier shows as `?`.
 
 | Dir | Code | Packet | Ours | Feature | Server |
 |---|---|---|---|---|---|
-| C→S | 0x40 | QuestRewardChosen | — | quests: choosing a reward | QuestRewardChosenHandler (PlayerInGame) |
-| C→S | 0x4F | RemoveQuestRequest | — | quests: abandoning one | QuestRemoveRequestHandler (PlayerInGame) |
+| C→S | 0x40 | QuestRewardChosen | sent | quests: choosing a reward | QuestRewardChosenHandler (PlayerInGame) |
+| C→S | 0x4F | RemoveQuestRequest | sent | quests: abandoning one | QuestRemoveRequestHandler (PlayerInGame) |
 | C→S | 0x53 | TrainHandler | sent | trainers: train a specialisation | PlayerTrainRequestHandler (PlayerInGame) |
 | C→S | 0x71 | UseSlot | sent | using an item | UseSlotHandler (PlayerInGame) |
 | C→S | 0x74 | PlayerAttackRequest | sent | attack | PlayerAttackRequestHandler (PlayerInGame) |
@@ -79,7 +79,7 @@ change; a packet without a tier shows as `?`.
 | C→S | 0x80 | DestroyItemRequest | sent | items: destroying one | DestroyItemRequestHandler (PlayerInGame) |
 | C→S | 0x82 | DialogResponse | sent | answering dialogs | DialogResponseHandler (PlayerInGame) |
 | C→S | 0x87 | InviteToGroup | sent | group invite | InviteToGroupHandler (PlayerInGame) |
-| C→S | 0x8A | PetWindow | — | pet commands | PetWindowHandler (PlayerInGame) |
+| C→S | 0x8A | PetWindow | sent | pet commands | PetWindowHandler (PlayerInGame) |
 | C→S | 0x99 | DoorRequest | sent | opening doors | DoorRequestHandler (PlayerInGame) |
 | C→S | 0x9F | DisbandFromGroup | sent | leaving a group | DisbandFromGroupHandler (PlayerInGame) |
 | C→S | 0xA5 | ObjectUpdateRequest | — | asking for an object the client doesn't know | ObjectUpdateRequestHandler (PlayerInGame) |
@@ -97,7 +97,7 @@ change; a packet without a tier shows as `?`.
 | C→S | 0xD8 | DetailRequest | sent | delve requests | DetailDisplayHandler (PlayerInGame) |
 | C→S | 0xDD | PlayerMoveItem | sent | moving items | PlayerMoveItemRequestHandler (PlayerInGame) |
 | C→S | 0xE0 | PlayerAppraiseItemRequest | sent | merchants: what an item sells for | PlayerAppraiseItemRequestHandler (PlayerInGame) |
-| C→S | 0xEB | ModifyTrade | — | trade with players | PlayerModifyTradeHandler (PlayerInGame) |
+| C→S | 0xEB | ModifyTrade | sent | trade with players | PlayerModifyTradeHandler (PlayerInGame) |
 | C→S | 0xF8 | PlayerCancelsEffect | sent | effects: cancel a buff | PlayerCancelsEffectHandler (PlayerInGame) |
 | S→C | 0x02 | InventoryUpdate | shown | inventory | SendInventoryItemsPartialUpdate (3), SendInventorySlotsUpdateRange (6) |
 | S→C | 0x15 | EquipmentUpdate | shown | others' equipment | SendLivingEquipmentUpdate (15) |
@@ -115,8 +115,8 @@ change; a packet without a tier shows as `?`.
 | S→C | 0x7B | TrainerWindow | shown | trainers: the train window (specs, points, costs) | SendChampionTrainerWindow (2), SendCustomTrainerWindow (0), SendTrainerWindow (8) |
 | S→C | 0x7F | UpdateIcons | shown | effects: the buff and debuff icons (found 2026-11-24, after a coverage-tool fix) | SendUpdateIcons (4) |
 | S→C | 0x81 | Dialog | shown | dialogs (group invites, script questions) | SendCustomDialog (144), SendDialogBox (10), SendGroupInviteCommand (2), SendGuildInviteCommand (1), SendGuildLeaveCommand (1), SendHousePayRentDialog (1), SendQuestAbortCommand (1), SendQuestSubscribeCommand (93), SendQuestWindow (4) |
-| S→C | 0x83 | QuestEntry | — | quests: journal entries | SendQuestPacket (2), SendTaskInfo (1) |
-| S→C | 0x88 | PetWindow | — | pets (Cabalist, Theurgist, Enchanter and more start pets early) | SendPetWindow (3) |
+| S→C | 0x83 | QuestEntry | shown | quests: journal entries | SendQuestPacket (2), SendTaskInfo (1) |
+| S→C | 0x88 | PetWindow | shown | pets (Cabalist, Theurgist, Enchanter and more start pets early) | SendPetWindow (3) |
 | S→C | 0x89 | PlayerRevive | shown | revive | SendPlayerRevive (12) |
 | S→C | 0x91 | CharacterPointsUpdate | shown | experience and points | SendUpdatePoints (29) |
 | S→C | 0x99 | DoorState | shown | doors | SendDoorState (4) |
@@ -131,9 +131,9 @@ change; a packet without a tier shows as `?`.
 | S→C | 0xBD | Encumberance | shown | encumbrance | SendEncumbrance (5) |
 | S→C | 0xC3 | BadNameCheckReply | — | character creation: name not allowed | SendBadNameCheckReply (1) |
 | S→C | 0xC4 | DetailWindow | shown | text windows (NPC and item details) | SendCustomTextWindow (64), SendPlayerTitles (1) |
-| S→C | 0xC5 | AddFriend | — | friends list | SendAddFriends (3) |
-| S→C | 0xC6 | RemoveFriend | — | friends list | SendRemoveFriends (2) |
-| S→C | 0xC8 | Riding | — | horse routes: riding, others' mounts | SendRiding (4) |
+| S→C | 0xC5 | AddFriend | shown | friends list | SendAddFriends (3) |
+| S→C | 0xC6 | RemoveFriend | shown | friends list | SendRemoveFriends (2) |
+| S→C | 0xC8 | Riding | shown | horse routes: riding, others' mounts | SendRiding (4) |
 | S→C | 0xC9 | SoundEffect | shown | sounds at a spot | SendSoundEffect (16) |
 | S→C | 0xCC | DupNameCheckReply | — | character creation: name taken | SendDupNameCheckReply (1) |
 | S→C | 0xD0 | CheckLOSRequest | shown | line-of-sight checks the server asks of the client (mob aggro, NPC attacks and casts, the player's casts wait on the answer) | LosCheckHandler.cs (1) |
@@ -142,12 +142,12 @@ change; a packet without a tier shows as `?`.
 | S→C | 0xD9 | ObjectCreate | shown | ground objects appear | SendObjectCreate (1) |
 | S→C | 0xDA | NPCCreate | shown | NPCs appear | SendNPCCreate (7) |
 | S→C | 0xE1 | ObjectDelete | shown | objects removed (players) | SendObjectDelete (5) |
-| S→C | 0xEA | TradeWindow | — | trade with players | SendCloseTradeWindow (3), SendTradeWindow (3) |
-| S→C | 0xEE | ObjectDataUpdate | — | a figure's level, guild and last name changing (PacketLib171.SendLivingDataUpdate) | SendLivingDataUpdate (2) |
+| S→C | 0xEA | TradeWindow | shown | trade with players | SendCloseTradeWindow (3), SendTradeWindow (3) |
+| S→C | 0xEE | ObjectDataUpdate | shown | a figure's level, guild and last name changing (PacketLib171.SendLivingDataUpdate) | SendLivingDataUpdate (2) |
 | S→C | 0xEF | RegionSound | shown | area music, level-up sound | SendLevelUpSound (3), SendRegionEnterSound (1) |
 | S→C | 0xF3 | TimerWindow | shown | timer windows (quit, crafting, release) | SendCloseTimerWindow (26), SendTimerWindow (12) |
-| S→C | 0xF6 | ChangeTarget | — | /assist: the server changes your target | SendChangeTarget (10) |
-| S→C | 0xF9 | EmoteAnimation | — | emotes (M10) | SendEmoteAnimation (12) |
+| S→C | 0xF6 | ChangeTarget | shown | /assist: the server changes your target | SendChangeTarget (10) |
+| S→C | 0xF9 | EmoteAnimation | shown | emotes (M10) | SendEmoteAnimation (12) |
 | S→C | 0xFA | MoneyUpdate | shown | money | SendUpdateMoney (4) |
 | S→C | 0xFB | StatsUpdate | shown | stats and resists | SendCharResistsUpdate (29), SendCharStatsUpdate (51) |
 
@@ -174,7 +174,7 @@ change; a packet without a tier shows as `?`.
 | C→S | 0xCA | BonusesListRequest | — | the bonuses window | PlayerBonusesListRequestHandler (PlayerInGame) |
 | C→S | 0xDC | ClientFilterSettings | — | the spell-effects filter (EffectsFlag) | ClientFilterSettingsHandler (PlayerInGame) |
 | C→S | 0xE2 | EmblemDialogResponse | — | guild emblem | EmblemDialogReponseHandler (PlayerInGame) |
-| C→S | 0xEC | PlayerGroundTarget | — | ground target | PlayerGroundTargetHandler (PlayerInGame) |
+| C→S | 0xEC | PlayerGroundTarget | sent | ground target | PlayerGroundTargetHandler (PlayerInGame) |
 | C→S | 0xED | CraftRequest | sent | crafting | MakeProductHandler (PlayerInGame) |
 | S→C | 0x03 | HouseUserPermissions | — | housing | SendHouseUsersPermissions (1) |
 | S→C | 0x05 | HousingPermissions | — | housing | HousePermissionsRequestHandler.cs (1) |
@@ -187,14 +187,14 @@ change; a packet without a tier shows as `?`.
 | S→C | 0x1E | ConsignmentMerchantMoney | — | housing: consignment merchant | SendConsignmentMerchantMoney (2) |
 | S→C | 0x1F | MarketExplorerWindow | — | housing: market explorer | SendMarketExplorerWindow (3) |
 | S→C | 0x86 | FindGroupUpdate | — | looking for group | SendFindGroupWindowUpdate (1) |
-| S→C | 0x8D | PlayerModelTypeChange | — | illusions and shape changes (model change) | SendPlayerModelTypeChange (3) |
+| S→C | 0x8D | PlayerModelTypeChange | shown | illusions and shape changes (model change) | SendPlayerModelTypeChange (3) |
 | S→C | 0x92 | Weather | — | weather (the look; no gameplay effect) | SendWeather (2) |
 | S→C | 0xD1 | HouseCreate | — | housing | SendHouse (2), SendRemoveHouse (1) |
 | S→C | 0xD2 | HouseChangeGarden | — | housing | SendGarden (5), SendHouseOccupied (4) |
-| S→C | 0xDB | ModelChange | — | a figure's model and size changing (SendModelAndSizeChange: shapeshifts, illusions) | SendModelAndSizeChange (3) |
+| S→C | 0xDB | ModelChange | shown | a figure's model and size changing (SendModelAndSizeChange: shapeshifts, illusions) | SendModelAndSizeChange (3) |
 | S→C | 0xDE | ObjectGuildID | — | guild names over players | SendObjectGuildID (17) |
 | S→C | 0xE2 | EmblemDialogue | — | guild emblem | SendEmblemDialogue (2) |
-| S→C | 0xEC | ChangeGroundTarget | — | ground target (ground-target spells) | SendChangeGroundTarget (1) |
+| S→C | 0xEC | ChangeGroundTarget | shown | ground target (ground-target spells) | SendChangeGroundTarget (1) |
 | S→C | 0xF7 | HelpWindow | — | the starter help window | SendRentReminder (0), SendStarterHelp (1) |
 
 ## Tier P3
@@ -202,16 +202,16 @@ change; a packet without a tier shows as `?`.
 | Dir | Code | Packet | Ours | Feature | Server |
 |---|---|---|---|---|---|
 | C→S | 0x48 | ShowWarmapRequest | — | war map | warmapshowrequesthandler (PlayerInGame) |
-| C→S | 0x64 | BuyHookPoint | — | keeps: buying for a hookpoint | BuyHookPointHandler (PlayerInGame) |
+| C→S | 0x64 | BuyHookPoint | sent | keeps: buying for a hookpoint | BuyHookPointHandler (PlayerInGame) |
 | C→S | 0x66 | WarmapBonusRequest | — | war map: realm bonuses | warmapbonusesrequesthandler (PlayerInGame) |
-| C→S | 0x6F | KeepComponentInteract | — | keeps: component interaction | KeepComponentInteractHandler (PlayerInGame) |
+| C→S | 0x6F | KeepComponentInteract | sent | keeps: component interaction | KeepComponentInteractHandler (PlayerInGame) |
 | C→S | 0xE4 | ShipHookPoint | — | ship hookpoints | ShipHookpointInteract (PlayerInGame) |
 | S→C | 0x49 | WarMapClaimedKeeps | — | war map | SendWarmapUpdate (2) |
 | S→C | 0x4A | WarMapDetailUpdate | — | war map | SendWarmapDetailUpdate (1) |
 | S→C | 0x61 | KeepComponentInteractResponse | — | keeps: component interaction | SendKeepComponentInteract (1) |
 | S→C | 0x62 | KeepClaim | — | keeps: claiming | SendKeepClaim (1) |
-| S→C | 0x63 | KeepComponentHookpointStore | — | keeps: hookpoint store | SendHookPointStore (1) |
-| S→C | 0x65 | KeepComponentHookpointUpdate | — | keeps: hookpoints | SendClearKeepComponentHookPoint (1), SendKeepComponentHookPoint (1) |
+| S→C | 0x63 | KeepComponentHookpointStore | shown | keeps: hookpoint store | SendHookPointStore (1) |
+| S→C | 0x65 | KeepComponentHookpointUpdate | shown | keeps: hookpoints | SendClearKeepComponentHookPoint (1), SendKeepComponentHookPoint (1) |
 | S→C | 0x66 | WarmapBonuses | — | war map: realm bonuses | SendWarmapBonuses (1) |
 | S→C | 0x67 | KeepComponentUpdate | shown | keeps | SendKeepComponentUpdate (2) |
 | S→C | 0x69 | KeepInfo | shown | keeps | SendKeepInfo (9) |
@@ -220,8 +220,8 @@ change; a packet without a tier shows as `?`.
 | S→C | 0x6C | KeepComponentInfo | shown | keeps | SendKeepComponentInfo (11) |
 | S→C | 0x6D | KeepComponentDetailUpdate | shown | keeps | SendKeepComponentDetailUpdate (10) |
 | S→C | 0x6E | KeepComponentRemove | shown | keeps | SendKeepComponentRemove (1) |
-| S→C | 0xE3 | SiegeWeaponAnimation | — | siege weapons | SendSiegeWeaponAnimation (1), SendSiegeWeaponFireAnimation (1) |
-| S→C | 0xF5 | SiegeWeaponInterface | — | siege weapons | SendSiegeWeaponCloseInterface (2), SendSiegeWeaponInterface (4) |
+| S→C | 0xE3 | SiegeWeaponAnimation | shown | siege weapons | SendSiegeWeaponAnimation (1), SendSiegeWeaponFireAnimation (1) |
+| S→C | 0xF5 | SiegeWeaponInterface | shown | siege weapons | SendSiegeWeaponCloseInterface (2), SendSiegeWeaponInterface (4) |
 
 ## Tier dev
 
