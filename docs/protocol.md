@@ -240,6 +240,17 @@ u8   "new constitution" (customisation only)   u8 0
 *Verified:* our payloads decode correctly with a port of the server's reader; live create and
 delete, confirmed in the database.
 
+**Name check** (`DupNameCheckRequestHandler`, `PacketLib1126.SendDupNameCheckReply`). Before creating, the
+client asks whether the name is free:
+```
+C→S 0xCB  name: 24 bytes, NUL-padded
+S→C 0xCC  name: 24 bytes, NUL-padded; u8 result: 0 free, 1 not allowed (invalidnames.txt), 2 taken (any account)
+```
+OpenDAoC's create (0xFF) checks neither, so a client that skips this can take a name on the invalid list (C4).
+The server also has 0xC2 → 0xC3 BadNameCheckReply; the retail client never sends 0xC2 and has no handler for
+0xC3, so we use neither. *Verified live 2026-12-16* (`DaocCli --check-name`): Spellcheck taken, a new name free,
+a name from the list not allowed.
+
 ## Entering the world
 
 **0x9D RegionListRequest** (C→S): the slot byte. The server reads only that byte (the recorded

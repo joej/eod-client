@@ -278,3 +278,47 @@ public static class CharacterCreateRequest
             .StringIntLE(string.Empty)
             .StringIntLE(string.Empty);
 }
+
+/// <summary>How the server judged a name in 0xCC (OpenDAoC DupNameCheckRequestHandler).</summary>
+public enum NameCheckResult : byte
+{
+    Free = 0,
+    /// <summary>On the server's invalid-names list (invalidnames.txt).</summary>
+    NotAllowed = 1,
+    /// <summary>A character of that name exists, on any account.</summary>
+    Taken = 2,
+}
+
+/// <summary>
+/// C→S 0xCB DuplicateNameCheck, from the character screen: the name as a 24-byte field, NUL-padded (1.126+;
+/// OpenDAoC reads ReadString(24)). The retail 1.130 client sends it (daoc-re RE/101). OpenDAoC answers with 0xCC
+/// only; its 0xC3 BadNameCheckReply answers 0xC2, which retail never sends and has no handler for.
+/// </summary>
+public static class NameCheckRequest
+{
+    public const byte Code = 0xCB;
+    public const int NameLength = 24;
+
+    public static byte[] Payload(string name)
+    {
+        byte[] bytes = System.Text.Encoding.ASCII.GetBytes(name);
+        if (bytes.Length >= NameLength)
+            throw new ArgumentException($"Name '{name}' is longer than {NameLength - 1} characters.", nameof(name));
+        return new PayloadWriter().Bytes(bytes).Zeros(NameLength - bytes.Length).ToArray();
+    }
+}
+
+/// <summary>S→C 0xCC DupNameCheckReply (PacketLib1126): the name as a 24-byte field, then the result byte.</summary>
+public sealed record NameCheckReply(string Name, NameCheckResult Result)
+{
+    public const byte Code = 0xCC;
+
+    public static NameCheckReply Parse(ReadOnlySpan<byte> payload)
+    {
+        var r = new PayloadReader(payload);
+        ReadOnlySpan<byte> field = r.Bytes(NameCheckRequest.NameLength);
+        int end = field.IndexOf((byte)0);
+        string name = System.Text.Encoding.ASCII.GetString(end < 0 ? field : field[..end]);
+        return new NameCheckReply(name, (NameCheckResult)r.U8());
+    }
+}

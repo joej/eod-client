@@ -164,6 +164,40 @@ public class ClientSessionTests
         Assert.Equal(new byte[] { 0xFF, 0xFC, 0xFF, 0xFC }, server.Received.Skip(5).Select(p => p.Code));
     }
 
+    [Theory]
+    [InlineData((byte)0, NameCheckResult.Free)]
+    [InlineData((byte)1, NameCheckResult.NotAllowed)]
+    [InlineData((byte)2, NameCheckResult.Taken)]
+    public async Task ChecksANameAndSkipsUnrelatedPackets(byte result, NameCheckResult expected)
+    {
+        // OpenDAoC's reply (PacketLib1126.SendDupNameCheckReply): the name in 24 bytes, then the result. A ping reply
+        // arriving first is skipped.
+        byte[] reply = [.. NameCheckRequest.Payload("Testarms"), result];
+        await using var server = new FakeServer(Recording(p =>
+            p.Code == NameCheckRequest.Code ? [Ping, new ServerPacket(NameCheckReply.Code, reply)] : null));
+        var (connection, session) = await Connect(server);
+        await using (connection)
+        {
+            await session.LoginAsync("rustdaoc", "secret");
+            await session.OpenCharacterScreenAsync();
+            Assert.Equal(expected, await session.CheckNameAsync("Testarms"));
+        }
+
+        Assert.Null(server.Error);
+        ClientPacket check = server.Received.Single(p => p.Code == NameCheckRequest.Code);
+        Assert.Equal(24, check.Payload.Length);
+        Assert.Equal("Testarms"u8.ToArray(), check.Payload[..8]);
+        Assert.All(check.Payload[8..], b => Assert.Equal(0, b));
+    }
+
+    [Fact]
+    public void NameCheckReplyReadsTheNameAndResult()
+    {
+        byte[] payload = [.. "Bob"u8, .. new byte[21], 2];
+        Assert.Equal(new NameCheckReply("Bob", NameCheckResult.Taken), NameCheckReply.Parse(payload));
+        Assert.Throws<ArgumentException>(() => NameCheckRequest.Payload(new string('A', 24)));
+    }
+
     [Fact]
     public async Task RefusesToDeleteAnEmptySlot()
     {

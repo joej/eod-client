@@ -119,8 +119,8 @@ S 0xC8 | P1 | horse routes: riding, others' mounts
 C 0xC8 | P1 | horse routes: dismounting
 C 0xA5 | P1 | asking for an object the client doesn't know
 C 0xBA | P1 | turning on the spot (check retail: 0xA9 carries the heading)
-S 0xC3 | P1 | character creation: name not allowed
-S 0xCC | P1 | character creation: name taken
+S 0xC3 | - | name not allowed: answers C→S 0xC2, which retail never sends; retail has no 0xC3 handler
+S 0xCC | P1 | character creation: name check reply (free, not allowed, taken)
 C 0xCB | P1 | character creation: name check
 
 # --- post-20 PvE, battlegrounds, the rest of 1.65 life (P2)

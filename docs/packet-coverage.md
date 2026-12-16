@@ -17,8 +17,8 @@ change; a packet without a tier shows as `?`.
 |---|---|---|---|---|
 | 0 | C→S | 12 | 12 | 0 |
 | 0 | S→C | 16 | 16 | 0 |
-| P1 | C→S | 34 | 30 | 4 |
-| P1 | S→C | 51 | 49 | 2 |
+| P1 | C→S | 34 | 31 | 3 |
+| P1 | S→C | 50 | 50 | 0 |
 | P2 | C→S | 21 | 2 | 19 |
 | P2 | S→C | 20 | 4 | 16 |
 | P3 | C→S | 5 | 2 | 3 |
@@ -26,7 +26,7 @@ change; a packet without a tier shows as `?`.
 | dev | C→S | 1 | 0 | 1 |
 | dev | S→C | 1 | 0 | 1 |
 | - | C→S | 3 | 0 | 3 |
-| - | S→C | 5 | 0 | 5 |
+| - | S→C | 6 | 0 | 6 |
 
 ## Tier 0
 
@@ -91,7 +91,7 @@ change; a packet without a tier shows as `?`.
 | C→S | 0xBE | CreateObjectRequest | sent | asking for an unknown object | CreateObjectRequestHandler (PlayerInGame) |
 | C→S | 0xC7 | PlayerSitRequest | sent | sit and stand | PlayerSitRequest (PlayerInGame) |
 | C→S | 0xC8 | PlayerDismountRequest | — | horse routes: dismounting | PlayerDismountRequestHandler (PlayerInGame) |
-| C→S | 0xCB | DuplicateNameCheck | — | character creation: name check | DuplicateNameCheckRequestHandler (LoggedIn) |
+| C→S | 0xCB | DuplicateNameCheck | sent | character creation: name check | DuplicateNameCheckRequestHandler (LoggedIn) |
 | C→S | 0xD0 | CheckLosRequest | sent | line-of-sight answers | CheckLosResponseHandler (PlayerInGame) |
 | C→S | 0xD5 | CreatePlayerRequest | sent | asking for an unknown player | PlayerCreationRequestHandler (PlayerInGame) |
 | C→S | 0xD8 | DetailRequest | sent | delve requests | DetailDisplayHandler (PlayerInGame) |
@@ -129,13 +129,12 @@ change; a packet without a tier shows as `?`.
 | S→C | 0xBA | PlayerHeading | shown | other players turning | PlayerHeadingUpdateHandler.cs (1) |
 | S→C | 0xBC | CombatAnimation | shown | melee combat | SendCombatAnimation (27) |
 | S→C | 0xBD | Encumberance | shown | encumbrance | SendEncumbrance (5) |
-| S→C | 0xC3 | BadNameCheckReply | — | character creation: name not allowed | SendBadNameCheckReply (1) |
 | S→C | 0xC4 | DetailWindow | shown | text windows (NPC and item details) | SendCustomTextWindow (64), SendPlayerTitles (1) |
 | S→C | 0xC5 | AddFriend | shown | friends list | SendAddFriends (3) |
 | S→C | 0xC6 | RemoveFriend | shown | friends list | SendRemoveFriends (2) |
 | S→C | 0xC8 | Riding | shown | horse routes: riding, others' mounts | SendRiding (4) |
 | S→C | 0xC9 | SoundEffect | shown | sounds at a spot | SendSoundEffect (16) |
-| S→C | 0xCC | DupNameCheckReply | — | character creation: name taken | SendDupNameCheckReply (1) |
+| S→C | 0xCC | DupNameCheckReply | shown | character creation: name check reply (free, not allowed, taken) | SendDupNameCheckReply (1) |
 | S→C | 0xD0 | CheckLOSRequest | shown | line-of-sight checks the server asks of the client (mob aggro, NPC attacks and casts, the player's casts wait on the answer) | LosCheckHandler.cs (1) |
 | S→C | 0xD3 | PlaySound | shown | sounds | SendPlaySound (12) |
 | S→C | 0xD8 | DelveInfo | shown | delve (spell, style, item details) | SendDelveInfo (16) |
@@ -242,5 +241,6 @@ change; a packet without a tier shows as `?`.
 | S→C | 0x45 | MinotaurRelicMapRemove | — | Minotaur relics (Labyrinth, after 1.65) | SendMinotaurRelicMapRemove (1) |
 | S→C | 0x46 | MinotaurRelicMapUpdate | — | Minotaur relics | SendMinotaurRelicMapUpdate (2) |
 | S→C | 0x5C | XFire | — | Xfire | SendXFireInfo (3) |
+| S→C | 0xC3 | BadNameCheckReply | — | name not allowed: answers C→S 0xC2, which retail never sends; retail has no 0xC3 handler | SendBadNameCheckReply (1) |
 | S→C | 0xF0 | CharacterCreateReply | — | character create reply (never sent) | SendCharCreateReply (0) *(never called)* |
 

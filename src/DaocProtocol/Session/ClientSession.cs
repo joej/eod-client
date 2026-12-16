@@ -214,6 +214,17 @@ public sealed class ClientSession(DaocConnection connection, ClientVersion? vers
     }
 
     /// <summary>
+    /// 0xCB → 0xCC: asks whether a new character may take <paramref name="name"/> (taken on any account, or on the
+    /// server's invalid-names list). OpenDAoC's create doesn't check that list itself (open question C4), so ask first.
+    /// </summary>
+    public async Task<NameCheckResult> CheckNameAsync(string name, CancellationToken cancellationToken = default)
+    {
+        Require(SessionState.CharacterScreen);
+        await connection.SendAsync(NameCheckRequest.Code, NameCheckRequest.Payload(name), cancellationToken).ConfigureAwait(false);
+        return NameCheckReply.Parse((await ExpectAsync(cancellationToken, NameCheckReply.Code).ConfigureAwait(false)).Payload).Result;
+    }
+
+    /// <summary>
     /// 0xFF create → 0x2A, then lists the realm again. The server answers a create it rejects
     /// the same way, so check the returned overview for the new character.
     /// </summary>

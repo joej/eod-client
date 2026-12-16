@@ -5,13 +5,15 @@
 //
 //   DAOC_PASSWORD=... dotnet run --project tools/DaocCli -- <host> <account>
 //       [--port 10300] [--realm albion|midgard|hibernia]
-//       [--create <Name> [--class <id>] | --delete <slot> | --enter <slot> [--goto <zone>] [--stay <seconds>]]
+//       [--check-name <Name> | --create <Name> [--class <id>] | --delete <slot> | --enter <slot> [--goto <zone>] [--stay <seconds>]]
 //       [--idle <seconds> [--no-keepalive]] [--log | --hex] [--quit-checks]
 //       [--cmd "<text>"]... [--probe-hookpoints <keepId> <componentId>]
 //
 // --realm is used when the account has no realm yet (or may use all realms); default albion.
 // --create makes a level 1 Briton Armsman (Albion), Norseman Warrior (Midgard) or Celt Hero (Hibernia) in the first free slot; --delete removes
 // the character in a slot (0-9) of the account's realm. Both list the characters again afterwards.
+// --check-name asks the server whether a new character may take a name (0xCB → 0xCC: free, not allowed, taken);
+// --create asks the same first, as the retail client does, and stops (exit 2) unless the name is free.
 // --enter puts the character in a slot into the world and keeps the session alive for --stay
 // seconds (default 10), reports what arrived, then logs out with /quit (about 20 s). --goto then
 // moves the character to the middle of a zone (src/DaocProtocol/World/zones.tsv) with the GM
@@ -87,6 +89,7 @@ if (Value("--realm") is string realmName && !Enum.TryParse(realmName, ignoreCase
     return 1;
 }
 string? createName = Value("--create");
+string? checkName = Value("--check-name");
 int? deleteSlot = Int("--delete");
 int? enterSlot = Int("--enter");
 int? gotoZone = Int("--goto");
@@ -147,8 +150,18 @@ try
     CharacterOverview overview = await session.GetCharactersAsync(realm);
     Print(realm, overview);
 
-    if (createName is not null)
+    if (checkName is not null)
     {
+        Console.WriteLine($"name {checkName}: {await session.CheckNameAsync(checkName)}");
+    }
+    else if (createName is not null)
+    {
+        NameCheckResult nameCheck = await session.CheckNameAsync(createName);
+        if (nameCheck != NameCheckResult.Free)
+        {
+            Console.WriteLine($"name {createName}: {nameCheck}; nothing created");
+            return 2;
+        }
         if (realm is Realm.None)
             throw new ArgumentException("--create needs a realm: --realm albion|midgard|hibernia.");
         int slot = Enumerable.Range(0, CharacterOverview.SlotsPerRealm)

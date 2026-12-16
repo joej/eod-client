@@ -671,6 +671,8 @@ handled). Each item below lists the packets it needs; the window rows are in `do
 - **Horse routes:** riding a horse to its destination (0x4E, 0xC8 both ways).
 - **Pets** (Cabalist, Theurgist, Enchanter and more have them early): the pet window and its commands (0x88, 0x8A).
 - **Character creation:** the server's name checks (0xCB → 0xC3 or 0xCC).
+  *Built 2026-12-16:* the name check (0xCB → 0xCC: free, not allowed, taken), asked before every create; 0xC3
+  answers a request retail never sends. The creation screen itself isn't built in the Godot client yet.
 - **Done when:** a new character, created in this client, reaches level 20 against OpenDAoC without the retail client:
   trained, equipped from merchants and loot, a quest or more done, a group joined and a trade made. Live, with every
   tier-P1 row of `docs/packet-coverage.md` handled or explained.
