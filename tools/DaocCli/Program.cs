@@ -25,7 +25,7 @@
 // quit while running. It prints the server's chat lines and sitting state as they arrive.
 // --cmd (repeatable, with --enter) sends a slash command after entering (and after --goto) and prints the chat
 // and system lines, door states (0x99) and objects (0xD9) that arrive in the next 2 s. Three are ours, not slash
-// commands: "!jumppoint ID" uses a jump point (0x90) and prints the landing and heading, "!interact NAME" talks to an NPC seen by that name (0x7A), "!use SLOT" uses an inventory slot (0x71), "!spam NAME SECONDS" interacts every 50 ms, "!door ID [close]" sends a door click (0x99) for that id, "!target OID" selects an object (0xB0). "/jump to X Y Z REGION" goes through the session's jump, so the
+// commands: "!jumppoint ID" uses a jump point (0x90) and prints the landing and heading, "!interact NAME" talks to an NPC seen by that name (0x7A), "!use SLOT" uses an inventory slot (0x71), "!spam NAME SECONDS" interacts every 50 ms, "!door ID [close]" sends a door click (0x99) for that id, "!target OID" selects an object (0xB0), "!dismount" gets off a steed (0xC8). "/jump to X Y Z REGION" goes through the session's jump, so the
 // client follows the move (the server would otherwise be sent the old position). --probe-hookpoints (with --enter)
 // asks a keep component for its free hookpoints (C→S 0x6F response 1 → S→C 0x65), then selects each of those and
 // of ids 0-37, 65, 97 and 129 (response 2 → 0x65, then the store 0x63) and prints one line per hookpoint: its items
@@ -452,6 +452,12 @@ async Task Command(string command)
         // "!use SLOT": use that inventory slot (C→S 0x71), as a double-click on the item does (backpack 40-79).
         Note($"> use slot {useSlot}");
         await session.UseSlotAsync(useSlot);
+    }
+    else if (words is ["!dismount"])
+    {
+        // "!dismount": get off a steed (C→S 0xC8), as retail's /dismount does.
+        Note("> dismount");
+        await session.DismountAsync();
     }
     else if (words is ["!target", var tid] && ushort.TryParse(tid, out ushort targetId))
     {

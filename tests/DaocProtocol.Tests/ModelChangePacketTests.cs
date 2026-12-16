@@ -72,4 +72,12 @@ public sealed class ModelChangePacketTests
         Assert.Equal(new Riding(0x0010, 0x0020, true, 2), Riding.Parse([0x00, 0x10, 0x00, 0x20, 1, 2, 0, 0]));
         Assert.False(Riding.Parse([0x00, 0x10, 0x00, 0x20, 0, 0, 0, 0]).Mount);
     }
+
+    [Fact]
+    public void ADismountRequestIsEightBytesWithTheForcedFlagInByteSix()
+    {
+        // daoc-re RE/80: 8 zero bytes, byte 6 = 1 when the client itself takes you off a vehicle.
+        Assert.Equal(new byte[8], DismountRequest.Payload());
+        Assert.Equal(new byte[] { 0, 0, 0, 0, 0, 0, 1, 0 }, DismountRequest.Payload(forced: true));
+    }
 }

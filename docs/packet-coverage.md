@@ -17,7 +17,7 @@ change; a packet without a tier shows as `?`.
 |---|---|---|---|---|
 | 0 | C→S | 12 | 12 | 0 |
 | 0 | S→C | 16 | 16 | 0 |
-| P1 | C→S | 34 | 31 | 3 |
+| P1 | C→S | 34 | 32 | 2 |
 | P1 | S→C | 50 | 50 | 0 |
 | P2 | C→S | 21 | 2 | 19 |
 | P2 | S→C | 20 | 4 | 16 |
@@ -90,7 +90,7 @@ change; a packet without a tier shows as `?`.
 | C→S | 0xBB | UseSkill | sent | using a skill or style | UseSkillHandler (PlayerInGame) |
 | C→S | 0xBE | CreateObjectRequest | sent | asking for an unknown object | CreateObjectRequestHandler (PlayerInGame) |
 | C→S | 0xC7 | PlayerSitRequest | sent | sit and stand | PlayerSitRequest (PlayerInGame) |
-| C→S | 0xC8 | PlayerDismountRequest | — | horse routes: dismounting | PlayerDismountRequestHandler (PlayerInGame) |
+| C→S | 0xC8 | PlayerDismountRequest | sent | horse routes: dismounting | PlayerDismountRequestHandler (PlayerInGame) |
 | C→S | 0xCB | DuplicateNameCheck | sent | character creation: name check | DuplicateNameCheckRequestHandler (LoggedIn) |
 | C→S | 0xD0 | CheckLosRequest | sent | line-of-sight answers | CheckLosResponseHandler (PlayerInGame) |
 | C→S | 0xD5 | CreatePlayerRequest | sent | asking for an unknown player | PlayerCreationRequestHandler (PlayerInGame) |

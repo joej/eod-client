@@ -45,6 +45,8 @@ public partial class WorldView
         // focus, so typing "wade" doesn't walk the character.
         bool driving = _chase && !ChatInputActive && !_dead   // the dead don't move until revived
             && _ownMount is not { Steed: > 0 };                // on a server steed or seat, it moves us
+        if (_chase && !ChatInputActive && !_dead && _ownMount is { Steed: > 0 })
+            DismountByMoving();
 
         // A/D turn (keys); mouse-look also turns in chase mode, feeding _bodyYaw from _Input.
         float turnKeys = 0f;

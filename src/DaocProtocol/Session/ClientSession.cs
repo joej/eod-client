@@ -656,6 +656,16 @@ public sealed class ClientSession(DaocConnection connection, ClientVersion? vers
         return connection.SendAsync(SitRequest.Code, SitRequest.Payload(sit), cancellationToken);
     }
 
+    /// <summary>
+    /// Get off the steed the server put you on (0xC8: a horse route, boat or siege seat). The server answers with 0xC8
+    /// Riding (dismount) or 0x4E horse 0, among the unprompted packets.
+    /// </summary>
+    public Task DismountAsync(bool forced = false, CancellationToken cancellationToken = default)
+    {
+        Require(SessionState.InWorld);
+        return connection.SendAsync(DismountRequest.Code, DismountRequest.Payload(forced), cancellationToken);
+    }
+
     /// <summary>Longest quit timer (60 s after combat) plus slack.</summary>
     public static readonly TimeSpan QuitTimeout = TimeSpan.FromSeconds(75);
 

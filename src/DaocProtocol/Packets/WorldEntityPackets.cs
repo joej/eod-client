@@ -560,6 +560,19 @@ public sealed record Riding(ushort RiderId, ushort SteedId, bool Mount, byte Sea
 }
 
 /// <summary>
+/// C→S 0xC8 PlayerDismountRequest: 8 bytes, all zero except byte 6 = 1 when the client itself takes you off a vehicle
+/// (daoc-re RE/80). Retail sends it for /dismount (a client command, not chat) and from its movement tick when you move
+/// while a steed carries you ("You try to dismount."). OpenDAoC reads nothing: it dismounts whatever steed you ride, or
+/// says "You are not riding any steed!".
+/// </summary>
+public static class DismountRequest
+{
+    public const byte Code = 0xC8;
+
+    public static byte[] Payload(bool forced = false) => [0, 0, 0, 0, 0, 0, (byte)(forced ? 1 : 0), 0];
+}
+
+/// <summary>
 /// 0x8D PlayerModelTypeChange (PacketLib168.SendPlayerModelTypeChange): u16 BE object id, u8 type, u8 (8 with type 3, else
 /// 0). OpenDAoC sends 3 when a player stealths and 2 when the stealth ends (StealthECSEffect), 1 / 0 for wireframe on / off
 /// (GamePlayer.IsWireframe), to everyone in range; the retail client applies it only to its own character (daoc-re RE/86).

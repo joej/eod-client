@@ -13,7 +13,10 @@
 // Not built (asked of daoc-re 2026-11-28): the horse's coat colour (horsemap "Body Textures"), which figure a Heavy or a
 // Unicorn uses, barding and saddle looks (0x4E +3..+7), a mounted player's horse from 0x4B alone (we wait for 0x4E),
 // siege points and the object seat spheres, the first seats' Idle on an object, mount/dismount sounds (creature sounds
-// 23/24), and dismounting by key (/dismount goes to the server as a command).
+// 23/24).
+// - Getting off (C→S 0xC8, daoc-re RE/80): /dismount (WorldView.Commands), or a move key while a steed carries us, which
+//   says "You try to dismount." as retail's movement tick does. Retail's resend rate isn't known: we send on a key going
+//   down, at most once a second (ours).
 
 using DaocProtocol.Packets;
 using Godot;
@@ -173,6 +176,24 @@ public partial class WorldView
             _bodyClip = m.Clip;
         else if (_entities.TryGetValue(id, out Entity? e))
             e.Clip = m.Clip;
+    }
+
+    private ulong _dismountAskedMs;
+    private bool _dismountKeyWasDown;
+
+    // A move key on a server steed asks to get off (retail's movement tick); once per key press, at most once a second.
+    private void DismountByMoving()
+    {
+        bool down = KeyBindings.Held(ControlAction.Forward) || KeyBindings.Held(ControlAction.Back)
+            || KeyBindings.Held(ControlAction.StrafeLeft) || KeyBindings.Held(ControlAction.StrafeRight);
+        bool pressed = down && !_dismountKeyWasDown;
+        _dismountKeyWasDown = down;
+        ulong now = Time.GetTicksMsec();
+        if (!pressed || now - _dismountAskedMs < 1000 || _session is not { } session)
+            return;
+        _dismountAskedMs = now;
+        Reply("You try to dismount.");
+        _ = Send(() => session.DismountAsync(), "dismount");
     }
 
     private void Dismount(ushort id)

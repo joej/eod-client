@@ -10,6 +10,7 @@
 //   /setcamera               saves the camera's distance, height, angle and tilt as this character's home (retail)
 //   /resetcamera             sets home to retail's 240 units away, height 10, behind, level, and applies it
 //   /snapback                retail's camera swing-back (off by default): not built
+//   /dismount                gets off a steed (C→S 0xC8), as retail does
 
 using DaocProtocol.Packets;
 using DaocProtocol.World;
@@ -62,6 +63,11 @@ public partial class WorldView
                 return true;
             case "/face":
                 FaceTarget();
+                return true;
+            case "/dismount":
+                // Retail handles /dismount itself and sends 0xC8 (daoc-re RE/80), not the command as chat.
+                if (_session is { } dismountSession)
+                    _ = Send(() => dismountSession.DismountAsync(), "dismount");
                 return true;
             case "/train":
                 // Retail's /train asks for the trainer window (C→S 0x7B, one byte 0).

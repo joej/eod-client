@@ -800,6 +800,12 @@ N at `saddle0<N+1>`) each frame and plays the steed's own ride animation (Boat R
 only when it knows both objects (`WorldView.Riding`). Not built: the horse's coat colour, barding and saddle looks, and
 which figure a heavy horse or a unicorn uses. *Checked 2026-11-28 by sending 0x4E and 0xC8 about test NPCs.*
 
+Getting off: **C→S 0xC8 PlayerDismountRequest**, 8 bytes, all zero except byte 6 = 1 when the client itself takes the
+player off a vehicle. The client sends it for `/dismount` (its own command, not sent as chat) and when a move key is
+pressed while a steed carries the player ("You try to dismount."); we send that at most once a second. OpenDAoC reads
+nothing from it: it dismounts the player from whatever they ride, or answers "You are not riding any steed!" (seen live
+2026-12-16 on foot).
+
 ## Others moving
 
 NPCs and other players get a position update now and then (an NPC about once a second while it walks, a running player
