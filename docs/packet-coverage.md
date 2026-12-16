@@ -17,7 +17,7 @@ change; a packet without a tier shows as `?`.
 |---|---|---|---|---|
 | 0 | C→S | 12 | 12 | 0 |
 | 0 | S→C | 16 | 16 | 0 |
-| P1 | C→S | 34 | 32 | 2 |
+| P1 | C→S | 33 | 33 | 0 |
 | P1 | S→C | 50 | 50 | 0 |
 | P2 | C→S | 21 | 2 | 19 |
 | P2 | S→C | 20 | 4 | 16 |
@@ -25,7 +25,7 @@ change; a packet without a tier shows as `?`.
 | P3 | S→C | 15 | 10 | 5 |
 | dev | C→S | 1 | 0 | 1 |
 | dev | S→C | 1 | 0 | 1 |
-| - | C→S | 3 | 0 | 3 |
+| - | C→S | 4 | 0 | 4 |
 | - | S→C | 6 | 0 | 6 |
 
 ## Tier 0
@@ -82,11 +82,10 @@ change; a packet without a tier shows as `?`.
 | C→S | 0x8A | PetWindow | sent | pet commands | PetWindowHandler (PlayerInGame) |
 | C→S | 0x99 | DoorRequest | sent | opening doors | DoorRequestHandler (PlayerInGame) |
 | C→S | 0x9F | DisbandFromGroup | sent | leaving a group | DisbandFromGroupHandler (PlayerInGame) |
-| C→S | 0xA5 | ObjectUpdateRequest | — | asking for an object the client doesn't know | ObjectUpdateRequestHandler (PlayerInGame) |
 | C→S | 0xAF | CommandHandler | sent | chat and slash commands | PlayerCommandHandler (PlayerInGame) |
 | C→S | 0xB0 | PlayerTarget | sent | targeting | PlayerTargetHandler (PlayerInGame) |
 | C→S | 0xB5 | PickUpRequest | sent | loot: picking up from the ground | PlayerPickUpRequestHandler (PlayerInGame) |
-| C→S | 0xBA | PlayerHeadingUpdate | — | turning on the spot (check retail: 0xA9 carries the heading) | PlayerHeadingUpdateHandler (PlayerInGame) |
+| C→S | 0xBA | PlayerHeadingUpdate | sent | turning on the spot (retail 1.127 sends it in place of 0xA9) | PlayerHeadingUpdateHandler (PlayerInGame) |
 | C→S | 0xBB | UseSkill | sent | using a skill or style | UseSkillHandler (PlayerInGame) |
 | C→S | 0xBE | CreateObjectRequest | sent | asking for an unknown object | CreateObjectRequestHandler (PlayerInGame) |
 | C→S | 0xC7 | PlayerSitRequest | sent | sit and stand | PlayerSitRequest (PlayerInGame) |
@@ -235,6 +234,7 @@ change; a packet without a tier shows as `?`.
 |---|---|---|---|---|---|
 | C→S | 0x4C | MinotaurRelicWindow | — | Minotaur relics | MinotaurRelicWindowHandler (PlayerInGame) |
 | C→S | 0x7C | ChampionTrainHandler | — | champion levels (after 1.65) | PlayerTrainRequestHandler (PlayerInGame) |
+| C→S | 0xA5 | ObjectUpdateRequest | — | asking for an object the client doesn't know: the retail client never sends it (daoc-re RE/26) | ObjectUpdateRequestHandler (PlayerInGame) |
 | C→S | 0xC0 | CharacterDeleteRequest | — | character delete (1.127 deletes through 0xFF) | CharacterDeleteRequestHandler (LoggedIn) |
 | S→C | 0x13 | MasterLevelWindow | — | master levels (Trials of Atlantis, after 1.65) | SendMasterLevelWindow (6) |
 | S→C | 0x2F | UDPInitReply | — | UDP (OpenDAoC's UDP isn't used by our TCP-only client) | SendUDPInitReply (1) |

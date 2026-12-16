@@ -174,6 +174,32 @@ public static class PositionUpdate
 }
 
 /// <summary>
+/// C→S 0xBA PlayerHeadingUpdate (14 bytes): what retail 1.127 sends instead of 0xA9 while the player turns on the spot
+/// (standing on the ground, nothing else changing), at the 0.2 s position tick. u16 BE session id, u16 BE target, u16 BE
+/// heading (0–4095, no ground bit), u8 steed seat (0), u8 action flags (as 0xA9's), u8 0, u8 state (0xA9's state flags
+/// shifted right by 2, without the strafe bits: dead 0x05, sitting 0x04), u8 health (as 0xA9's: percent, +0x80 in attack
+/// mode), 3 zero bytes. All 84 in a retail 1.127 session against our server (2026-11-05) have this shape. OpenDAoC reads
+/// the state byte shifted back left by 2 and bans for the same forged pairs as in 0xA9.
+/// </summary>
+public static class HeadingUpdate
+{
+    public const byte Code = 0xBA;
+
+    public static byte[] Payload(ushort sessionId, ushort target, ushort heading, byte actionFlags, byte stateFlags, byte health) =>
+        new PayloadWriter()
+            .U16BE(sessionId)
+            .U16BE(target)
+            .U16BE((ushort)(heading & 0x0FFF))
+            .U8(0)                              // steed seat
+            .U8(actionFlags)
+            .U8(0)
+            .U8((byte)((stateFlags & 0x3C) >> 2))   // no strafe bits (0x40/0x80)
+            .U8(health)
+            .Zeros(3)
+            .ToArray();
+}
+
+/// <summary>
 /// 0xAF: a slash command, written with '&amp;' in place of '/' (the recorded client sends
 /// <c>00</c> "&amp;gc info 1" <c>00</c>). The 1.127 server skips one byte, then reads the text.
 /// </summary>

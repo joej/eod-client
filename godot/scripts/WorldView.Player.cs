@@ -190,9 +190,19 @@ public partial class WorldView
         if (_posLeft <= 0f || _landingSpeed > 0 || (changed && !_sendingChanges))
         {
             // Climbing, the speed is the strafe's only (inferred: the wall contact zeroes the forward speed).
+            // Turning on the spot (on the ground, nothing else changing) goes out as 0xBA, as retail 1.127 sends it; the
+            // 2 s 0xA9 keep-alive still runs meanwhile (ClientSession.TurnAsync). In water we keep 0xA9 (ours: unrecorded).
+            bool turnOnly = heading != _world.Position.Heading && !moving && !_airborne && !_climbing && !_swimming
+                && _landingSpeed <= 0 && state == _stateSent
+                && Mathf.Abs(rx - _world.Position.X) <= PositionEpsilon
+                && Mathf.Abs(ry - _world.Position.Y) <= PositionEpsilon
+                && Mathf.Abs(rz - _world.Position.Z) <= PositionEpsilon;
             float sent = !moving ? 0f : _climbing ? (strafe != 0 ? MoveSpeed(0) : 0f)
                 : forward < 0 ? -MoveSpeed(forward) : MoveSpeed(forward);
-            SendMove(sent, state);
+            if (turnOnly)
+                SendTurn(heading, state);
+            else
+                SendMove(sent, state);
             _posLeft = changed ? MovingSendInterval : IdleSendInterval;
             _sendingChanges = changed;
         }
@@ -442,6 +452,14 @@ public partial class WorldView
 
     private byte _stateSent;   // the state byte of our last 0xA9
     private bool _sitting;     // the server sat us down (0xAD's sitting byte: /sit, the quit timer)
+
+    private void SendTurn(ushort heading, byte state)
+    {
+        _stateSent = state;
+        _world = _world with { Position = _world.Position with { Heading = heading } };
+        if (_session is not null)
+            _ = _session.TurnAsync(heading, state);
+    }
 
     private void SendMove(float speed, byte state)
     {

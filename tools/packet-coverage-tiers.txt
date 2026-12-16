@@ -117,8 +117,8 @@ C 0x8A | P1 | pet commands
 S 0x4E | P1 | horse routes: the horse you ride (counted as handled, but read today only as the end of world entry)
 S 0xC8 | P1 | horse routes: riding, others' mounts
 C 0xC8 | P1 | horse routes: dismounting
-C 0xA5 | P1 | asking for an object the client doesn't know
-C 0xBA | P1 | turning on the spot (check retail: 0xA9 carries the heading)
+C 0xA5 | - | asking for an object the client doesn't know: the retail client never sends it (daoc-re RE/26)
+C 0xBA | P1 | turning on the spot (retail 1.127 sends it in place of 0xA9)
 S 0xC3 | - | name not allowed: answers C→S 0xC2, which retail never sends; retail has no 0xC3 handler
 S 0xCC | P1 | character creation: name check reply (free, not allowed, taken)
 C 0xCB | P1 | character creation: name check

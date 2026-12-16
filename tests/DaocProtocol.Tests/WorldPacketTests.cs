@@ -228,4 +228,27 @@ public class WorldPacketTests
         Assert.Equal(new RegionChanged(RegionId: 200, ZoneId: 208), changed);
         Assert.Equal(payload, changed.ToBytes());
     }
+
+    // Recorded C→S 0xBA payloads from a retail 1.127 session against our server (2026-11-05): turning on the spot with
+    // the torch lit; with a target in view and in attack mode; dead (state 0x14 >> 2, health 0).
+    [Theory]
+    [InlineData("000b00000c2c00800000640000 00", 0x0000, 0x0c2c, 0x80, 0x00, 0x64)]
+    [InlineData("000b2ed50b9300b00000e4000000", 0x2ed5, 0x0b93, 0xB0, 0x00, 0xE4)]
+    [InlineData("000c00000339008000050000 0000", 0x0000, 0x0339, 0x80, 0x14, 0x00)]
+    public void HeadingUpdateRebuildsRetailBytes(string hex, int target, int heading, int action, int state, int health)
+    {
+        byte[] recorded = Convert.FromHexString(hex.Replace(" ", ""));
+        ushort session = (ushort)(recorded[0] << 8 | recorded[1]);
+        Assert.Equal(recorded, HeadingUpdate.Payload(session, (ushort)target, (ushort)heading, (byte)action, (byte)state, (byte)health));
+    }
+
+    [Fact]
+    public void HeadingUpdateDropsTheGroundBitAndStrafeBits()
+    {
+        byte[] p = HeadingUpdate.Payload(1, 0, 0x1ABC, 0, stateFlags: 0x80 | 0x10, 100);
+        Assert.Equal(14, p.Length);
+        Assert.Equal(new byte[] { 0x0A, 0xBC }, p[4..6]);   // heading only, no 0x1000
+        Assert.Equal(0x04, p[9]);                             // sitting 0x10 >> 2; strafe right 0x80 dropped
+    }
 }
+

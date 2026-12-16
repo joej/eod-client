@@ -490,6 +490,41 @@ public sealed class ClientSession(DaocConnection connection, ClientVersion? vers
         }
     }
 
+    /// <summary>
+    /// Turning on the spot (0xBA), as retail 1.127 sends it in place of 0xA9 when only the heading changed. The position
+    /// stays; the heading goes into <see cref="World"/>, so the next 0xA9 carries it. It doesn't count as a position
+    /// send: the keep-alive's 0xA9 still goes out every <see cref="PositionInterval"/> (retail did the same).
+    /// </summary>
+    public async Task TurnAsync(ushort heading, byte stateFlags = 0, CancellationToken cancellationToken = default)
+    {
+        if (ForbiddenStateFlags(stateFlags) is { } forged)
+            throw new ArgumentException($"State flags 0x{stateFlags:X2} read as {forged} on the server, which bans for it.", nameof(stateFlags));
+        await _positionLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (State == SessionState.Relocating)
+                return;
+            if (State != SessionState.InWorld || World is not WorldPosition world)
+                throw new InvalidOperationException($"Session is {State}; TurnAsync needs the world.");
+            World = world with { Position = world.Position with { Heading = heading } };
+            if (IsDead)
+                stateFlags = DeadStateFlags;
+            await connection.SendAsync(HeadingUpdate.Code,
+                HeadingUpdate.Payload(connection.SessionId, TargetId, heading, ActionFlags(), stateFlags, HealthByte()),
+                cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _positionLock.Release();
+        }
+    }
+
+    private byte ActionFlags() =>
+        (byte)((TorchLit ? PositionUpdate.Torch : 0) | (SendsTargetInView ? PositionUpdate.TargetInView : 0)
+            | (GroundTargetInView ? PositionUpdate.GroundTargetInView : 0));
+
+    private byte HealthByte() => IsDead ? (byte)0 : (byte)(HealthPercent | (InAttackMode ? 0x80 : 0));
+
     /// <summary>Sends one 0xA9 for the given position at the given speed. Shared by the keep-alive and <see cref="MoveToAsync"/>.</summary>
     private Task SendPositionAsync(WorldPosition world, float speed, CancellationToken cancellationToken,
         float verticalSpeed = 0, bool landed = false, byte stateFlags = 0)
@@ -504,9 +539,8 @@ public sealed class ClientSession(DaocConnection connection, ClientVersion? vers
             PositionUpdate.Payload(p.X, p.Y, p.Z, connection.SessionId, objectId: TargetId, world.Zone.Id,
                 PositionUpdate.Heading(p.Heading, onGround), speed,
                 verticalSpeed, stateFlags,
-                actionFlags: (byte)((TorchLit ? PositionUpdate.Torch : 0) | (SendsTargetInView ? PositionUpdate.TargetInView : 0)
-                    | (GroundTargetInView ? PositionUpdate.GroundTargetInView : 0)),
-                health: IsDead ? (byte)0 : (byte)(HealthPercent | (InAttackMode ? 0x80 : 0)),
+                actionFlags: ActionFlags(),
+                health: HealthByte(),
                 landed: landed),
             cancellationToken);
     }

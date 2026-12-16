@@ -283,7 +283,7 @@ recorded client then reported; live entry placed our character at its database p
 | What | OpenDAoC limit (source) | Our client |
 |---|---|---|
 | 0xA3 PingRequest | disconnect after **150 s** without one, in every state including the character screen (`ClientService.HARD_TIMEOUT`) | every 5 s from the character screen on |
-| 0xA9 PositionUpdate | link death after **5 s** without one while playing (`PlayerMovementComponent.SOFT_LINK_DEATH_THRESHOLD`) | every 2 s in the world standing still, every 0.2 s while moving or turning |
+| 0xA9 PositionUpdate | link death after **5 s** without one while playing (`PlayerMovementComponent.SOFT_LINK_DEATH_THRESHOLD`) | every 2 s in the world standing still, every 0.2 s while moving (turning on the spot: 0xBA instead, below) |
 | Idle kick | to the character screen after 60 min, only if `kick_idle_player_status` is on (off by default) | — |
 | Server silence (client side) | — | in the world, the connection is dropped after **15 s** with nothing received ("Your client has stopped receiving messages from the server.", as the 1.127/1.130 client; whether its timer counts from the last packet received or sent is inferred); the 0x29 replies to 5 s pings keep it fed |
 
@@ -291,6 +291,18 @@ These are the retail 1.127 client's rates, measured against our server: 0xA9 eve
 standing still and every 0.20–0.22 s while moving, turning, jumping or swimming (plus one on each
 change of state); 0xA3 every 5.000 s. The keep-alive sends an 0xA9 only when none has gone out for
 2 s, so it adds nothing while movement updates flow.
+
+**Turning on the spot: C→S 0xBA PlayerHeadingUpdate** (14 bytes). When only the heading changes (standing on the ground,
+same position and state), the retail client sends 0xBA at the 0.2 s tick instead of 0xA9; the 2 s 0xA9 still goes out
+between them (it isn't reset by 0xBA).
+```
+u16 BE session id, u16 BE target, u16 BE heading (0–4095, no ground bit), u8 steed seat (0), u8 action flags (as 0xA9),
+u8 0, u8 state = 0xA9's state flags >> 2 without the strafe bits (dead 0x05, sitting 0x04), u8 health (as 0xA9), 3 × 0
+```
+All 84 0xBA of a recorded retail 1.127 session against our server have this shape. OpenDAoC shifts the state byte back
+left by 2 and checks it as it checks 0xA9's (a forged pair bans). *Verified live 2026-12-16:* one 0xBA alone (`DaocCli
+!heading 1234`) and the server's `/gloc` said Heading:1234 while our 0xA9s still carried 0. Turning while swimming keeps
+0xA9 (ours: the recording has no such turn).
 
 *Verified live:* 2026-11-05, 30 s standing in the world: 0xA9 every 2.00 s, 0xA3 every 5.00 s, every
 ping answered, then a clean quit. Earlier, at the old rates (1 s, 10 s): 330 s in the world with 31/31 pings answered; 180 s at the character screen
