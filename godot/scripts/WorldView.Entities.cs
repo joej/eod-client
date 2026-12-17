@@ -939,7 +939,7 @@ public partial class WorldView
             : [lib.PathJoin("overrides"), tex.PathJoin(scope), tex, lib];
     }
 
-    private static Dictionary<int, float> ReadFigureScales(string path) =>
+    internal static Dictionary<int, float> ReadFigureScales(string path) =>
         ReadFigureTable(path).ToDictionary(kv => kv.Key, kv => kv.Value.Scale);
 
     // The ground under each grounded entity, probed in the physics frame (rays are only reliable there) wherever it now

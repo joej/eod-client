@@ -7,7 +7,8 @@
 //
 //   scene   charscreenalb                       the model, by its library name (no extension)
 //   realm   albion                              albion | midgard | hibernia; repeat for several
-//   camera  full  X Y Z YAW PITCH [FOV]         the whole-figure view; game units, degrees (as tools/shots/*.txt)
+//   camera  full  X Y Z YAW PITCH [FOV]         the whole-figure view; the scene's own space (about a metre a unit, Y up),
+//                                               degrees (yaw 0 looks along -Z, positive turns left; pitch positive looks up)
 //   camera  face  X Y Z YAW PITCH [FOV]         the face close-up
 //   orbit   YAWMIN YAWMAX ZOOMMIN ZOOMMAX        how far the player may turn and zoom the camera (degrees, factors)
 //   figure  X Y Z HEADING [IDLE]                where the character stands, its heading in degrees, its idle clip

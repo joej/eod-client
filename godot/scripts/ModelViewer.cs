@@ -40,6 +40,7 @@ public partial class ModelViewer : Node3D
     public string Model { get; set; } = "";
 
     private Camera3D _camera = null!;
+    private bool _fixedCamera;
     private Node3D _pivot = null!;
     private Label _status = null!;
     private float _yaw = 0.6f;
@@ -268,6 +269,20 @@ public partial class ModelViewer : Node3D
     // Recentre the model on the pivot and set the orbit distance to fit it in view.
     private void FrameBounds(Aabb bounds)
     {
+        // --camera "X,Y,Z,YAW,PITCH[,FOV]": a fixed camera in the model's own space (metres, Y up; yaw degrees, 0 looks
+        // along -Z, positive turns left; pitch positive looks up), with the model left where it is: for placing a
+        // stage's camera in a character-screen scene (docs/stages.md).
+        if (ArgValue("--camera")?.Split(',') is { Length: >= 5 } c)
+        {
+            float F(int i) => float.Parse(c[i], System.Globalization.CultureInfo.InvariantCulture);
+            _fixedCamera = true;
+            _camera.Position = new Vector3(F(0), F(1), F(2));
+            _camera.Rotation = new Vector3(Mathf.DegToRad(F(4)), Mathf.DegToRad(F(3)), 0);
+            if (c.Length > 5)
+                _camera.Fov = F(5);
+            _camera.Near = 0.05f;
+            return;
+        }
         Vector3 centre = bounds.Position + bounds.Size / 2f;
         foreach (Node child in _pivot.GetChildren())
             if (child is Node3D n)
@@ -344,6 +359,8 @@ public partial class ModelViewer : Node3D
 
     private void UpdateCamera()
     {
+        if (_fixedCamera)
+            return;
         var offset = new Vector3(
             _distance * Mathf.Cos(_pitch) * Mathf.Sin(_yaw),
             _distance * Mathf.Sin(_pitch),

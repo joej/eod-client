@@ -1,0 +1,9 @@
+# The character screen's albion scene as the client ships it (pregame/charScreenAlb.npk, converted by make pregame).
+# The scene has no camera or figure mark; it holds an invisible floor pad (eodcollide) at y -4.98 beside the realm
+# banner, x -6.4..-0.6, z -5.5..3.9, where the character stands. Values ours, placed by eye (tools: StageView --shot).
+scene   pregame/charscreenalb
+realm   albion
+camera  full  0.3 -3.85 -0.8  90 -5  50
+camera  face  -2.6 -3.18 -0.8  90 -3  35
+orbit   -50 50 0.7 1.4
+figure  -3.5 -4.98 -0.8  -90  idle

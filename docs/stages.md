@@ -20,8 +20,10 @@ A stage with an error (no scene, a bad number) is skipped and reported.
 
 ## Format
 
-One directive per line; `#` starts a comment. Positions are in game units in the scene's own space, angles in
-degrees (yaw clockwise from north, pitch negative looking down), as in `tools/shots/*.txt`.
+One directive per line; `#` starts a comment. Positions are in the scene model's own space as converted (about a metre
+a unit, Y up), so a model made in Blender uses its own coordinates. Angles are in degrees: yaw and heading 0 look along
+-Z and positive turns left; pitch positive looks up. Place values by eye with
+`godot-mono --path godot --scene scenes/StageView.tscn -- --stage NAME [--camera face] [--model ID] [--shot out.png]`.
 
 | Directive | Meaning |
 |---|---|
@@ -30,7 +32,7 @@ degrees (yaw clockwise from north, pitch negative looking down), as in `tools/sh
 | `camera full X Y Z YAW PITCH [FOV]` | the whole-figure view (default FOV 60) |
 | `camera face X Y Z YAW PITCH [FOV]` | the face close-up, for the face and hair steps |
 | `orbit YAWMIN YAWMAX ZOOMMIN ZOOMMAX` | how far the player may turn and zoom (default -180 180 0.5 1.5) |
-| `figure X Y Z HEADING [IDLE]` | where the character stands, which way it faces, its idle clip |
+| `figure X Y Z HEADING [IDLE]` | where the character stands (its feet), which way it faces, its idle clip |
 | `light NAME R G B ENERGY YAW PITCH` | an extra directional light for this stage only (key, fill, rim ...) |
 | `sound FILE [VOLUME]` | an ambient sound, volume 0–1 |
 | `look none\|manuscript` | a post effect over the whole screen |
@@ -44,9 +46,9 @@ loads on an older one.
 # overrides/stages/tor.stage: a commissioned Albion backdrop
 scene   packs/mine/tor
 realm   albion
-camera  full  0 -420 110  180 -4
-camera  face  0 -90 150   180 0  35
+camera  full  0 1.1 5    0 -4  50
+camera  face  0 1.6 0.9  0  0  35
 orbit   -60 60 0.6 1.4
-figure  0 0 0  0
+figure  0 0 0  180
 light   rim 1 0.9 0.8 0.6 40 -25
 ```

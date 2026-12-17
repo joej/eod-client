@@ -1,0 +1,9 @@
+# The character screen's hibernia scene as the client ships it (pregame/charScreenHib.npk, converted by make pregame).
+# The scene has no camera or figure mark; it holds an invisible floor pad (eodcollide) at y -4.98 beside the realm
+# banner, x -7.2..0.8, z -6.9..3.6, where the character stands. Values ours, placed by eye (tools: StageView --shot).
+scene   pregame/charscreenhib
+realm   hibernia
+camera  full  0.3 -3.85 -0.8  90 -5  50
+camera  face  -2.6 -3.18 -0.8  90 -3  35
+orbit   -50 50 0.7 1.4
+figure  -3.5 -4.98 -0.8  -90  idle
