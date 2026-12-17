@@ -94,6 +94,28 @@ public partial class CharacterScreen
         for (int i = 0; i < _characters.ItemCount; i++)
             GD.Print($"  {_characters.GetItemText(i)}");
 
+        // --create-check NAME: the creation screen, driven as a player would (CreationScreen.RunCheck), creates NAME in
+        // the listed realm, then deletes it again: a live check of the screen and the create, at the character screen.
+        int cc = System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--create-check");
+        if (ok && cc >= 0 && cc + 1 < OS.GetCmdlineUserArgs().Length)
+        {
+            string name = OS.GetCmdlineUserArgs()[cc + 1];
+            OpenCreation();
+            string result = _creation is null ? "no creation screen" : await _creation.RunCheck(name);
+            GD.Print($"[creation] check result: {result} | screen {(_creation is null ? "closed" : "still open")} | status: {_status.Text}");
+            CharacterSummary? made = _listed.FirstOrDefault(c => c.Name == name);
+            ok = made is not null && _creation is null;
+            if (made is not null && _session is not null)
+            {
+                CharacterOverview after = await _session.DeleteCharacterAsync(_listedRealm, made.Slot);
+                ShowCharacters(after, _listedRealm);
+                GD.Print($"[creation] deleted {name}: {(after.Characters.Any(c => c.Name == name) ? "STILL LISTED" : "gone")}");
+            }
+            await Disconnect();
+            QuitCleanly(ok ? 0 : 1);
+            return;
+        }
+
         if (ok && enterSlot is int slot)
         {
             ok = await EnterWorld(slot);

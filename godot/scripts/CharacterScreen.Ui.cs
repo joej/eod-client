@@ -16,6 +16,7 @@ public partial class CharacterScreen
     private void BuildUi()
     {
         var margin = new MarginContainer();
+        _loginUi = margin;
         margin.SetAnchorsPreset(LayoutPreset.FullRect);
         foreach (string side in new[] { "left", "right", "top", "bottom" })
             margin.AddThemeConstantOverride($"margin_{side}", 24);
@@ -94,9 +95,15 @@ public partial class CharacterScreen
         _characters.ItemSelected += index => _enter.Disabled = _session is null || FormChanged();
         _characters.ItemActivated += index => Fire(OnEnterPressed);
         character.AddChild(_characters);
-        _enter = new Button { Text = "Enter world", Disabled = true, SizeFlagsHorizontal = SizeFlags.ShrinkEnd, CustomMinimumSize = new Vector2(140, 0) };
+        _enter = new Button { Text = "Enter world", Disabled = true, CustomMinimumSize = new Vector2(140, 0) };
         _enter.Pressed += () => Fire(OnEnterPressed);
-        character.AddChild(_enter);
+        // Create a character in the listed realm (CreationScreen); open while at the character screen.
+        _create = new Button { Text = "Create...", Disabled = true, CustomMinimumSize = new Vector2(140, 0) };
+        _create.Pressed += OpenCreation;
+        var characterButtons = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ShrinkEnd };
+        characterButtons.AddChild(_create);
+        characterButtons.AddChild(_enter);
+        character.AddChild(characterButtons);
 
         // --- bottom bar ---
         var bar = new HBoxContainer();

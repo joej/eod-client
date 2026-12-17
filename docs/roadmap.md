@@ -672,7 +672,13 @@ handled). Each item below lists the packets it needs; the window rows are in `do
 - **Pets** (Cabalist, Theurgist, Enchanter and more have them early): the pet window and its commands (0x88, 0x8A).
 - **Character creation:** the server's name checks (0xCB → 0xC3 or 0xCC).
   *Built 2026-12-16:* the name check (0xCB → 0xCC: free, not allowed, taken), asked before every create; 0xC3
-  answers a request retail never sends. The creation screen itself isn't built in the Godot client yet.
+  answers a request retail never sends.
+  *Built 2026-12-17:* the creation screen (Create... on the character list), on the realm's own retail scene as a stage
+  (docs/stages.md): race, gender, a class tree (base class over the final classes; what the race can't be greyed), the
+  look with the face camera, 30 stat points at the server's prices, the name; the server's start rule is learned from
+  the class it stores and shown ("Begins as a Mystic; becomes a Bonedancer at level 5"). Created and deleted live
+  through the screen's own controls. Still open: the install's pregame art on the windows, tattoos, the mood slider,
+  the face sliders' names, the start-town step, random names.
 - **Done when:** a new character, created in this client, reaches level 20 against OpenDAoC without the retail client:
   trained, equipped from merchants and loot, a quest or more done, a group joined and a trade made. Live, with every
   tier-P1 row of `docs/packet-coverage.md` handled or explained.

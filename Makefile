@@ -301,12 +301,16 @@ $(ICONS): $(wildcard $(CLIENT)/icons/*.bmp $(CLIENT)/icons/*.BMP $(CLIENT)/Icons
 # --- pregame: the character screen's per-realm scenes (pregame/charScreen{Alb,Mid,Hib}.npk) -------------------
 # Scenery only: the camera, where the figure stands, extra lights and sound come from our stage files (godot/stages).
 PREGAME := $(LIB)/models/pregame/.pregame.done
-PREGAME_SRC := $(wildcard $(CLIENT)/pregame/charScreen*.npk)
+# Also the creation screen's texts (race/class descriptions, realm descriptions), read at run time from the library.
+PREGAME_SRC := $(wildcard $(CLIENT)/pregame/charScreen*.npk) $(CLIENT)/charman/summary.mpk $(CLIENT)/pregame/pregame.mpk
 .PHONY: pregame
 pregame: $(PREGAME)
 $(PREGAME): $(INDEX) $(MODEL_SRC) $(PREGAME_SRC) $(CLI_SRC) $(X)/Cli.Nif.cs | $(TOOL)
 	@mkdir -p $(@D)
 	$(foreach r,alb mid hib,$(MPK) model charscreen$(r).nif --index $(INDEX) --library $(LIB) &&) true
+	@mkdir -p $(LIB)/pregame
+	$(MPK) extract $(CLIENT)/charman/summary.mpk summary.txt --out $(LIB)/pregame
+	$(MPK) extract $(CLIENT)/pregame/pregame.mpk realmdesc.txt --out $(LIB)/pregame
 	@touch $@
 
 # --- every zone ----------------------------------------------------------------------------------------

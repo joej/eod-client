@@ -49,17 +49,7 @@ public partial class StageView : Node3D
             return;
 
         // Standalone: the dev tool.
-        AddChild(new WorldEnvironment
-        {
-            Environment = new Godot.Environment
-            {
-                BackgroundMode = Godot.Environment.BGMode.Color,
-                BackgroundColor = new Color(0.05f, 0.05f, 0.07f),
-                AmbientLightSource = Godot.Environment.AmbientSource.Color,
-                AmbientLightColor = new Color(0.45f, 0.45f, 0.5f),
-            },
-        });
-        AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-45, 35, 0) });
+        AddLighting();
         string library = ResolvePath(Arg("--library") ?? "private/library");
         StageSet stages = LoadStages(library);
         foreach (Stage s in stages.All)
@@ -80,6 +70,23 @@ public partial class StageView : Node3D
         UseCamera(Arg("--camera") ?? "full");
         if (Arg("--shot") is string shot)
             _ = ShotAndQuit(ResolvePath(shot));
+    }
+
+    /// <summary>A plain background, ambient light and sun (the scenes bring no lights; a stage's "light" lines add to
+    /// these). Values ours.</summary>
+    public void AddLighting()
+    {
+        AddChild(new WorldEnvironment
+        {
+            Environment = new Godot.Environment
+            {
+                BackgroundMode = Godot.Environment.BGMode.Color,
+                BackgroundColor = new Color(0.05f, 0.05f, 0.07f),
+                AmbientLightSource = Godot.Environment.AmbientSource.Color,
+                AmbientLightColor = new Color(0.45f, 0.45f, 0.5f),
+            },
+        });
+        AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-45, 35, 0) });
     }
 
     /// <summary>The client's own stages (godot/stages), then the library's, then its overrides: a later one replaces
@@ -172,9 +179,41 @@ public partial class StageView : Node3D
             FigureLook.Gear(figure, options, System.IO.Path.Combine(models, "cata_gear.json"), System.IO.Path.Combine(models, "colours.json"),
                 models, worn, 0xFF, false, false, false, dirs);
         _figure = figure;
+        (_model, _options, _dirs, _worn) = (model, options, dirs, worn);
         _mark.AddChild(figure);
         string clip = ModelViewer.PlayClip(figure, _stage?.Figure?.Idle, null);
         return $"cata_fig{fig3} x{scale:0.###}{applied} {clip}";
+    }
+
+    private ushort _model;
+    private string _options = "";
+    private string[] _dirs = [];
+    private IReadOnlyList<WornItem> _worn = [];
+
+    /// <summary>A new look on the figure already standing (no reload): face, hair, colours and sliders, and the skin
+    /// tone on bare limbs.</summary>
+    public void SetLook(CharacterLook look)
+    {
+        if (_figure is null)
+            return;
+        string models = System.IO.Path.Combine(_library, "models");
+        FigureLook.Apply(_figure, _options, look, _dirs);
+        FigureLook.Dress(_figure, _options, System.IO.Path.Combine(models, "cata_items.json"), System.IO.Path.Combine(models, "cata_models.json"),
+            System.IO.Path.Combine(models, "colours.json"), _model, look, _worn, false, false, _dirs);
+    }
+
+    /// <summary>How many of each look option the standing figure's race offers (its fig3 options file); null without
+    /// a figure. HairColours is per style, from style 1.</summary>
+    public LookChoices? Choices()
+    {
+        if (_figure is null || !System.IO.File.Exists(_options))
+            return null;
+        using var doc = System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(_options));
+        var o = doc.RootElement;
+        var hair = o.GetProperty("hair");
+        return new LookChoices(o.GetProperty("faces").GetArrayLength(), o.GetProperty("eyes").GetArrayLength(),
+            o.GetProperty("skins").GetArrayLength(), hair.GetArrayLength(),
+            [.. hair.EnumerateArray().Select(h => h.GetProperty("colours").GetArrayLength())]);
     }
 
     /// <summary>Turns the character on its mark (degrees, positive left).</summary>
@@ -289,3 +328,6 @@ public partial class StageView : Node3D
         System.IO.Path.IsPathRooted(path) ? path
             : System.IO.Path.GetFullPath(System.IO.Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", path));
 }
+
+/// <summary>The look options a race offers, for the creation screen's steppers.</summary>
+public sealed record LookChoices(int Faces, int Eyes, int Skins, int HairStyles, int[] HairColours);

@@ -4,6 +4,6 @@
 scene   pregame/charscreenhib
 realm   hibernia
 camera  full  0.3 -3.85 -0.8  90 -5  50
-camera  face  -2.6 -3.18 -0.8  90 -3  35
+camera  face  -2.6 -3.18 -0.8  90 -3  45
 orbit   -50 50 0.7 1.4
 figure  -3.5 -4.98 -0.8  -90  idle

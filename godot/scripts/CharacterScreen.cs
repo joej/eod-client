@@ -112,6 +112,13 @@ public partial class CharacterScreen : Control
             EnterOffline(args, o);
             return;
         }
+        // --creation REALM: the creation screen with no server, for checking it (see CreationScreen).
+        int cr = Array.IndexOf(args, "--creation");
+        if (cr >= 0 && cr + 1 < args.Length && Enum.TryParse(args[cr + 1], true, out Realm creationRealm))
+        {
+            OpenCreation(creationRealm, args);
+            return;
+        }
         int i = Array.IndexOf(args, "--autologin");
         if (i >= 0 && args.Length >= i + 3)
         {
@@ -245,6 +252,8 @@ public partial class CharacterScreen : Control
             _characters.AddItem($"{c.Name}    level {c.Level} {c.RaceName} {c.ClassName}, {c.Location}");
         }
         _listedRealm = realm;
+        _overview = overview;
+        _create.Disabled = _session?.State != SessionState.CharacterScreen;
         _realm.Select(_realm.GetItemIndex((int)realm));
         _enter.Disabled = true;
         _status.Text = $"{_account.Text.Trim()}: {overview.Characters.Count} character(s) in {realm}." +
@@ -333,6 +342,8 @@ public partial class CharacterScreen : Control
         Visible = true;
         ClientSettings.ApplyLoginWindow();
         _enter.Disabled = true;
+        _create.Disabled = true;
+        CloseCreation();
         _connect.Disabled = false;
         _status.Text = message;
         GD.Print($"[login] back to login: {message.Replace('\n', ' ')}");

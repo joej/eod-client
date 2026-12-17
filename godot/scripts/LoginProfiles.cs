@@ -23,7 +23,8 @@ public enum AutoStart
 
 public sealed record LoginProfile(
     string Name, string Host, int Port, string Account, AutoStart AutoStart = AutoStart.Off,
-    Realm Realm = Realm.None, string Character = "")
+    Realm Realm = Realm.None, string Character = "",
+    DaocProtocol.Characters.StartRule StartRule = DaocProtocol.Characters.StartRule.Unknown)
 {
     /// <summary>A login's name, shown in the list: "account@host", plus ":port" when not 10300.</summary>
     public static string NameFor(string account, string host, int port) =>
@@ -50,7 +51,9 @@ public static class LoginProfiles
             list.Add(new LoginProfile(
                 section[Prefix.Length..], V("host"), cfg.GetValue(section, "port", 10300).AsInt32(), V("account"),
                 Enum.TryParse(V("auto_start"), out AutoStart a) ? a : AutoStart.Off,
-                Enum.TryParse(V("realm"), out Realm r) ? r : Realm.None, V("character")));
+                Enum.TryParse(V("realm"), out Realm r) ? r : Realm.None, V("character"),
+                // What the server did with the class at the last create (its start rule, learned, not asked).
+                Enum.TryParse(V("start_rule"), out DaocProtocol.Characters.StartRule rule) ? rule : DaocProtocol.Characters.StartRule.Unknown));
         }
         return [.. list.OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase)];
     }
@@ -75,6 +78,7 @@ public static class LoginProfiles
         cfg.SetValue(s, "auto_start", profile.AutoStart.ToString());
         cfg.SetValue(s, "realm", profile.Realm.ToString());
         cfg.SetValue(s, "character", profile.Character);
+        cfg.SetValue(s, "start_rule", profile.StartRule.ToString());
         cfg.SetValue("login", "last_profile", profile.Name);
         cfg.Save(Path);
     }
