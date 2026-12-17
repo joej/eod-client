@@ -119,13 +119,6 @@ public partial class StageView : Node3D
         {
             _scene = scene;
             AddChild(scene);
-            // Collision and climb volumes are never drawn (the pad the character stands on is one); shown, they are
-            // white sheets.
-            foreach (var mi in scene.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
-                if (mi.Name.ToString() is var n && (n.StartsWith(DaocAssets.Nif.GltfExporter.CollisionPrefix, StringComparison.Ordinal)
-                    || n.StartsWith(DaocAssets.Nif.GltfExporter.ClimbPrefix, StringComparison.Ordinal)
-                    || n.StartsWith(DaocAssets.Nif.GltfExporter.WallClimbPrefix, StringComparison.Ordinal)))
-                    mi.Visible = false;
             MaterialAnims.Attach(scene, path);
             int systems = NifParticles.Attach(scene, path, TextureDirs(library));
             foreach (var player in scene.FindChildren("*", "AnimationPlayer", true, false).OfType<AnimationPlayer>())
@@ -208,7 +201,32 @@ public partial class StageView : Node3D
         float toMark = Mathf.Max((_mark.Position - at).Dot(forward), 0.5f);
         _camera.Position = at + forward * toMark * (1 - _zoom);
         _camera.Fov = pose.Fov;
+        _faceAim = name == "face" ? FaceAim(pose) : null;
+        if (_faceAim is { } aim)
+            (_camera.Position, _camera.Rotation) = aim;
     }
+
+    // The face camera follows the character's head: the stage gives its direction (yaw) and its distance from the mark,
+    // the head bone (Bip01 Head, as it stands in its idle) its height, so a Troll and a Lurikeen frame alike. Null
+    // without a figure or a head bone (the stage's own pose is used).
+    private (Vector3 Position, Vector3 Rotation)? _faceAim;
+
+    private (Vector3 Position, Vector3 Rotation)? FaceAim(StagePose pose)
+    {
+        if (_figure?.FindChildren("*", "Skeleton3D", true, false).OfType<Skeleton3D>()
+                .FirstOrDefault(k => k.FindBone(HeadBone) >= 0) is not Skeleton3D skeleton)
+            return null;
+        Vector3 head = skeleton.GlobalTransform * skeleton.GetBoneGlobalPose(skeleton.FindBone(HeadBone)).Origin;
+        head += Vector3.Up * 0.06f;                                   // the bone sits at the neck's top: aim at the eyes
+        var flat = new Vector3(pose.X - _mark.Position.X, 0, pose.Z - _mark.Position.Z);
+        // Bigger races further off, smaller ones nearer, so every face fills the view alike.
+        float distance = flat.Length() * _figure.Scale.X / Mathf.Max(_zoom, 0.1f);
+        Vector3 at = head + flat.Normalized() * distance + Vector3.Up * distance * Mathf.Tan(Mathf.DegToRad(-pose.Pitch));
+        var basis = Basis.LookingAt(head - at, Vector3.Up);
+        return (at, basis.GetEuler());
+    }
+
+    private const string HeadBone = "Bip01 Head";
 
     public override void _UnhandledInput(InputEvent e)
     {
@@ -235,6 +253,13 @@ public partial class StageView : Node3D
 
     public override void _Process(double delta)
     {
+        // The head moves a little in the idle and when the character is turned: the face camera follows it, eased.
+        if (_view == "face" && _stage?.Camera("face") is StagePose face && FaceAim(face) is { } aim)
+        {
+            float t = 1 - Mathf.Exp(-(float)delta * 6f);
+            _camera.Position = _camera.Position.Lerp(aim.Position, t);
+            _camera.Basis = _camera.Basis.Slerp(Basis.FromEuler(aim.Rotation), t);
+        }
         MaterialAnims.Update(GetTree());
         NifParticles.UpdateTimelines(GetTree());
     }

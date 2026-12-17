@@ -361,6 +361,10 @@ public static class GltfExporter
     /// otherwise a plain wall; on a keep piece solid only while the server marks the piece climbable.</summary>
     public const string WallClimbPrefix = CollisionPrefix + "sclimb_";
 
+    /// <summary>Whether a converted node is a collision or climb volume: never drawn, by any loader (a white sheet if it
+    /// were). Godot keeps the name as written; a node that copies of it were numbered from ("eodcollide_wall2") counts.</summary>
+    public static bool IsVolume(string nodeName) => nodeName.StartsWith(CollisionPrefix, StringComparison.Ordinal);
+
     private static string VolumePrefix(NifMesh m) =>
         m.Climb == NifMesh.WallClimb ? WallClimbPrefix : m.Climb == NifMesh.PlainClimb ? ClimbPrefix : CollisionPrefix;
 

@@ -93,4 +93,14 @@ public sealed class StageTests
             Directory.Delete(dir, true);
         }
     }
+
+    [Theory]
+    [InlineData("eodcollide_Editable Mesh", true)]      // the stage's floor pad
+    [InlineData("eodcollide_climb_ladder01", true)]
+    [InlineData("eodcollide_sclimb_wall", true)]
+    [InlineData("terrain", false)]
+    [InlineData("collide", false)]
+    [InlineData("Body1:0", false)]
+    public void CollisionAndClimbVolumesAreRecognisedByName(string node, bool volume) =>
+        Assert.Equal(volume, DaocAssets.Nif.GltfExporter.IsVolume(node));
 }

@@ -154,13 +154,6 @@ public partial class CatalogRenderer : Node
                 return why;
             if (dress is not null && dress.StartsWith("skin=", StringComparison.Ordinal))
                 Reskin(model, dress[5..], dirs);
-            // Collision and climb volumes (the converter's eodcollide_/climb nodes) are walls the world walks into, never
-            // drawn: here they would cover the model with a white box.
-            foreach (var mi in model.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
-                if (mi.Name.ToString() is var n && (n.StartsWith(DaocAssets.Nif.GltfExporter.CollisionPrefix, StringComparison.Ordinal)
-                    || n.StartsWith(DaocAssets.Nif.GltfExporter.ClimbPrefix, StringComparison.Ordinal)
-                    || n.StartsWith(DaocAssets.Nif.GltfExporter.WallClimbPrefix, StringComparison.Ordinal)))
-                    mi.Visible = false;
             TransparentGlows(model);
             // Shown as the world shows it: a figure file holds the parts it was converted with, in its idle pose.
             ModelViewer.PlayClip(model, "idle", "0.5");

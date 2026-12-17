@@ -38,6 +38,11 @@ public static class ModelTexturing
             return null;
         }
         TagLayers(state);
+        // Collision and climb volumes are never drawn, whatever loads the model (zone, keep, figure, gear, effect, stage):
+        // shown, they are flat white sheets. WorldView.MakeSolid makes walls of them, and draws them only with --show-walls.
+        foreach (var mi in scene.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
+            if (DaocAssets.Nif.GltfExporter.IsVolume(mi.Name.ToString()))
+                mi.Visible = false;
         _loading = path.GetFile();
         textured = Apply(scene, textureDirs);
         _loading = null;
