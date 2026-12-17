@@ -14,6 +14,7 @@
 #   make zones              every outdoor zone, capital city and dungeon, plus private/zones/summary.md
 #                           and the figures (make figures: every model id, classic and Catacombs)
 #                           and the region loading screens (make loading), maps (make maps) and sounds (make sounds)
+#                           and the character screen's realm scenes (make pregame)
 #   make check-zones        ... and fail if any zone check has errors
 #   make clean-library      delete everything converted into the library (redone on demand); needed before
 #                           converting from another install
@@ -297,12 +298,23 @@ $(ICONS): $(wildcard $(CLIENT)/icons/*.bmp $(CLIENT)/icons/*.BMP $(CLIENT)/Icons
 	$(MPK) icons $(CLIENT) --out $(@D)
 	@touch $@
 
+# --- pregame: the character screen's per-realm scenes (pregame/charScreen{Alb,Mid,Hib}.npk) -------------------
+# Scenery only: the camera, where the figure stands, extra lights and sound come from our stage files (godot/stages).
+PREGAME := $(LIB)/models/pregame/.pregame.done
+PREGAME_SRC := $(wildcard $(CLIENT)/pregame/charScreen*.npk)
+.PHONY: pregame
+pregame: $(PREGAME)
+$(PREGAME): $(INDEX) $(MODEL_SRC) $(PREGAME_SRC) $(CLI_SRC) $(X)/Cli.Nif.cs | $(TOOL)
+	@mkdir -p $(@D)
+	$(foreach r,alb mid hib,$(MPK) model charscreen$(r).nif --index $(INDEX) --library $(LIB) &&) true
+	@touch $@
+
 # --- every zone ----------------------------------------------------------------------------------------
 .PHONY: dungeons
 dungeons: $(foreach z,$(DUNGEONS),zone$(z))
 
 .PHONY: zones check-zones
-zones: $(foreach z,$(ZONES) $(CITIES) $(DUNGEONS),zone$(z)) $(ZONEDIR)/summary.md $(FIGURES) $(SPEFFECTS) $(OBJECTS) $(STRIDES) $(KEEPS) $(LOADING) $(MAPS) $(ICONS) $(SOUNDS) $(TREES)
+zones: $(foreach z,$(ZONES) $(CITIES) $(DUNGEONS),zone$(z)) $(ZONEDIR)/summary.md $(FIGURES) $(SPEFFECTS) $(OBJECTS) $(STRIDES) $(KEEPS) $(LOADING) $(MAPS) $(ICONS) $(SOUNDS) $(TREES) $(PREGAME)
 
 $(ZONEDIR)/summary.md: $(foreach z,$(ZONES) $(CITIES) $(DUNGEONS),$(ZONEDIR)/zone$(z)/zonecheck.md)
 	@{ echo "# Zone check, every converted zone (outdoor, cities and dungeons)"; echo; \
