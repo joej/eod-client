@@ -34,6 +34,7 @@
 // Exit codes: 0 login granted, 2 login denied, 1 any other failure.
 
 using System.Net.Sockets;
+using DaocProtocol.Characters;
 using DaocProtocol.Net;
 using DaocProtocol.Packets;
 using DaocProtocol.Session;
@@ -156,37 +157,32 @@ try
     }
     else if (createName is not null)
     {
-        NameCheckResult nameCheck = await session.CheckNameAsync(createName);
-        if (nameCheck != NameCheckResult.Free)
-        {
-            Console.WriteLine($"name {createName}: {nameCheck}; nothing created");
-            return 2;
-        }
         if (realm is Realm.None)
             throw new ArgumentException("--create needs a realm: --realm albion|midgard|hibernia.");
-        int slot = Enumerable.Range(0, CharacterOverview.SlotsPerRealm)
-            .Except(overview.Characters.Select(c => c.Slot))
-            .DefaultIfEmpty(-1).First();
-        if (slot < 0)
-            throw new ArgumentException($"No free slot in {realm}.");
-        // Briton and Celt bases are 60 each (OpenDAoC GlobalConstants); +10 STR, DEX and CON spend exactly the 30 bonus
-        // points. Albion: Briton (race 1, model 32) Armsman (2); Hibernia: Celt (race 9, model 302) Hero (44). Both are
-        // stored as their base class (StartAsBaseClass). Midgard: Norseman (race 5, model 503; STR 70, DEX 50, CON 70,
-        // QUI 50, the rest 60) Warrior (22), stored as Viking.
-        var character = realm switch
+        int slot = CharacterDraft.FreeSlot(overview) ?? throw new ArgumentException($"No free slot in {realm}.");
+        // +10 STR, DEX and CON on the race's starting stats spend exactly the 30 points. Albion: Briton (race 1)
+        // Armsman (2); Midgard: Norseman (5) Warrior (22); Hibernia: Celt (9) Hero (44). With start_as_base_class (OpenDAoC's
+        // default) they are stored as Fighter, Viking and Guardian.
+        // --class N: another class id (eCharacterClass; e.g. 9 Infiltrator, 23 Shadowblade, 49 Nightshade) on the same race.
+        (byte race, byte defaultClass) = realm switch { Realm.Albion => ((byte)1, (byte)2), Realm.Midgard => ((byte)5, (byte)22), _ => ((byte)9, (byte)44) };
+        CharacterStats start = CharacterRules.Race(race)!.Base;
+        var draft = new CharacterDraft { Realm = realm, Race = race, ClassId = (byte)(Int("--class") ?? defaultClass), Name = createName } with
         {
-            Realm.Albion => new NewCharacter(createName, Realm.Albion, slot, ClassId: 2, Race: 1, Female: false, Model: 32,
-                new CharacterStats(70, 70, 70, 60, 60, 60, 60, 60)),
-            Realm.Midgard => new NewCharacter(createName, Realm.Midgard, slot, ClassId: 22, Race: 5, Female: false, Model: 503,
-                new CharacterStats(80, 60, 80, 50, 60, 60, 60, 60)),
-            _ => new NewCharacter(createName, Realm.Hibernia, slot, ClassId: 44, Race: 9, Female: false, Model: 302,
-                new CharacterStats(70, 70, 70, 60, 60, 60, 60, 60)),
+            Stats = start with { Strength = (byte)(start.Strength + 10), Dexterity = (byte)(start.Dexterity + 10), Constitution = (byte)(start.Constitution + 10) },
         };
-        // --class N: another class id (eCharacterClass; e.g. 9 Infiltrator, 23 Shadowblade, 49 Nightshade) on the same race,
-        // stats and model; the server refuses a class the race can't be.
-        if (Int("--class") is int classId)
-            character = character with { ClassId = (byte)classId };
-        Print(realm, await session.CreateCharacterAsync(character));
+        if (draft.Problems() is { Count: > 0 } problems)
+            throw new ArgumentException(string.Join(" ", problems));
+        // Asks whether the name is free first, as the retail client does, and stops (exit 2) unless it is.
+        CreateOutcome outcome = await CharacterCreation.SubmitAsync(session, draft.ToNewCharacter(slot));
+        if (outcome.Name != NameCheckResult.Free)
+        {
+            Console.WriteLine($"name {createName}: {outcome.Name}; nothing created");
+            return 2;
+        }
+        Print(realm, outcome.Overview!);
+        Console.WriteLine(outcome.Created is null
+            ? "create refused by the server (not in the list afterwards)"
+            : $"created: start rule {outcome.Rule}{(outcome.Notice is null ? "" : ": " + outcome.Notice)}");
     }
     else if (deleteSlot is int slot)
     {

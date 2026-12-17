@@ -8,6 +8,8 @@
 
   <ItemGroup>
     <EmbeddedResource Include="World\zones.tsv" LogicalName="DaocProtocol.World.zones.tsv" />
+    <EmbeddedResource Include="Characters\races.tsv" LogicalName="DaocProtocol.Characters.races.tsv" />
+    <EmbeddedResource Include="Characters\classes.tsv" LogicalName="DaocProtocol.Characters.classes.tsv" />
   </ItemGroup>
 
 </Project>
