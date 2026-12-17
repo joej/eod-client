@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The Settings window's Keyboard tab, after retail's Configure Keyboard: the preset (retail's RPG, MMO, FPS, and the
-// 2001 classic layout), then each action with its key. Click a key and press the new one; Backspace leaves the action
+// 2001 classic layout) and the keyboard's size (a smaller one moves or drops the keys it lacks: KeyBindings.Keyboards),
+// then each action with its key. Click a key and press the new one; Backspace leaves the action
 // without a key, Esc keeps it. The player's keys are saved over the preset (KeyBindings, ClientSettings "keys").
 
 using Godot;
@@ -10,7 +11,8 @@ namespace EodClient;
 
 public partial class KeyboardPanel : VBoxContainer
 {
-    private OptionButton _preset = null!;
+    private OptionButton _preset = null!, _size = null!;
+    private Label _sizeNote = null!;
     private readonly System.Collections.Generic.Dictionary<ControlAction, Button> _keys = new();
     private ControlAction? _waiting;   // the action whose new key the next key press sets
 
@@ -40,6 +42,27 @@ public partial class KeyboardPanel : VBoxContainer
         };
         top.AddChild(reset);
         AddChild(top);
+
+        var sizeRow = new HBoxContainer();
+        sizeRow.AddThemeConstantOverride("separation", 12);
+        sizeRow.AddChild(new Label { Text = "Keyboard" });
+        _size = new OptionButton { CustomMinimumSize = new Vector2(240, 0) };
+        foreach (string size in KeyBindings.Keyboards)
+            _size.AddItem(KeyBindings.KeyboardLabel(size));
+        _size.Selected = System.Array.IndexOf(KeyBindings.Keyboards, KeyBindings.Keyboard);
+        _size.ItemSelected += i =>
+        {
+            KeyBindings.Keyboard = KeyBindings.Keyboards[i];
+            Refresh();
+        };
+        sizeRow.AddChild(_size);
+        AddChild(sizeRow);
+        _sizeNote = new Label
+        {
+            AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(420, 0),
+            Modulate = new Color(1, 1, 1, 0.75f),
+        };
+        AddChild(_sizeNote);
 
         var grid = new GridContainer { Columns = 2 };
         grid.AddThemeConstantOverride("h_separation", 12);
@@ -102,6 +125,8 @@ public partial class KeyboardPanel : VBoxContainer
 
     private void Refresh()
     {
+        string[] changes = [.. KeyBindings.Changes(KeyBindings.Preset, KeyBindings.Keyboard)];
+        _sizeNote.Text = changes.Length == 0 ? "" : "For this keyboard: " + string.Join("; ", changes) + ".";
         foreach ((ControlAction action, Button button) in _keys)
         {
             Key[] keys = KeyBindings.KeysFor(action);

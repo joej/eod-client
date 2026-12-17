@@ -104,6 +104,20 @@ public partial class CharacterScreen : Control
         int st = Array.IndexOf(args, "--settings");
         if (st >= 0)
             CallDeferred(MethodName.OpenSettings, st + 1 < args.Length && int.TryParse(args[st + 1], out int tab) ? tab : 0);
+        // --keys-check: every key layout on every keyboard size, checked (KeyBindings.Check), then quit; exit 1 on a problem.
+        if (Array.IndexOf(args, "--keys-check") >= 0)
+        {
+            foreach (string preset in KeyBindings.Presets)
+                foreach (string size in KeyBindings.Keyboards)
+                    foreach (string change in KeyBindings.Changes(preset, size))
+                        GD.Print($"[keys] {preset}/{size}: {change}");
+            List<string> problems = KeyBindings.Check();
+            foreach (string problem in problems)
+                GD.PrintErr($"[keys] PROBLEM {problem}");
+            GD.Print($"[keys] {problems.Count} problem(s)");
+            GetTree().Quit(problems.Count == 0 ? 0 : 1);
+            return;
+        }
         // --offline X Y Z [REGION]: the world view at that position with no server (no login, no
         // entities, nothing sent). For checking converted assets (with --shots) any time.
         int o = Array.IndexOf(args, "--offline");

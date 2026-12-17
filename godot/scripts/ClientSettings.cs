@@ -264,6 +264,13 @@ public static class ClientSettings
         set => SaveIn("controls", "preset", value);
     }
 
+    /// <summary>The keyboard's size (KeyBindings.Keyboards): "full" (the default), "tkl", "75", "65" or "60".</summary>
+    public static string KeyboardSize
+    {
+        get => Load().GetValue("controls", "keyboard", "full").AsString();
+        set => SaveIn("controls", "keyboard", value);
+    }
+
     /// <summary>
     /// A character's camera home (retail's panels file [Camera]): distance and height in game units, the orbit angle
     /// and tilt in degrees (positive tilt = above, looking down). /setcamera saves it, /resetcamera sets it to retail's

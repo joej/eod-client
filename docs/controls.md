@@ -111,6 +111,25 @@ Every preset's default keys are retail's (2026-11-13; docs/ui-windows.md "Keys")
 auto-run NumLock / T or NumLock / Y (forward or back stops it), attack mode backtick / X / C, torch T / Shift+Y /
 Shift+Y, reset camera Num 5 / Z / X, hide the interface Alt+Z, and the arrows (and keypad 4/6) turn in MMO and FPS;
 the classic layout takes RPG's. Keys with modifiers need exactly those modifiers; movement keys ignore them.
+
+**Keyboard size** (ours; retail's presets assume a full keyboard). Settings → Keyboard also asks for the keyboard: full
+size, tenkeyless (no number pad, no Num Lock), 75 % (also no Scroll Lock, Pause, Print Screen, Insert), 65 % (also no
+F keys, Home, End) or 60 % (also no arrows, Page Up/Down, Delete). A key the keyboard lacks comes off its action
+(an Fn layer may still give it, but no default should need one), and in RPG and the classic layout a few actions get
+a key RPG leaves free:
+
+| Action | Full | Smaller keyboard |
+|---|---|---|
+| Auto-run | Num Lock | Y (FPS's auto-run key) |
+| Reset camera | Num 5 | Home (tenkeyless, 75 %), \ (65 %, 60 %) |
+| Ground target | F5 | Shift+G (65 %, 60 %) |
+| Nearest loot / Target object | F7 / F8 | H / Shift+H (MMO's keys; 65 %, 60 %) |
+| Consider, group members 1-8 | F6, F1-F4, Shift+F1-F4 | no key (65 %, 60 %), as MMO and FPS have them |
+
+MMO and FPS lose only their second binds (Num Lock, keypad 4/6), and on 60 % the arrow turn keys (the mouse turns);
+the classic layout's arrow movement goes on 60 % too (its mouse buttons still walk). The Keyboard tab lists what the
+chosen size changes. `godot-mono --headless --path godot -- --keys-check` checks every preset on every size: no key
+the size lacks, no key on two actions (exit 1 otherwise).
 Backing up and strafing at 85 of 191 (scaled with the server's speed), backward sent negative; left-drag pans the camera round the character, a click
 inspects, right-drag turns and re-aligns; mouse wheel zoom, 50 units a notch, and
 first person past 50 (your body and name hidden; zooming out comes back at 50); a camera home per character, as retail's: `/setcamera` saves the

@@ -5,6 +5,8 @@
 // and the 2001 manual's classic layout (arrows, right/left mouse button forward/back), which takes RPG's other keys.
 // A key may carry modifiers (Godot's KeyModifierMask bits, e.g. Shift+Y): movement keys are held and ignore them,
 // the others need exactly their modifiers (retail's rule).
+// The keyboard's size (full, TKL, 75 %, 65 %, 60 %) takes the preset's keys that size lacks off their actions, and gives
+// a few of those actions a substitute (ours, not retail's: retail's presets assume a full keyboard).
 
 using System.Collections.Generic;
 using System.Linq;
@@ -110,7 +112,122 @@ public static class KeyBindings
         set => ClientSettings.Controls = _preset = value;
     }
 
-    private static Dictionary<ControlAction, (Key[] Keys, MouseButton[] Buttons)> Table => Tables[Preset];
+    private static Dictionary<ControlAction, (Key[] Keys, MouseButton[] Buttons)> Table => Adapted(Preset, Keyboard);
+
+    // --- keyboard sizes ---
+
+    /// <summary>Keyboard sizes, largest first: full, tenkeyless (no number pad), 75 %, 65 %, 60 %.</summary>
+    public static readonly string[] Keyboards = ["full", "tkl", "75", "65", "60"];
+
+    public static string KeyboardLabel(string size) => size switch
+    {
+        "tkl" => "Tenkeyless (no number pad)", "75" => "75 %", "65" => "65 % (no F keys)", "60" => "60 % (no F keys or arrows)",
+        _ => "Full size",
+    };
+
+    private static string? _keyboard;
+
+    /// <summary>The keyboard's size (read from the settings once; setting it saves it). Unknown is full size.</summary>
+    public static string Keyboard
+    {
+        get => _keyboard ??= System.Array.IndexOf(Keyboards, ClientSettings.KeyboardSize) >= 0 ? ClientSettings.KeyboardSize : "full";
+        set => ClientSettings.KeyboardSize = _keyboard = value;
+    }
+
+    private static readonly Key[] NumberPad =
+    [
+        Key.Numlock, Key.Kp0, Key.Kp1, Key.Kp2, Key.Kp3, Key.Kp4, Key.Kp5, Key.Kp6, Key.Kp7, Key.Kp8, Key.Kp9,
+        Key.KpAdd, Key.KpSubtract, Key.KpMultiply, Key.KpDivide, Key.KpPeriod, Key.KpEnter,
+    ];
+
+    // What each size has no key for (without its Fn layer), counted from the full layout down. A compact board's Fn
+    // layer may still give some of these (often the F keys on the number row), but a default shouldn't need it.
+    private static HashSet<Key> Missing(string size)
+    {
+        int rank = System.Array.IndexOf(Keyboards, size);
+        var missing = new HashSet<Key>();
+        if (rank >= 1)
+            missing.UnionWith(NumberPad);
+        if (rank >= 2)
+            missing.UnionWith([Key.Scrolllock, Key.Pause, Key.Print, Key.Insert]);
+        if (rank >= 3)
+            missing.UnionWith([Key.F1, Key.F2, Key.F3, Key.F4, Key.F5, Key.F6, Key.F7, Key.F8, Key.F9, Key.F10, Key.F11,
+                Key.F12, Key.Home, Key.End]);
+        if (rank >= 4)
+            missing.UnionWith([Key.Up, Key.Down, Key.Left, Key.Right, Key.Pageup, Key.Pagedown, Key.Delete]);
+        return missing;
+    }
+
+    private static bool IsMissing(Key k, HashSet<Key> missing) => missing.Contains(k & (Key)KeyModifierMask.CodeMask);
+
+    // Substitutes (ours) for an action whose preset keys are all missing, the first one the keyboard has. Only RPG (and
+    // the classic layout, which takes RPG's keys) needs them: its autorun, camera reset and target keys sit on the
+    // number pad and the F row. The keys are ones RPG leaves free: Y is FPS's autorun, H and Shift+H MMO's loot and
+    // object keys, Home the classic layout's second camera reset. Consider and the group keys get none, as MMO and FPS
+    // leave them unbound.
+    private static readonly Dictionary<ControlAction, Key[]> RpgSubstitutes = new()
+    {
+        [ControlAction.AutoRun] = [Key.Y],
+        [ControlAction.ResetCamera] = [Key.Home, Key.Backslash],
+        [ControlAction.GroundTarget] = [Shift(Key.G)],
+        [ControlAction.NearestLoot] = [Key.H],
+        [ControlAction.TargetObject] = [Shift(Key.H)],
+    };
+
+    private static readonly Dictionary<(string, string), Dictionary<ControlAction, (Key[] Keys, MouseButton[] Buttons)>> AdaptedTables = [];
+
+    // The preset as this keyboard has it: missing keys dropped, substitutes where nothing is left.
+    private static Dictionary<ControlAction, (Key[] Keys, MouseButton[] Buttons)> Adapted(string preset, string size)
+    {
+        if (AdaptedTables.TryGetValue((preset, size), out var cached))
+            return cached;
+        HashSet<Key> missing = Missing(size);
+        var table = new Dictionary<ControlAction, (Key[] Keys, MouseButton[] Buttons)>();
+        foreach ((ControlAction action, (Key[] keys, MouseButton[] buttons)) in Tables[preset])
+        {
+            Key[] kept = [.. keys.Where(k => !IsMissing(k, missing))];
+            if (kept.Length == 0 && keys.Length > 0 && preset is "rpg" or "classic"
+                && RpgSubstitutes.TryGetValue(action, out Key[]? subs) && subs.FirstOrDefault(k => !IsMissing(k, missing)) is var sub
+                && sub != Key.None)
+                kept = [sub];
+            table[action] = (kept, buttons);
+        }
+        return AdaptedTables[(preset, size)] = table;
+    }
+
+    /// <summary>Every preset on every keyboard size: a key the size lacks, or one key on two actions. Empty = fine.
+    /// Run headless with --keys-check.</summary>
+    public static List<string> Check()
+    {
+        var problems = new List<string>();
+        foreach (string preset in Presets)
+            foreach (string size in Keyboards)
+            {
+                HashSet<Key> missing = Missing(size);
+                var seen = new Dictionary<Key, ControlAction>();
+                foreach ((ControlAction action, (Key[] keys, _)) in Adapted(preset, size))
+                    foreach (Key k in keys)
+                    {
+                        if (IsMissing(k, missing))
+                            problems.Add($"{preset}/{size}: {action} on {OS.GetKeycodeString(k)}, which this keyboard lacks");
+                        if (seen.TryGetValue(k, out ControlAction other))
+                            problems.Add($"{preset}/{size}: {OS.GetKeycodeString(k)} on both {other} and {action}");
+                        seen[k] = action;
+                    }
+            }
+        return problems;
+    }
+
+    /// <summary>What a size changes in a preset, one line per action: for the Keyboard tab and --keys-check.</summary>
+    public static IEnumerable<string> Changes(string preset, string size)
+    {
+        var full = Tables[preset];
+        foreach ((ControlAction action, (Key[] keys, _)) in Adapted(preset, size))
+            if (!keys.SequenceEqual(full[action].Keys))
+                yield return $"{Label(action)}: {Names(full[action].Keys)} → {(keys.Length == 0 ? "no key" : Names(keys))}";
+    }
+
+    private static string Names(Key[] keys) => string.Join(", ", keys.Select(OS.GetKeycodeString));
 
     // The player's own keys per action (ClientSettings "keys"), over the preset: retail's rule (user.dat first, the
     // preset only for actions left unbound). An empty array is "no key".
