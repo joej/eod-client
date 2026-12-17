@@ -418,6 +418,10 @@ public partial class WorldView
             inst.Rotation = new Vector3(0, Mathf.Pi, 0);   // as a figure: entities face -Z
             inst.SetMeta("glb", objectGlb);
             node.AddChild(inst);
+            // A boat's or siege weapon's own clips (objects.csv's idle / move / load / fire, WorldObjects.Clips): it plays them
+            // as a figure does (AnimateVehicle, OnSiegeAnimation).
+            if (inst.FindChildren("*", "AnimationPlayer", true, false).FirstOrDefault() is AnimationPlayer own && own.HasAnimation("idle"))
+                anim = own;
         }
         else if (model != 0 && ((look is not null ? Figure(model, catacombs: true) : null) ?? Figure(model)) is { } figure)
         {
@@ -1139,7 +1143,13 @@ public partial class WorldView
     {
         AnimationPlayer player = e.Player!;
         if (_seconds < e.HoldUntil && (!e.Moved || e.HoldMoving))
-            return;   // landing, a swing or a hit reaction
+            return;   // landing, a swing or a hit reaction (a siege weapon's load or fire)
+        if (e.ObjectModel != 0)
+        {
+            // A boat or siege weapon: its move clip while it moves (oars, wheels), else its idle (a one-frame pose).
+            PlayClip(e, e.Moved && player.HasAnimation("move") ? "move" : "idle");
+            return;
+        }
         string Has(params string[] clips) => clips.FirstOrDefault(c => player.HasAnimation(c)) ?? clips[^1];
         if (e.Riding is { } riding)
         {

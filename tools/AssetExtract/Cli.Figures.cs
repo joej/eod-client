@@ -488,10 +488,41 @@ internal static partial class Cli
         var index = AssetIndex.Load(indexPath);
         var library = new AssetLibrary(index, libDir).Scoped("items", ItemFolders);
         Dictionary<int, DaocAssets.Figures.ObjectModel> models;
+        Dictionary<int, Dictionary<string, string>> clipFiles;
         using (MpkArchive mpk = MpkArchive.Open(gamedata))
         {
             string Text(string name) => System.Text.Encoding.Latin1.GetString(mpk.Extract(name));
             models = DaocAssets.Figures.WorldObjects.Parse(Text("objects.csv"), Text("items.csv"));
+            clipFiles = DaocAssets.Figures.WorldObjects.Clips(Text("objects.csv"), Text("animnifs.csv"));
+        }
+        // A boat's or siege weapon's clips (anims/<name>.kfa, bones named by figures/animnode.dat), per model file: the
+        // first objects.csv row naming the file gives them (the three rams share one set).
+        string install = Path.GetDirectoryName(Path.GetFullPath(gamedata))!;
+        string animNode = Path.Combine(install, "figures", "animnode.dat");
+        string[] boneNames = File.Exists(animNode)
+            ? DaocAssets.InstallFiles.ReadAllLines(animNode, System.Text.Encoding.Latin1).Select(l => l.Trim()).ToArray() : [];
+        var animFiles = Directory.Exists(Path.Combine(install, "anims"))
+            ? Directory.EnumerateFiles(Path.Combine(install, "anims")).GroupBy(f => Path.GetFileName(f), StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase)
+            : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var nifClips = new Dictionary<string, Dictionary<string, KfaClip>>(StringComparer.OrdinalIgnoreCase);
+        int clipsRead = 0;
+        foreach ((int model, Dictionary<string, string> set) in clipFiles.OrderBy(kv => kv.Key))
+        {
+            if (!models.TryGetValue(model, out var m) || nifClips.ContainsKey(m.Model) || boneNames.Length == 0)
+                continue;
+            var clips = new Dictionary<string, KfaClip>();
+            foreach ((string clip, string kfa) in set)
+                try
+                {
+                    if (animFiles.TryGetValue(kfa, out string? path))
+                        clips[clip] = KfaClip.Read(DaocAssets.InstallFiles.ReadAllBytes(path), boneNames);
+                    else
+                        Console.Error.WriteLine($"  {m.Model} {clip}: {kfa} not in the install's anims folder");
+                }
+                catch (NifFormatException e) { Console.Error.WriteLine($"  {m.Model} {clip} ({kfa}): {e.Message}"); }
+            nifClips[m.Model] = clips;
+            clipsRead += clips.Count;
         }
         string modelsDir = Path.Combine(libDir, "models");
         Directory.CreateDirectory(modelsDir);
@@ -501,7 +532,7 @@ internal static partial class Cli
         {
             // Converted again: make runs this step only when the converter or the tables changed, and a glb kept from an
             // earlier run would carry the old converter's output (the full audit found 304 such object models).
-            ModelResult r = library.GetModel(nif, reconvert: true);
+            ModelResult r = library.GetModel(nif, reconvert: true, nifClips.GetValueOrDefault(nif));
             stems[nif] = r.GlbPath is null ? null : ModelStem(modelsDir, r.GlbPath);
             if (r.Origin == AssetOrigin.Missing) absent++;
             else if (r.GlbPath is null) { failed++; Console.Error.WriteLine($"  {nif}: {r.Error}"); }
@@ -516,7 +547,7 @@ internal static partial class Cli
             }
         File.WriteAllText(Path.Combine(modelsDir, "objects.csv"), table.ToString());
         Console.WriteLine($"objects: {placed} of {models.Count} object models drawable, {models.Values.Count(m => m.Solid)} solid ({stems.Count} model files: " +
-            $"{absent} not in the install, {failed} failed)");
+            $"{absent} not in the install, {failed} failed); {clipsRead} clips on {nifClips.Count} animated models");
         return 0;
     }
 

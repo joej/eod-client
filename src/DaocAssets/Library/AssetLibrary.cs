@@ -217,18 +217,20 @@ public sealed class AssetLibrary
     /// </summary>
     /// <remarks>With <paramref name="reconvert"/> the cached glb and textures are ignored and converted
     /// again (the Makefile asks for this when the converter changed).</remarks>
-    public ModelResult GetModel(string nifName, bool reconvert = false)
+    /// <remarks><paramref name="clips"/>: .kfa clips to write into the glb beside its own animation (an object model's
+    /// idle / move / load / fire, WorldObjects.Clips).</remarks>
+    public ModelResult GetModel(string nifName, bool reconvert = false, IReadOnlyDictionary<string, KfaClip>? clips = null)
     {
         if (_modelProxy is not null)
         {
             var rest = (AssetLibrary)MemberwiseClone();
             rest._modelProxy = null;   // one substitution, not chained
-            return rest.GetModel(_modelProxy.Apply(nifName), reconvert);
+            return rest.GetModel(_modelProxy.Apply(nifName), reconvert, clips);
         }
         if (_proxy is not null && !_proxied)
             return GetProxiedModel(nifName, reconvert);
         if (ForModel(nifName) is { } own && !ReferenceEquals(own, this))
-            return own.GetModel(nifName, reconvert);
+            return own.GetModel(nifName, reconvert, clips);
         string stem = Path.GetFileNameWithoutExtension(BareName(nifName));
         string glbName = stem + ".glb";
 
@@ -283,7 +285,7 @@ public sealed class AssetLibrary
                 WriteAtomically(animPath, tmp => File.WriteAllText(tmp, NifMaterialAnimJson.ToJson(model)));
             else if (File.Exists(animPath))
                 File.Delete(animPath);
-            WriteAtomically(glbPath, tmp => GltfExporter.SaveGlb(model, tmp));
+            WriteAtomically(glbPath, tmp => GltfExporter.SaveGlb(model, tmp, clips));
             return new ModelResult(glbPath, AssetOrigin.Converted);
         }
         catch (NifFormatException e)

@@ -11,8 +11,8 @@
 //   (no ammunition), its three lines "For more damage, swing your / ram when the timer bar / reaches full.".
 // S→C 0xF5 opens it when you take control (interact with the weapon) and refreshes it on every change; its close form
 // hides it. Ours: its default place, the list's look, when the ram text shows (inferred: no ammunition and "ram" in the name),
-// the ✕ hiding the window without letting go of the weapon. Not built: the weapon turning and the shot's flight for
-// others (0xE3 is read for the timer only), siege effects (work list A2).
+// the ✕ hiding the window without letting go of the weapon. 0xE3 load and fire play the weapon's own clips for anyone
+// who receives it. Not built: the weapon turning toward the shot and the shot's flight, siege effects (work list A2).
 
 using DaocProtocol.Packets;
 using Godot;
@@ -93,12 +93,34 @@ public partial class WorldView
         ShowSiege(p);
     }
 
-    // S→C 0xE3: for the weapon we control, the action's time restarts the timer bar.
+    // S→C 0xE3: for the weapon we control, the action's time restarts the timer bar. For any weapon (everyone who receives
+    // it sees it, as retail), its own clips (objects.csv Siege Load / Siege Fire): action 2 (OpenDAoC's arming; retail's
+    // animation state 2) plays the load clip, the arm drawn back over the arming time (a catapult's is 300 frames at
+    // 30 fps: OpenDAoC's 10 s arming; a ram's 5 s), and action 4 (fire; state 3) the fire clip. Inferred: retail's states
+    // 2 and 3 are those two columns. Action 3 (load) is the loading effect only, no clip.
     private void OnSiegeAnimation(SiegeAnimation a)
     {
         GD.Print($"[siege] anim #{a.WeaponId}: {a.Action} {a.Milliseconds} ms, target #{a.TargetId} at ({a.X}, {a.Y}, {a.Z}), effect {a.Effect}");
         if (_siege is SiegeWindow s && a.WeaponId == s.WeaponId && a.Action != SiegeAction.None && a.Milliseconds > 0)
             StartSiegeTimer(a.Milliseconds / 1000.0);
+        string? clip = a.Action switch { SiegeAction.Arming => "load", SiegeAction.Fire => "fire", _ => null };
+        if (clip is not null && a.WeaponId <= ushort.MaxValue && _entities.TryGetValue((ushort)a.WeaponId, out Entity? weapon))
+            PlaySiegeClip(weapon, clip);
+    }
+
+    // A weapon's load or fire clip from its start, once (clamped: it holds its last frame), then its idle again.
+    private void PlaySiegeClip(Entity weapon, string clip)
+    {
+        if (weapon.Player is not AnimationPlayer player || !player.HasAnimation(clip))
+            return;
+        SetLoop(player.GetAnimation(clip), Animation.LoopModeEnum.None);
+        player.SpeedScale = 1;
+        player.Play(clip, customBlend: 0.1);
+        player.Seek(0, true);
+        weapon.Clip = clip;
+        weapon.HoldUntil = _seconds + player.GetAnimation(clip).Length;
+        weapon.HoldMoving = false;
+        GD.Print($"[siege] plays {clip} ({player.GetAnimation(clip).Length:0.0} s)");
     }
 
     private void StartSiegeTimer(double seconds) => (_siegeTimerStart, _siegeTimerEnd) = (_seconds, _seconds + seconds);

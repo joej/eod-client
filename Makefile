@@ -227,7 +227,9 @@ $(CREATURES): $(INDEX) $(MODEL_SRC) $(wildcard $(A)/Figures/*.cs) $(CLI_SRC) $(X
 OBJECTS := $(LIB)/models/objects.csv
 .PHONY: objects
 objects: $(OBJECTS)
-$(OBJECTS): $(INDEX) $(MODEL_SRC) $(A)/Figures/WorldObjects.cs $(CLI_SRC) $(X)/Cli.Figures.cs | $(TOOL)
+$(OBJECTS): $(INDEX) $(MODEL_SRC) $(A)/Figures/WorldObjects.cs $(A)/Nif/KfaClip.cs $(CLI_SRC) $(X)/Cli.Figures.cs \
+    $(wildcard $(CLIENT)/anims/seige_*.kfa $(CLIENT)/anims/siege_*.kfa $(CLIENT)/anims/Boat_*.kfa $(CLIENT)/anims/PS*.kfa) \
+    $(CLIENT)/figures/animnode.dat | $(TOOL)
 	@mkdir -p $(@D)
 	$(MPK) objects --gamedata $(CLIENT)/gamedata.mpk --index $(INDEX) --library $(LIB)
 

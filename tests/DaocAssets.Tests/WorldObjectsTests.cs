@@ -53,4 +53,30 @@ public sealed class WorldObjectsTests
         Assert.Equal(new ObjectModel("sword01", false), table[3408]);
         Assert.Equal(2, table.Count);
     }
+    [Fact]
+    public void AnObjectsClipsComeFromItsFourAnimationColumnsThroughAnimnifs()
+    {
+        // Columns 53 / 54 / 59 / 60: idle, move, load, fire (the Ranged Catapult's row, 2598); 0 and blank are none, an
+        // id animnifs.csv lacks is left out.
+        string row(int model, string idle, string move, string load, string fire)
+        {
+            var c = new string[61];
+            (c[0], c[1], c[2], c[53], c[54], c[59], c[60]) = (model.ToString(System.Globalization.CultureInfo.InvariantCulture), "x", "1", idle, move, load, fire);
+            return string.Join(',', c.Select(x => x ?? ""));
+        }
+        string objects = "Information\nID,name\n" + row(2598, "2405", "2407", "2406", "2404") + "\n" + row(1614, "2121", "2120", "", "") +
+            "\n" + row(1, "0", "", "", "") + "\n" + row(2, "7777", "", "", "") + "\n";
+        string animnifs = "Anim,,\nNIFS,name,NIF Name\n2404,Ranged Cata Fire,seige_cat_ranged_Fire.kfa,30\n" +
+            "2405,Ranged Cata Idle,seige_cat_ranged_idle.kfa\n2406,Ranged Cata Load,seige_cat_ranged_load.kfa\n" +
+            "2407,Ranged Cata Walk,seige_cat_ranged_walk.kfa\n2120,Cog run,cog_run.kfa\n2121,Cog idle,cog_idle.kfa\n";
+        var clips = WorldObjects.Clips(objects, animnifs);
+        Assert.Equal(new Dictionary<string, string>
+        {
+            ["idle"] = "seige_cat_ranged_idle.kfa", ["move"] = "seige_cat_ranged_walk.kfa",
+            ["load"] = "seige_cat_ranged_load.kfa", ["fire"] = "seige_cat_ranged_Fire.kfa",
+        }, clips[2598]);
+        Assert.Equal(["idle", "move"], clips[1614].Keys.Order().ToArray());
+        Assert.False(clips.ContainsKey(1));
+        Assert.False(clips.ContainsKey(2));
+    }
 }
