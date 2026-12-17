@@ -94,14 +94,16 @@ public partial class CharacterScreen
         for (int i = 0; i < _characters.ItemCount; i++)
             GD.Print($"  {_characters.GetItemText(i)}");
 
-        // --create-check NAME: the creation screen, driven as a player would (CreationScreen.RunCheck), creates NAME in
+        // --create-check NAME (or random): the creation screen, driven as a player would (CreationScreen.RunCheck), creates NAME in
         // the listed realm, then deletes it again: a live check of the screen and the create, at the character screen.
         int cc = System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--create-check");
         if (ok && cc >= 0 && cc + 1 < OS.GetCmdlineUserArgs().Length)
         {
-            string name = OS.GetCmdlineUserArgs()[cc + 1];
+            string name = OS.GetCmdlineUserArgs()[cc + 1];   // "random": the screen's Random button names it
             OpenCreation();
-            string result = _creation is null ? "no creation screen" : await _creation.RunCheck(name);
+            CreationScreen? screen = _creation;
+            string result = screen is null ? "no creation screen" : await screen.RunCheck(name);
+            name = screen?.Draft.Name ?? name;
             GD.Print($"[creation] check result: {result} | screen {(_creation is null ? "closed" : "still open")} | status: {_status.Text}");
             CharacterSummary? made = _listed.FirstOrDefault(c => c.Name == name);
             ok = made is not null && _creation is null;

@@ -302,7 +302,13 @@ $(ICONS): $(wildcard $(CLIENT)/icons/*.bmp $(CLIENT)/icons/*.BMP $(CLIENT)/Icons
 # Scenery only: the camera, where the figure stands, extra lights and sound come from our stage files (godot/stages).
 PREGAME := $(LIB)/models/pregame/.pregame.done
 # Also the creation screen's texts (race/class descriptions, realm descriptions), read at run time from the library.
-PREGAME_SRC := $(wildcard $(CLIENT)/pregame/charScreen*.npk) $(CLIENT)/charman/summary.mpk $(CLIENT)/pregame/pregame.mpk
+# The pregame windows' own layouts and art (pregame/*.xml, pregame*.mpk) go to pregame/ui; random names from names.dat.
+PREGAME_UI := asset.xml styles.xml uimain.xml character_creation.xml character_customize.xml character_customize_basic.xml \
+  character_customize_stats.xml \
+  character_location.xml
+PREGAME_SRC := $(wildcard $(CLIENT)/pregame/charScreen*.npk) $(CLIENT)/charman/summary.mpk $(CLIENT)/pregame/pregame.mpk \
+  $(CLIENT)/pregame/pregame002.mpk $(CLIENT)/charman/names.dat $(CLIENT)/charman/startlocs.mpk \
+  $(addprefix $(CLIENT)/pregame/,$(PREGAME_UI))
 .PHONY: pregame
 pregame: $(PREGAME)
 $(PREGAME): $(INDEX) $(MODEL_SRC) $(PREGAME_SRC) $(CLI_SRC) $(X)/Cli.Nif.cs | $(TOOL)
@@ -311,6 +317,12 @@ $(PREGAME): $(INDEX) $(MODEL_SRC) $(PREGAME_SRC) $(CLI_SRC) $(X)/Cli.Nif.cs | $(
 	@mkdir -p $(LIB)/pregame
 	$(MPK) extract $(CLIENT)/charman/summary.mpk summary.txt --out $(LIB)/pregame
 	$(MPK) extract $(CLIENT)/pregame/pregame.mpk realmdesc.txt --out $(LIB)/pregame
+	$(MPK) extract $(CLIENT)/charman/startlocs.mpk startlocs.txt --out $(LIB)/pregame
+	cp $(CLIENT)/charman/names.dat $(LIB)/pregame/names.dat
+	@mkdir -p $(LIB)/pregame/ui
+	$(MPK) extract $(CLIENT)/pregame/pregame.mpk --out $(LIB)/pregame/ui
+	$(MPK) extract $(CLIENT)/pregame/pregame002.mpk --out $(LIB)/pregame/ui
+	cp $(addprefix $(CLIENT)/pregame/,$(PREGAME_UI)) $(LIB)/pregame/ui/
 	@touch $@
 
 # --- every zone ----------------------------------------------------------------------------------------

@@ -34,7 +34,8 @@ public partial class StageView : Node3D
     private string _view = "full";
     private float _turn;           // degrees the player has turned the character from the stage's heading
     private float _zoom = 1f;      // the stage camera's distance to the mark, as a factor
-    private bool _dragging;
+    private bool _dragging, _zoomDragging;
+    private float _lift;           // metres the camera is raised (or lowered) by the Up/Down buttons
 
     public Stage? Stage => _stage;
     public string View => _view;
@@ -148,6 +149,7 @@ public partial class StageView : Node3D
         _mark.Position = new Vector3(mark.X, mark.Y, mark.Z);
         _turn = 0;
         _zoom = 1;
+        _lift = 0;
         ApplyTurn();
         UseCamera(_view);
         return result;
@@ -226,6 +228,32 @@ public partial class StageView : Node3D
     private void ApplyTurn() =>
         _mark.RotationDegrees = new Vector3(0, (_stage?.Figure?.Heading ?? 0) + _turn, 0);
 
+    /// <summary>Zooms by a factor (above 1 nearer) within the stage's orbit limits.</summary>
+    public void Zoom(float factor)
+    {
+        if (_stage is null)
+            return;
+        StageOrbit o = _stage.Orbit;
+        _zoom = Mathf.Clamp(_zoom * factor, 1 / o.ZoomMax, 1 / o.ZoomMin);
+        UseCamera(_view);
+    }
+
+    /// <summary>Raises (positive) or lowers the camera, up to half a metre either way (ours: the creation screen's
+    /// Up and Down buttons; how far retail's go is unknown).</summary>
+    public void Lift(float metres)
+    {
+        _lift = Mathf.Clamp(_lift + metres, -0.5f, 0.5f);
+        UseCamera(_view);
+    }
+
+    /// <summary>The stage's own view again: character facing its mark's heading, no zoom, no lift.</summary>
+    public void ResetView()
+    {
+        (_turn, _zoom, _lift) = (0, 1, 0);
+        ApplyTurn();
+        UseCamera(_view);
+    }
+
     /// <summary>Moves to one of the stage's cameras ("full", "face"); the zoom factor slides it along its view line
     /// within the stage's orbit limits.</summary>
     public void UseCamera(string name)
@@ -238,7 +266,7 @@ public partial class StageView : Node3D
         // Zoom moves along the view line, about the point the camera looks at nearest the mark.
         Vector3 forward = -_camera.Transform.Basis.Z;
         float toMark = Mathf.Max((_mark.Position - at).Dot(forward), 0.5f);
-        _camera.Position = at + forward * toMark * (1 - _zoom);
+        _camera.Position = at + forward * toMark * (1 - _zoom) + Vector3.Up * _lift;
         _camera.Fov = pose.Fov;
         _faceAim = name == "face" ? FaceAim(pose) : null;
         if (_faceAim is { } aim)
@@ -261,6 +289,7 @@ public partial class StageView : Node3D
         // Bigger races further off, smaller ones nearer, so every face fills the view alike.
         float distance = flat.Length() * _figure.Scale.X / Mathf.Max(_zoom, 0.1f);
         Vector3 at = head + flat.Normalized() * distance + Vector3.Up * distance * Mathf.Tan(Mathf.DegToRad(-pose.Pitch));
+        at += Vector3.Up * _lift;
         var basis = Basis.LookingAt(head - at, Vector3.Up);
         return (at, basis.GetEuler());
     }
@@ -276,13 +305,18 @@ public partial class StageView : Node3D
             case InputEventMouseButton { ButtonIndex: MouseButton.Left } b:
                 _dragging = b.Pressed;
                 break;
+            // Retail's hints: left click and drag to rotate, right click and drag to zoom; the wheel zooms too (ours).
+            case InputEventMouseButton { ButtonIndex: MouseButton.Right } r:
+                _zoomDragging = r.Pressed;
+                break;
             case InputEventMouseMotion m when _dragging:
                 Turn(m.Relative.X * 0.5f);
                 break;
+            case InputEventMouseMotion m when _zoomDragging:
+                Zoom(Mathf.Pow(1.01f, -m.Relative.Y));
+                break;
             case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown } w:
-                StageOrbit o = _stage.Orbit;
-                _zoom = Mathf.Clamp(_zoom * (w.ButtonIndex == MouseButton.WheelUp ? 1.1f : 1 / 1.1f), 1 / o.ZoomMax, 1 / o.ZoomMin);
-                UseCamera(_view);
+                Zoom(w.ButtonIndex == MouseButton.WheelUp ? 1.1f : 1 / 1.1f);
                 break;
             case InputEventKey { Pressed: true, Keycode: Key.F } when Arg("--stage") is not null:
                 UseCamera(_view == "face" ? "full" : "face");

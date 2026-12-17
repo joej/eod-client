@@ -1,24 +1,30 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The character creation screen (roadmap M13): the realm's stage (StageView, docs/stages.md) behind, with the character
-// as it is being made standing on it, and the creation windows over it on a 1024 x 768 canvas scaled to the window, at
-// the positions of the install's pregame layouts:
+// as it is being made standing on it, and the install's own creation windows over it on a 1024 x 768 canvas scaled to
+// the window, built from its pregame layouts and art (RetailUi; make pregame copies them into the library):
 //   - race, gender, class and name (pregame/character_creation.xml): descriptions on the left (the realm's, from
-//     realmdesc.txt, and the race and class's, from charman/summary.txt; make pregame copies both into the library),
-//     the choices on the right. The class list is a tree, base class over the final classes it leads to; a class the
-//     race can't be is greyed (ours: retail lists only what the race may take).
-//   - the look (character_customize.xml): face, the four face sliders, skin, eyes, hair style and colour, size; the
-//     camera goes to the stage's face view.
-//   - the stats (character_customize_stats.xml, a 440 x 260 dialog): 30 points on the race's starting stats, at the
-//     server's prices (CharacterRules).
+//     realmdesc.txt, and the race and class's, from charman/summary.txt), the choices on the right; Random fills in a
+//     name from charman/names.dat (CreationNames). The class list is a tree, base class over the final classes it leads
+//     to, in place of retail's sixteen class buttons; a class the race can't be is greyed (ours: retail lists only
+//     what the race may take).
+//   - the look (character_customize.xml's positions: pregame/uimain.xml includes character_customize_basic.xml instead,
+//     which has only the camera buttons and step buttons, so retail likely draws the rows itself): face, the four face
+//     sliders, skin, eyes, hair style and colour, size, with
+//     the camera at the stage's face view and retail's camera buttons; Random and Default; a lock beside each row keeps
+//     it from Random. The colour palettes are steppers for now (RetailUi: which palette strip is whose isn't known).
+//   - the stats (character_customize_stats.xml, a 440 x 260 dialog, opened by the Adjust Attributes button of
+//     character_customize_basic.xml): 30 points on the race's starting stats, at the server's prices (CharacterRules).
 // Everything chosen is a CharacterDraft (DaocProtocol, no Godot): what still stops the create is its Problems(), and the
-// create itself is the owner's (CharacterScreen.Create) through Submit. Drawn with Godot's own controls, not yet the
-// install's pregame art (ours). Not yet: tattoos, the mood slider, the start-town step, random names.
+// create itself is the owner's (CharacterScreen.Create) through Submit. Not yet: tattoos, the mood slider, the face
+// sliders' names (fig3descriptions), the start-town step (character_location.xml; Continue creates for now), the
+// stats dialog's Optimize (ours: Done in its place).
 //
 // Dev check without a server: godot-mono --path godot -- --creation albion [--creation-step race|look|stats]
 //     [--creation-race ID] [--creation-female] [--shot out.png]
 
 using DaocAssets.Library;
+using DaocAssets.Ui;
 using DaocProtocol.Characters;
 using DaocProtocol.Packets;
 using Godot;
@@ -38,31 +44,39 @@ public partial class CreationScreen : Control
     private readonly StartRule _rule;
     private CharacterDraft _draft;
     private readonly CreationText _summary, _realms;
+    private readonly CreationNames _names;
+    private readonly RetailUi _ui;
+    private readonly Random _rng = new();
     private StageView _stage = null!;
-    private Control _canvas = null!, _racePage = null!, _lookPage = null!;
-    private PanelContainer _statsDialog = null!;
+    private Control _canvas = null!, _racePage = null!, _lookPage = null!, _statsDialog = null!;
     private Label _status = null!;
-    private RichTextLabel _realmText = null!, _classText = null!, _statsClassText = null!;
-    private Label _realmTitle = null!, _classTitle = null!;
+    private RichTextLabel? _realmText, _classText, _statsClassText;
+    private Label? _realmTitle, _classTitle, _statsClassTitle;
     private LineEdit _name = null!;
     private readonly List<Button> _raceButtons = [];
-    private Button _male = null!, _female = null!;
+    private Button? _male, _female;
     private Tree _classes = null!;
     private readonly List<Action> _refreshLook = [];
-    private readonly Label[] _statValues = new Label[8];
-    private Label _points = null!;
+    private readonly List<(string Key, Action Roll)> _randomise = [];
+    private readonly Dictionary<string, Button> _locks = [];
+    private readonly Label?[] _statValues = new Label?[8];
+    private Label? _points;
     private bool _busy;
 
-    private static readonly string[] StatNames =
-        ["Strength", "Dexterity", "Constitution", "Quickness", "Intelligence", "Piety", "Empathy", "Charisma"];
+    // The stats dialog's rows top to bottom (Strength, Constitution, Dexterity, ...) as indices into the packet order
+    // CharacterRules uses (Strength, Dexterity, Constitution, Quickness, Intelligence, Piety, Empathy, Charisma).
+    private static readonly int[] StatRows = [0, 2, 1, 3, 4, 5, 6, 7];
 
     public CreationScreen(string library, Realm realm, StartRule rule)
     {
         _library = library;
         _rule = rule;
         _draft = new CharacterDraft { Realm = realm };
-        _summary = CreationText.Load(System.IO.Path.Combine(library, "pregame", "summary.txt"), titled: true);
-        _realms = CreationText.Load(System.IO.Path.Combine(library, "pregame", "realmdesc.txt"), titled: false);
+        string pregame = System.IO.Path.Combine(library, "pregame");
+        _summary = CreationText.Load(System.IO.Path.Combine(pregame, "summary.txt"), titled: true);
+        _realms = CreationText.Load(System.IO.Path.Combine(pregame, "realmdesc.txt"), titled: false);
+        _names = CreationNames.Load(System.IO.Path.Combine(pregame, "names.dat"));
+        _ui = new RetailUi(System.IO.Path.Combine(pregame, "ui"));
         if (CharacterRules.Races(realm).FirstOrDefault() is { } first)
             _draft = _draft.WithRace(first.Id);
     }
@@ -90,13 +104,24 @@ public partial class CreationScreen : Control
 
         _canvas = new Control { Size = new Vector2(CanvasWidth, CanvasHeight), MouseFilter = MouseFilterEnum.Ignore };
         AddChild(_canvas);
-        _racePage = Page();
-        _lookPage = Page();
-        BuildRacePage();
-        BuildLookPage();
+        _racePage = Page(_canvas);
+        _lookPage = Page(_canvas);
+        if (!_ui.Ready || _ui.Window("character_creation") is not { } race || _ui.Window("character_customize") is not { } look)
+        {
+            _status = Lbl(_canvas, "The creation screen's layouts aren't in the library: run make pregame.", 112, 360, 800, 20);
+            _status.HorizontalAlignment = HorizontalAlignment.Center;
+            Button back = _ui.MakeButton("button_pregame_medium", "Back");
+            back.Position = new Vector2(461, 400);
+            back.Pressed += () => Cancelled?.Invoke();
+            _canvas.AddChild(back);
+            return;
+        }
+        BuildRacePage(race);
+        BuildLookPage(look);
         BuildStatsDialog();
-        _status = Lbl(_canvas, "", 230, 662, 564, 16);
+        _status = Lbl(_canvas, "", 260, 640, 500, 18);
         _status.HorizontalAlignment = HorizontalAlignment.Center;
+        _status.AddThemeColorOverride("font_color", Color.Color8(255, 200, 69));
         _status.AddThemeColorOverride("font_outline_color", Colors.Black);
         _status.AddThemeConstantOverride("outline_size", 4);
         ShowStep("race");
@@ -115,64 +140,98 @@ public partial class CreationScreen : Control
     /// dialog over it).</summary>
     public void ShowStep(string step)
     {
+        if (_statsDialog is null)
+            return;
         _racePage.Visible = step == "race";
         _lookPage.Visible = step is "look" or "stats";
         _statsDialog.Visible = step == "stats";
-        _stage.UseCamera(step == "look" ? "face" : "full");
+        _stage.UseCamera(step == "race" ? "full" : "face");
         if (step == "stats")
             RefreshStats();
     }
 
     // --- race, gender, class, name (character_creation.xml) ---
 
-    private void BuildRacePage()
+    private void BuildRacePage(UiWindow layout)
     {
-        Backdrop(_racePage, 10, 75, 240, 625);
-        Backdrop(_racePage, 780, 75, 236, 625);
-        Lbl(_racePage, "Descriptions", 30, 85, 180, 16);
-        _realmTitle = Lbl(_racePage, "", 30, 115, 180, 16);
-        _realmText = TextArea(_racePage, 20, 134, 220, 280);
-        _classTitle = Lbl(_racePage, "Class", 30, 415, 180, 16);
-        _classText = TextArea(_racePage, 20, 434, 220, 260);
+        RetailWindow w = _ui.Build(layout, _racePage);
+        // The upper description: the realm (ours: retail's race_desc label); the lower: the race and class.
+        _realmTitle = w.ByAdapter<Label>("race_desc_label_text");
+        _classTitle = w.ByAdapter<Label>("class_desc_label_text");
+        _realmText = w.Get<RichTextLabel>("1054");
+        _classText = w.Get<RichTextLabel>("1055");
+        if (w.ByAdapter<Label>("class_label_text") is { } classLabel)
+            classLabel.Text = "Class";
 
-        Lbl(_racePage, "Name", 808, 85, 180, 16);
-        _name = new LineEdit { Position = new Vector2(790, 110), Size = new Vector2(212, 28), MaxLength = 20, PlaceholderText = "A name" };
+        _name = w.Get<LineEdit>("1051") ?? new LineEdit();
+        _name.PlaceholderText = "Name";
         _name.TextChanged += text => _draft = _draft with { Name = text.Trim() };
-        _racePage.AddChild(_name);
+        if (w.Get<Button>("1013") is { } random)
+            random.Pressed += RandomName;
 
-        Lbl(_racePage, "Race", 808, 161, 180, 16);
         var races = new ButtonGroup();
         IReadOnlyList<RaceInfo> list = CharacterRules.Races(_draft.Realm);
-        for (int i = 0; i < list.Count && i < 6; i++)
+        for (int i = 0; i <= 6; i++)
         {
+            if (w.Get<Button>(Id(1014 + i)) is not { } b)
+                continue;
+            // Six race buttons; the seventh is the Minotaur's (OpenDAoC can't make one: no starting stats).
+            if (i >= list.Count || i == 6)
+            {
+                b.Visible = false;
+                continue;
+            }
             RaceInfo race = list[i];
-            Button b = Btn(_racePage, race.Name, i % 2 == 0 ? 795 : 901, 185 + 25 * (i / 2), 102, 22, () =>
+            b.Text = race.Name;
+            b.ToggleMode = true;
+            b.ButtonGroup = races;
+            b.SetMeta("race", race.Id);
+            b.Pressed += () =>
             {
                 _draft = _draft.WithRace(race.Id) with { Look = CharacterLook.CreatorDefault };
                 if (!race.AllowsGender(_draft.Female))
                     _draft = _draft with { Female = race.OnlyFemale == true };
                 RaceChanged();
-            });
-            b.ToggleMode = true;
-            b.ButtonGroup = races;
-            b.SetMeta("race", race.Id);
+            };
             _raceButtons.Add(b);
         }
 
-        Lbl(_racePage, "Gender", 808, 283, 180, 16);
         var genders = new ButtonGroup();
-        _male = Btn(_racePage, "Male", 795, 307, 102, 22, () => GenderChanged(false));
-        _female = Btn(_racePage, "Female", 901, 307, 102, 22, () => GenderChanged(true));
-        foreach (Button b in new[] { _male, _female })
+        _male = w.Get<Button>("1090");
+        _female = w.Get<Button>("1091");
+        foreach ((Button? b, bool female) in new[] { (_male, false), (_female, true) })
+        {
+            if (b is null)
+                continue;
             (b.ToggleMode, b.ButtonGroup) = (true, genders);
+            b.Pressed += () => GenderChanged(female);
+        }
 
-        Lbl(_racePage, "Class", 808, 352, 180, 16);
+        // The class tree in the class buttons' place (they're hidden).
+        for (int id = 1021; id <= 1036; id++)
+            if (w.Get<Button>(Id(id)) is { } b)
+                b.Visible = false;
         _classes = new Tree { Position = new Vector2(790, 372), Size = new Vector2(216, 280), HideRoot = true };
+        StyleTree(_classes);
         _classes.ItemSelected += ClassChosen;
         _racePage.AddChild(_classes);
 
-        Btn(_racePage, "Back", 70, 712, 110, 30, () => Cancelled?.Invoke());
-        Btn(_racePage, "Customize", 896, 712, 110, 30, () => ShowStep("look"));
+        // Retail's step buttons along the bottom, each with its caption under it. Realm goes back to the character
+        // list, where the realm is chosen (ours: retail has a realm step).
+        Wire(w, () => Cancelled?.Invoke(), "1002", "1067");
+        Wire(w, () => Cancelled?.Invoke(), "1053", "1066");
+        Wire(w, () => ShowStep("look"), "1003", "1068");
+    }
+
+    private void RandomName()
+    {
+        if (_names.Random(_draft.Race, _rng) is not string name)
+        {
+            _status.Text = "No names for this race (make pregame copies names.dat).";
+            return;
+        }
+        _name.Text = name;
+        _draft = _draft with { Name = name };
     }
 
     private void GenderChanged(bool female)
@@ -190,34 +249,41 @@ public partial class CreationScreen : Control
     // A new race or gender: the figure, the class tree and the descriptions follow.
     private void RaceChanged()
     {
-        if (CharacterRules.Race(_draft.Race) is not { } race)
+        if (CharacterRules.Race(_draft.Race) is not { } race || _statsDialog is null)
             return;
         if (_draft.ClassId != 0 && !CharacterRules.CanBe(_draft.ClassId, _draft.Race, _draft.Female))
             _draft = _draft with { ClassId = 0 };
         foreach (Button b in _raceButtons)
             b.SetPressedNoSignal(b.GetMeta("race").AsInt32() == _draft.Race);
         UpdateGenderButtons();
-        _realmTitle.Text = _draft.Realm.ToString();
-        _realmText.Text = _realms.Body(_draft.Realm.ToString().ToUpperInvariant()) ?? "";
+        if (_realmTitle is not null)
+            _realmTitle.Text = _draft.Realm.ToString();
+        if (_realmText is not null)
+            _realmText.Text = _realms.Body(_draft.Realm.ToString().ToUpperInvariant()) ?? "";
         GD.Print($"[creation] figure: {_stage.SetFigure(race.Model(_draft.Female), _draft.Look)}");
         BuildClassTree();
         UpdateClassText();
-        foreach (Action refresh in _refreshLook)
-            refresh();
+        RefreshLook();
         _status.Text = "";
     }
 
     private void UpdateGenderButtons()
     {
-        _male.SetPressedNoSignal(!_draft.Female);
-        _female.SetPressedNoSignal(_draft.Female);
         RaceInfo? race = CharacterRules.Race(_draft.Race);
-        _male.Disabled = race is not null && !race.AllowsGender(false);
-        _female.Disabled = race is not null && !race.AllowsGender(true);
+        if (_male is not null)
+        {
+            _male.SetPressedNoSignal(!_draft.Female);
+            _male.Disabled = race is not null && !race.AllowsGender(false);
+        }
+        if (_female is not null)
+        {
+            _female.SetPressedNoSignal(_draft.Female);
+            _female.Disabled = race is not null && !race.AllowsGender(true);
+        }
     }
 
     // Base classes over their final classes (C2); a final class the race and gender can't be is greyed and can't be
-    // picked. The chosen class's base is highlighted, the path it takes.
+    // picked. The chosen class's base turns gold, the path it takes.
     private void BuildClassTree()
     {
         _classes.Clear();
@@ -227,7 +293,6 @@ public partial class CreationScreen : Control
             TreeItem b = _classes.CreateItem(root);
             b.SetText(0, branch.Base.DisplayName(_draft.Female));
             b.SetSelectable(0, false);
-            b.SetCustomColor(0, new Color(0.95f, 0.8f, 0.45f));
             b.SetMeta("class", branch.Base.Id);
             foreach (ClassInfo final in branch.Finals)
             {
@@ -236,8 +301,7 @@ public partial class CreationScreen : Control
                 f.SetMeta("class", final.Id);
                 bool allowed = CharacterRules.CanBe(final.Id, _draft.Race, _draft.Female);
                 f.SetSelectable(0, allowed);
-                if (!allowed)
-                    f.SetCustomColor(0, new Color(0.5f, 0.5f, 0.5f));
+                f.SetCustomColor(0, allowed ? Color.Color8(192, 192, 192) : Color.Color8(100, 100, 100));
                 if (final.Id == _draft.ClassId)
                     f.Select(0);
             }
@@ -267,10 +331,7 @@ public partial class CreationScreen : Control
         foreach (TreeItem b in root.GetChildren())
         {
             bool onPath = b.GetMeta("class").AsInt32() == baseId && baseId != 0;
-            if (onPath)
-                b.SetCustomBgColor(0, new Color(0.45f, 0.35f, 0.1f, 0.6f));
-            else
-                b.ClearCustomBgColor(0);
+            b.SetCustomColor(0, onPath ? Color.Color8(255, 192, 0) : Color.Color8(225, 225, 225));
         }
     }
 
@@ -279,52 +340,101 @@ public partial class CreationScreen : Control
         ClassInfo? chosen = CharacterRules.Class(_draft.ClassId);
         byte baseId = chosen is null ? (byte)0 : chosen.IsBase ? chosen.Id : chosen.BaseId;
         RaceInfo? race = CharacterRules.Race(_draft.Race);
-        _classTitle.Text = chosen is null ? "Class" : $"{race?.DisplayName(_draft.Female)} {chosen.DisplayName(_draft.Female)}";
+        string title = chosen is null ? "Class" : $"{race?.DisplayName(_draft.Female)} {chosen.DisplayName(_draft.Female)}";
         string text = CreationText.SummaryKey(_draft.Race, baseId) is string key && _summary.Body(key) is string body
             ? body
             : chosen is null ? "Choose a class." : "";
-        _classText.Text = text;
-        if (_statsClassText is not null)
-            _statsClassText.Text = text;
+        foreach (Label? l in new[] { _classTitle, _statsClassTitle })
+            if (l is not null)
+                l.Text = title;
+        foreach (RichTextLabel? t in new[] { _classText, _statsClassText })
+            if (t is not null)
+                t.Text = text;
     }
 
     // --- the look (character_customize.xml) ---
 
-    private void BuildLookPage()
+    private void BuildLookPage(UiWindow layout)
     {
-        Backdrop(_lookPage, 750, 75, 266, 580);
-        Lbl(_lookPage, "Facial Features", 763, 83, 240, 16);
-        Stepper("Face", 123, () => _draft.Look.Face, c => c.Faces,
+        RetailWindow w = _ui.Build(layout, _lookPage);
+        // Rows, as the layout has them: an arrow either side of a value label, or a slider; a lock at the right edge.
+        Stepper(w, "face", "1089", "1090", "face_text", "1050", () => _draft.Look.Face, c => c.Faces,
             (l, v) => l with { FaceType = (byte)(v << 4 | l.FaceType & 0x0F) });
         for (int k = 0; k < 4; k++)
-            FaceSlider(k, 163 + 40 * k);
-        Stepper("Skin", 320, () => _draft.Look.SkinTone, c => c.Skins,
-            (l, v) => l with { EyeColor = (byte)(l.EyeColor & 0xF0 | v) });
-        Stepper("Eyes", 358, () => _draft.Look.EyeColour, c => c.Eyes,
-            (l, v) => l with { EyeColor = (byte)(v << 4 | l.EyeColor & 0x0F) });
+            FaceSlider(w, k);
+        // The colour palettes aren't built (RetailUi): steppers at their rows, drawn with the face row's parts.
+        Stepper(w, "skin", null, null, null, "1055", () => _draft.Look.SkinTone, c => c.Skins,
+            (l, v) => l with { EyeColor = (byte)(l.EyeColor & 0xF0 | v) }, y: 323);
+        Stepper(w, "eyes", null, null, null, "1056", () => _draft.Look.EyeColour, c => c.Eyes,
+            (l, v) => l with { EyeColor = (byte)(v << 4 | l.EyeColor & 0x0F) }, y: 363);
         // Hair styles count from 1 on the wire; 0 is none (shown last, after the race's own styles).
-        Stepper("Hair", 403, () => _draft.Look.Hair == 0 ? -1 : _draft.Look.Hair - 1, c => c.HairStyles,
-            (l, v) => l with { HairStyle = (byte)((v + 1) << 4 | l.HairStyle & 0x0F), HairColor = 0 }, allowNone: true);
-        Stepper("Colour", 440, () => _draft.Look.HairColour,
+        Stepper(w, "hair", "1092", "1093", "hair_text", "1057", () => _draft.Look.Hair == 0 ? -1 : _draft.Look.Hair - 1,
+            c => c.HairStyles, (l, v) => l with { HairStyle = (byte)((v + 1) << 4 | l.HairStyle & 0x0F), HairColor = 0 },
+            allowNone: true);
+        Stepper(w, "colour", null, null, null, "1058", () => _draft.Look.HairColour,
             c => _draft.Look.Hair is int h and > 0 && h <= c.HairColours.Length ? c.HairColours[h - 1] : 0,
-            (l, v) => l with { HairColor = (byte)v });
-        SizeStepper(523);
-        Lbl(_lookPage, "Drag: turn the character.  Wheel: zoom.", 763, 605, 240, 16);
+            (l, v) => l with { HairColor = (byte)v }, y: 443);
+        // Tattoos aren't drawn on the figure yet: the row shows None and doesn't step.
+        foreach (string id in new[] { "1095", "1096", "1059" })
+            if (w.Get<Button>(id) is { } b)
+                b.Disabled = true;
+        if (w.ByAdapter<Label>("tattoo_text") is { } tattoo)
+            tattoo.Text = "None";
+        SizeStepper(w);
 
-        Btn(_lookPage, "Back", 76, 712, 110, 30, () => ShowStep("race"));
-        Btn(_lookPage, "Stats", 680, 712, 110, 30, () => ShowStep("stats"));
-        Btn(_lookPage, "Create", 896, 712, 110, 30, () => _ = Create());
+        Wire(w, RandomLook, "1028");
+        Wire(w, () =>
+        {
+            _draft = _draft with { Look = CharacterLook.CreatorDefault, Size = 2 };
+            _stage.SetLook(_draft.Look);
+            RefreshLook();
+        }, "1078");
+
+        // Retail's camera buttons (Up and Down raise and lower the view: ours).
+        Wire(w, _stage.ResetView, "1014");
+        Wire(w, () => _stage.Turn(-20), "1024");
+        Wire(w, () => _stage.Turn(20), "1025");
+        Wire(w, () => _stage.Lift(0.05f), "1026");
+        Wire(w, () => _stage.Lift(-0.05f), "1027");
+        Wire(w, () => _stage.Zoom(1.15f), "1029");
+        Wire(w, () => _stage.Zoom(1 / 1.15f), "1030");
+
+        Wire(w, () => Cancelled?.Invoke(), "1002", "1039");
+        Wire(w, () => Cancelled?.Invoke(), "1013", "1040");
+        Wire(w, () => ShowStep("race"), "1004", "1041");
+        // Continue would open the start-town step (character_location.xml), not built: it creates (ours).
+        Wire(w, () => _ = Create(), "1003", "1068");
+        // The basic layout's Adjust Attributes step button opens the stats dialog.
+        if (_ui.Window("character_customize_basic") is { } basic)
+            foreach (string id in new[] { "1130", "1131" })
+                if (basic.ById(id) is { } def)
+                {
+                    Button b = _ui.MakeButton(def.Template, def.Label ?? "");
+                    b.Position = new Vector2(def.X, def.Y);
+                    b.Pressed += () => ShowStep(_statsDialog.Visible ? "look" : "stats");
+                    _lookPage.AddChild(b);
+                }
     }
 
-    // One look choice: arrows either side of its value (the XML's left/right arrow buttons around a label).
-    private void Stepper(string title, float y, Func<int> get, Func<LookChoices, int> count,
-        Func<CharacterLook, int, CharacterLook> set, bool allowNone = false)
+    // One look choice: arrows either side of its value. A row the layout draws as a palette (y given) gets arrow
+    // buttons and a label of the face row's templates at that height.
+    private void Stepper(RetailWindow w, string key, string? leftId, string? rightId, string? adapter, string lockId,
+        Func<int> get, Func<LookChoices, int> count, Func<CharacterLook, int, CharacterLook> set, bool allowNone = false,
+        float? y = null)
     {
-        Lbl(_lookPage, title, 763, y + 2, 62, 16);
-        Label value = Lbl(_lookPage, "", 850, y + 2, 112, 16);
-        value.HorizontalAlignment = HorizontalAlignment.Center;
+        Button? left = leftId is null ? null : w.Get<Button>(leftId);
+        Button? right = rightId is null ? null : w.Get<Button>(rightId);
+        Label? value = adapter is null ? null : w.ByAdapter<Label>(adapter);
+        if (y is float rowY)
+        {
+            left = Arrow(w, "1089", rowY);
+            right = Arrow(w, "1090", rowY);
+            value = CloneLabel(w.ByAdapter<Label>("face_text"), rowY + 2);
+        }
         void Refresh()
         {
+            if (value is null)
+                return;
             int n = _stage.Choices() is { } c ? count(c) : 0;
             int v = get();
             value.Text = n == 0 ? "-" : v < 0 ? "None" : $"{v + 1} of {n}";
@@ -338,23 +448,79 @@ public partial class CreationScreen : Control
             v = v < lowest ? n - 1 : v >= n ? lowest : v;
             _draft = _draft with { Look = set(_draft.Look, v) };
             _stage.SetLook(_draft.Look);
-            foreach (Action r in _refreshLook)
-                r();
+            RefreshLook();
         }
-        Btn(_lookPage, "<", 826, y, 24, 22, () => Step(-1));
-        Btn(_lookPage, ">", 962, y, 24, 22, () => Step(+1));
+        if (left is not null)
+            left.Pressed += () => Step(-1);
+        if (right is not null)
+            right.Pressed += () => Step(+1);
+        Lock(w, key, lockId);
         _refreshLook.Add(Refresh);
+        _randomise.Add((key, () =>
+        {
+            int n = _stage.Choices() is { } c ? count(c) : 0;
+            if (n > 0)
+                _draft = _draft with { Look = set(_draft.Look, _rng.Next(n)) };
+        }));
     }
 
-    // A face slider (the race's morphs, 0-8 with 4 neutral; CharacterLook.Slider). Named "Feature N" as the XML's own
-    // labels are until the race's names (fig3descriptions "Morphs") are read.
-    private void FaceSlider(int k, float y)
+    private Button? Arrow(RetailWindow w, string like, float y)
     {
-        Lbl(_lookPage, $"Feature {k + 1}", 763, y + 2, 62, 16);
-        var slider = new HSlider { Position = new Vector2(826, y + 2), Size = new Vector2(160, 16), MinValue = 0, MaxValue = 8, Step = 1, Value = 4 };
-        slider.ValueChanged += v =>
+        if (w.Layout.ById(like) is not { } def)
+            return null;
+        Button b = _ui.MakeButton(def.Template, "");
+        b.Position = new Vector2(def.X, y);
+        _lookPage.AddChild(b);
+        return b;
+    }
+
+    private Label? CloneLabel(Label? like, float y)
+    {
+        if (like?.Duplicate() is not Label l)
+            return null;
+        l.Position = new Vector2(like.Position.X, y);
+        _lookPage.AddChild(l);
+        return l;
+    }
+
+    // The lock beside a row: pressed, Random leaves the row alone.
+    private void Lock(RetailWindow w, string key, string id)
+    {
+        if (w.Get<Button>(id) is not { } b)
+            return;
+        b.ToggleMode = true;
+        b.TooltipText = "Locked rows keep their choice when you press Random.";
+        _locks[key] = b;
+    }
+
+    private void RandomLook()
+    {
+        // The hair style before its colour: a colour is counted within the style.
+        foreach ((string key, Action roll) in _randomise)
+            if (!(_locks.TryGetValue(key, out Button? l) && l.ButtonPressed))
+                roll();
+        _stage.SetLook(_draft.Look);
+        RefreshLook();
+    }
+
+    private void RefreshLook()
+    {
+        foreach (Action refresh in _refreshLook)
+            refresh();
+    }
+
+    // A face slider (the race's morphs, 0-8 with 4 neutral; CharacterLook.Slider). Named "Feature N" until the race's
+    // names (fig3descriptions "Morphs") are read.
+    private void FaceSlider(RetailWindow w, int k)
+    {
+        if (w.Get<RetailSlider>(Id(1015 + k)) is not { } control)
+            return;
+        if (w.ByAdapter<Label>($"morph_{k}_text") is { } name)
+            name.Text = $"Feature {k + 1}";
+        HSlider slider = control.Slider;
+        (slider.MinValue, slider.MaxValue, slider.Step, slider.Value) = (0, 8, 1, 4);
+        void Set(int pos)
         {
-            int pos = (int)v;
             CharacterLook l = _draft.Look;
             l = k switch
             {
@@ -364,61 +530,70 @@ public partial class CreationScreen : Control
                 _ => l with { LipSize = (byte)(l.LipSize & 0xF0 | pos) },
             };
             _draft = _draft with { Look = l };
-            _stage.SetLook(l);
+        }
+        slider.ValueChanged += v =>
+        {
+            Set((int)v);
+            _stage.SetLook(_draft.Look);
         };
-        _lookPage.AddChild(slider);
+        string key = $"morph{k}";
+        Lock(w, key, Id(1051 + k));
         _refreshLook.Add(() => slider.SetValueNoSignal(_draft.Look.Slider(k)));
+        _randomise.Add((key, () => Set(_rng.Next(9))));
     }
 
-    private void SizeStepper(float y)
+    private void SizeStepper(RetailWindow w)
     {
         string[] sizes = ["Short", "Average", "Tall"];
-        Lbl(_lookPage, "Size", 763, y + 2, 62, 16);
-        Label value = Lbl(_lookPage, "", 850, y + 2, 112, 16);
-        value.HorizontalAlignment = HorizontalAlignment.Center;
-        void Refresh() => value.Text = sizes[Math.Clamp(_draft.Size - 1, 0, 2)];
+        Label? value = w.ByAdapter<Label>("height_text");
+        void Refresh()
+        {
+            if (value is not null)
+                value.Text = sizes[Math.Clamp(_draft.Size - 1, 0, 2)];
+        }
         void Step(int by)
         {
             _draft = _draft with { Size = (_draft.Size - 1 + by + 3) % 3 + 1 };
             Refresh();
         }
-        Btn(_lookPage, "<", 826, y, 24, 22, () => Step(-1));
-        Btn(_lookPage, ">", 962, y, 24, 22, () => Step(+1));
+        Wire(w, () => Step(-1), "1098");
+        Wire(w, () => Step(+1), "1099");
+        Lock(w, "size", "1060");
         _refreshLook.Add(Refresh);
+        _randomise.Add(("size", () => _draft = _draft with { Size = _rng.Next(3) + 1 }));
     }
 
     // --- the stats (character_customize_stats.xml) ---
 
     private void BuildStatsDialog()
     {
-        _statsDialog = new PanelContainer { Position = new Vector2(292, 254), Size = new Vector2(440, 260) };
-        _statsDialog.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = new Color(0.06f, 0.05f, 0.04f, 0.92f),
-            BorderColor = new Color(0.6f, 0.5f, 0.3f), BorderWidthLeft = 1, BorderWidthTop = 1, BorderWidthRight = 1, BorderWidthBottom = 1 });
+        _statsDialog = new Control { Position = new Vector2(292, 254), Size = new Vector2(440, 260) };
         _lookPage.AddChild(_statsDialog);
-        var d = new Control();
-        _statsDialog.AddChild(d);
-        Lbl(d, "Class", 20, 10, 200, 16);
-        _statsClassText = TextArea(d, 10, 31, 236, 146);
-        Lbl(d, "Attributes", 272, 10, 128, 16);
-        for (int i = 0; i < 8; i++)
+        if (_ui.Window("character_customize_stats") is not { } layout)
+            return;
+        _statsDialog.Size = new Vector2(layout.Width, layout.Height);
+        RetailWindow w = _ui.Build(layout, _statsDialog);
+        _statsClassTitle = w.ByAdapter<Label>("stat_desc_label_text");
+        _statsClassText = w.Get<RichTextLabel>("1076");
+        for (int row = 0; row < 8; row++)
         {
-            int stat = i;
-            float y = 34 + 20 * i;
-            Btn(d, "-", 252, y, 20, 18, () => Spend(stat, -1));
-            _statValues[i] = Lbl(d, "", 273, y + 1, 22, 16);
-            _statValues[i].HorizontalAlignment = HorizontalAlignment.Center;
-            Btn(d, "+", 295, y, 20, 18, () => Spend(stat, +1));
-            Lbl(d, StatNames[i], 320, y + 1, 118, 16);
+            int stat = StatRows[row];
+            _statValues[stat] = w.Get<Label>(Id(1005 + row));
+            Wire(w, () => Spend(stat, -1), Id(1039 + row));
+            Wire(w, () => Spend(stat, +1), Id(1031 + row));
         }
-        _points = Lbl(d, "", 273, 198, 22, 16);
-        _points.HorizontalAlignment = HorizontalAlignment.Center;
-        Lbl(d, "Points Remaining", 300, 198, 130, 16);
-        Btn(d, "Reset", 252, 224, 80, 24, () =>
+        _points = w.ByAdapter<Label>("point_text");
+        Wire(w, () =>
         {
             _draft = _draft with { Stats = CharacterRules.Race(_draft.Race)?.Base };
             RefreshStats();
-        });
-        Btn(d, "Done", 350, 224, 80, 24, () => ShowStep("look"));
+        }, "1020");
+        // Optimize (retail spends the points for the class) isn't built: Done closes the dialog in its place (ours).
+        if (w.Get<Button>("1021") is { } done)
+        {
+            done.Text = "Done";
+            done.Pressed += () => ShowStep("look");
+        }
     }
 
     // One point more or less on a stat, at the server's price; never below the race's start or past the 30 points.
@@ -442,8 +617,10 @@ public partial class CreationScreen : Control
     {
         byte[] v = _draft.Stats is { } s ? CharacterRules.Values(s) : new byte[8];
         for (int i = 0; i < 8; i++)
-            _statValues[i].Text = v[i].ToString(System.Globalization.CultureInfo.InvariantCulture);
-        _points.Text = _draft.PointsLeft.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (_statValues[i] is { } label)
+                label.Text = v[i].ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (_points is not null)
+            _points.Text = _draft.PointsLeft.ToString(System.Globalization.CultureInfo.InvariantCulture);
     }
 
     // --- create ---
@@ -496,8 +673,9 @@ public partial class CreationScreen : Control
 
     /// <summary>
     /// The headless live check (--create-check NAME with --autologin): goes through the screen as a player would, with
-    /// its own controls: the second race button, the first class the tree allows, the name typed, every point spent
-    /// one press at a time on the first stats, then Create. Returns the status line it ends on.
+    /// its own controls: the second race button, the first class the tree allows, the name typed (or, for "random",
+    /// the Random button's), every point spent one press at a time on the first stats, then Create. Returns the status
+    /// line it ends on.
     /// </summary>
     public async Task<string> RunCheck(string name)
     {
@@ -510,8 +688,15 @@ public partial class CreationScreen : Control
         if (pick is null)
             return "no class the race can take";
         pick.Select(0);
-        _name.Text = name;
-        _name.EmitSignal(LineEdit.SignalName.TextChanged, name);
+        if (name.Equals("random", StringComparison.OrdinalIgnoreCase))
+        {
+            RandomName();
+        }
+        else
+        {
+            _name.Text = name;
+            _name.EmitSignal(LineEdit.SignalName.TextChanged, name);
+        }
         ShowStep("stats");
         for (int stat = 0, presses = 0; _draft.PointsLeft > 0 && presses < 200; presses++)
         {
@@ -521,7 +706,7 @@ public partial class CreationScreen : Control
                 stat++;   // that stat's next point costs more than is left
         }
         string problems = string.Join(" ", _draft.Problems());
-        GD.Print($"[creation] check: {CharacterRules.Race(_draft.Race)?.Name} {(_draft.Female ? "female" : "male")} " +
+        GD.Print($"[creation] check: {_draft.Name}, {CharacterRules.Race(_draft.Race)?.Name} {(_draft.Female ? "female" : "male")} " +
                  $"{CharacterRules.Class(_draft.ClassId)?.Name}, {_draft.PointsLeft} points left, problems: " +
                  (problems.Length > 0 ? problems : "none"));
         await Create();
@@ -530,44 +715,41 @@ public partial class CreationScreen : Control
 
     // --- building blocks ---
 
-    private Control Page()
+    private static string Id(int id) => id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    private static Control Page(Control canvas)
     {
         var page = new Control { Size = new Vector2(CanvasWidth, CanvasHeight), MouseFilter = MouseFilterEnum.Ignore };
-        _canvas.AddChild(page);
+        canvas.AddChild(page);
         return page;
     }
 
-    // A dark panel behind a column, so its text reads over the scene (ours: retail's frames are pregame art).
-    private static void Backdrop(Control parent, float x, float y, float w, float h)
+    // Gives the buttons with these ids one action (a step button and its caption both act).
+    private static void Wire(RetailWindow w, Action action, params string[] ids)
     {
-        var panel = new Panel { Position = new Vector2(x, y), Size = new Vector2(w, h), MouseFilter = MouseFilterEnum.Ignore };
-        panel.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = new Color(0, 0, 0, 0.55f), CornerRadiusTopLeft = 4,
-            CornerRadiusTopRight = 4, CornerRadiusBottomLeft = 4, CornerRadiusBottomRight = 4 });
-        parent.AddChild(panel);
+        foreach (string id in ids)
+            if (w.Get<Button>(id) is { } b)
+                b.Pressed += action;
     }
 
     private static Label Lbl(Control parent, string text, float x, float y, float w, float h)
     {
         var label = new Label { Text = text, Position = new Vector2(x, y), Size = new Vector2(w, h), MouseFilter = MouseFilterEnum.Ignore };
-        label.AddThemeFontSizeOverride("font_size", 13);
+        label.AddThemeFontSizeOverride("font_size", 14);
         parent.AddChild(label);
         return label;
     }
 
-    private static Button Btn(Control parent, string text, float x, float y, float w, float h, Action pressed)
+    // The class tree in the layout's colours: no panel (the canvas draws the column), grey names, gold when chosen.
+    private static void StyleTree(Tree tree)
     {
-        var button = new Button { Text = text, Position = new Vector2(x, y), Size = new Vector2(w, h), ClipText = true };
-        button.AddThemeFontSizeOverride("font_size", 13);
-        button.Pressed += pressed;
-        parent.AddChild(button);
-        return button;
-    }
-
-    private static RichTextLabel TextArea(Control parent, float x, float y, float w, float h)
-    {
-        var text = new RichTextLabel { Position = new Vector2(x, y), Size = new Vector2(w, h), ScrollActive = true, FitContent = false };
-        text.AddThemeFontSizeOverride("normal_font_size", 12);
-        parent.AddChild(text);
-        return text;
+        tree.AddThemeStyleboxOverride("panel", new StyleBoxEmpty());
+        tree.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+        var chosen = new StyleBoxFlat { BgColor = new Color(0.35f, 0.27f, 0.08f, 0.7f) };
+        tree.AddThemeStyleboxOverride("selected", chosen);
+        tree.AddThemeStyleboxOverride("selected_focus", chosen);
+        tree.AddThemeColorOverride("font_color", Color.Color8(192, 192, 192));
+        tree.AddThemeColorOverride("font_selected_color", Color.Color8(255, 192, 0));
+        tree.AddThemeFontSizeOverride("font_size", RetailUi.FontSize("medium"));
     }
 }
