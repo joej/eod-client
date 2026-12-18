@@ -133,6 +133,10 @@ public partial class CharacterScreen : Control
             OpenCreation(creationRealm, args);
             return;
         }
+        // The install's own login, realm and character pages, when the library has their layouts (make pregame).
+        OpenPregame();
+        if (_pregame is not null)
+            ApplyPregameWindow();
         int i = Array.IndexOf(args, "--autologin");
         if (i >= 0 && args.Length >= i + 3)
         {
@@ -245,10 +249,8 @@ public partial class CharacterScreen : Control
             return;
         try
         {
+            // Not remembered here: the profile keeps the realm last played (EnterWorld), not the last one looked at.
             ShowCharacters(await _session.GetCharactersAsync(realm), realm);
-            if (Current() is LoginProfile p)
-                LoginProfiles.Save(p with { Realm = realm });
-            _profiles = LoginProfiles.All();
         }
         catch (Exception e) when (e is IOException or TimeoutException or InvalidDataException)
         {
@@ -269,6 +271,7 @@ public partial class CharacterScreen : Control
         _overview = overview;
         _create.Disabled = _session?.State != SessionState.CharacterScreen;
         _realm.Select(_realm.GetItemIndex((int)realm));
+        _pregame?.ShowCharacters(overview, realm);
         _enter.Disabled = true;
         _status.Text = $"{_account.Text.Trim()}: {overview.Characters.Count} character(s) in {realm}." +
                        (overview.Characters.Count > 0 ? " Select one and press Enter world." : "");
@@ -354,7 +357,9 @@ public partial class CharacterScreen : Control
         _characters.Clear();
         _listed.Clear();
         Visible = true;
-        ClientSettings.ApplyLoginWindow();
+        ApplyPregameWindow();
+        PregameFromForm();
+        _pregame?.ShowLogin(Current()?.Realm ?? Realm.None);
         _enter.Disabled = true;
         _create.Disabled = true;
         CloseCreation();
@@ -379,6 +384,8 @@ public partial class CharacterScreen : Control
     {
         if (_logout is not null)   // not built offline
             _logout.Disabled = _connection is null;
+        if (_pregame is not null)   // the form's status line, shown on the pregame screens
+            _pregame.Status = _status.Text;
         // At the character screen nothing else is reading, so notice a closed connection here.
         if (_world is null && _connection is not null && _connection.Completion.IsCompleted)
         {

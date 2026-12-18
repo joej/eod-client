@@ -307,10 +307,10 @@ PREGAME := $(LIB)/models/pregame/.pregame.done
 # The pregame windows' own layouts and art (pregame/*.xml, pregame*.mpk) go to pregame/ui; random names from names.dat.
 PREGAME_UI := asset.xml styles.xml uimain.xml character_creation.xml character_customize.xml character_customize_basic.xml \
   character_customize_stats.xml \
-  character_location.xml
+  character_location.xml login.xml realm_selection.xml character_selection.xml delete_confirm.xml ok.xml confirm.xml
 PREGAME_SRC := $(wildcard $(CLIENT)/pregame/charScreen*.npk) $(CLIENT)/charman/summary.mpk $(CLIENT)/pregame/pregame.mpk \
   $(CLIENT)/pregame/pregame002.mpk $(CLIENT)/charman/names.dat $(CLIENT)/charman/startlocs.mpk \
-  $(addprefix $(CLIENT)/pregame/,$(PREGAME_UI))
+  $(addprefix $(CLIENT)/pregame/,$(PREGAME_UI)) $(CLIENT)/ui/atlantis/atlantis_01.tga
 .PHONY: pregame
 pregame: $(PREGAME)
 $(PREGAME): $(INDEX) $(MODEL_SRC) $(PREGAME_SRC) $(CLI_SRC) $(X)/Cli.Nif.cs | $(TOOL)
@@ -325,6 +325,8 @@ $(PREGAME): $(INDEX) $(MODEL_SRC) $(PREGAME_SRC) $(CLI_SRC) $(X)/Cli.Nif.cs | $(
 	$(MPK) extract $(CLIENT)/pregame/pregame.mpk --out $(LIB)/pregame/ui
 	$(MPK) extract $(CLIENT)/pregame/pregame002.mpk --out $(LIB)/pregame/ui
 	cp $(addprefix $(CLIENT)/pregame/,$(PREGAME_UI)) $(LIB)/pregame/ui/
+	@# The login dialog's check box draws from the game's own interface sheet (asset.xml: page1).
+	cp $(CLIENT)/ui/atlantis/atlantis_01.tga $(LIB)/pregame/ui/
 	@# The OpenDAoC installer's creation picture has a freeshard's planner address painted into its heading; a retail
 	@# install's (CURRENT_CLIENT) is the same picture without it, so that one is used when there is one.
 	if [ -f "$(CURRENT_CLIENT)/pregame/pregame.mpk" ]; then \

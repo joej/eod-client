@@ -95,4 +95,29 @@ public class UiXmlTests
         Assert.Equal("bg.tga", UiAssets.FileName(assets.Canvases["bg_canvas"]));
         Assert.Equal("text_10_px.tga", UiAssets.FileName(assets.Fonts["medium"]));
     }
+
+    // The pregame dialogs: a check box's text is its Data, an AdapterName stands for Adapter ("none" = none), and the
+    // invisible buttons spell their size in lower case (login.xml, realm_selection.xml).
+    [Fact]
+    public void ReadsCheckBoxesAdapterNamesAndLowerCaseSizes()
+    {
+        UiWindow w = UiWindow.Parse("""
+            <Root_Element ID="DAOCUi"><WindowTemplate><Name>login</Name><Width>320</Width><Height>146</Height>
+              <CheckBoxDef><ControlId>1005</ControlId><Position><X>270</X><Y>85</Y></Position>
+                <TemplateName>generic_check</TemplateName><AdapterName>none</AdapterName><Data>Save</Data></CheckBoxDef>
+              <EditBoxDef><TemplateName>generic_editbox</TemplateName><ControlId>1003</ControlId>
+                <Position><X>125</X><Y>10</Y></Position><Width>256</Width><Height>32</Height>
+                <AdapterName>username_text</AdapterName></EditBoxDef>
+              <InvisibleButtonDef><ControlId>1014</ControlId><Position><X>0</X><Y>0</Y></Position>
+                <width>341</width><height>640</height></InvisibleButtonDef>
+            </WindowTemplate></Root_Element>
+            """)[0];
+        UiControl check = w.ById("1005")!;
+        Assert.Equal("Save", check.Label);
+        Assert.Null(check.Adapter);
+        Assert.Equal("username_text", w.ById("1003")!.Adapter);
+        Assert.Same(w.ById("1003"), w.ByAdapter("username_text"));
+        UiControl column = w.ById("1014")!;
+        Assert.Equal((341, 640), (column.Width, column.Height));
+    }
 }

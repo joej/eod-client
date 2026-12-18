@@ -83,7 +83,9 @@ public sealed class RetailUi
                 "StaticFileImageDef" => Canvas(c.Canvas) is { } t
                     ? new TextureRect { Texture = t, StretchMode = TextureRect.StretchModeEnum.Keep, MouseFilter = Control.MouseFilterEnum.Ignore }
                     : null,
-                "ButtonDef" => MakeButton(c.Template, c.Label ?? ""),
+                "ButtonDef" => MakeButton(c),
+                "InvisibleButtonDef" => MakeInvisibleButton(c),
+                "CheckBoxDef" => MakeCheck(c),
                 "LabelDef" => MakeLabel(c),
                 "TextAreaDef" => MakeTextArea(c),
                 "EditBoxDef" => MakeEditBox(c),
@@ -106,8 +108,56 @@ public sealed class RetailUi
         return built;
     }
 
-    /// <summary>A button styled by its template: each state's picture and font colour, the template's size.</summary>
-    public Button MakeButton(string? templateName, string text)
+    // A layout's button: its template, with the control's own size if it gives one (the character list's 208 x 16 text
+    // rows) and its label's alignment (TopLeft: left-aligned text).
+    private Button MakeButton(UiControl c)
+    {
+        Button b = MakeButton(c.Template, c.Label ?? "", c.Width is int w && c.Height is int h ? new Vector2(w, h) : null);
+        if (c.Flag("LabelAlignment.TopLeft"))
+            b.Alignment = HorizontalAlignment.Left;
+        return b;
+    }
+
+    // An area that takes clicks and draws nothing (the realm page's three columns).
+    private static Button MakeInvisibleButton(UiControl c)
+    {
+        var b = new Button { Flat = true, FocusMode = Control.FocusModeEnum.None };
+        foreach (string state in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled", "focus" })
+            b.AddThemeStyleboxOverride(state, new StyleBoxEmpty());
+        b.CustomMinimumSize = Vector2.Zero;
+        return Keep(b, new Vector2(c.Width ?? 64, c.Height ?? 64));
+    }
+
+    // A check box: the template's unchecked (Normal) and checked (Pressed) pictures, their mouse-over pictures, and the
+    // Data text beside it in the template's font colour.
+    private CheckBox MakeCheck(UiControl c)
+    {
+        UiTemplate? t = Styles[c.Template];
+        var box = new CheckBox { Text = c.Label ?? "", FocusMode = Control.FocusModeEnum.None };
+        var size = t?.Point("Size") is var (w, h) ? new Vector2(w, h) : new Vector2(12, 12);
+        if (Texture(t?.TextureName) is { } sheet && t is not null)
+            foreach ((string icon, string path) in new[]
+            {
+                ("unchecked", "Normal"), ("checked", "Pressed"), ("unchecked_disabled", "Disabled"), ("checked_disabled", "Pressed"),
+            })
+                if (t.Point("Texture." + path) is var (x, y))
+                    box.AddThemeIconOverride(icon, new AtlasTexture { Atlas = sheet, Region = new Rect2(x, y, size) });
+        foreach (string state in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled", "focus" })
+            box.AddThemeStyleboxOverride(state, new StyleBoxEmpty());
+        if (t is not null)
+        {
+            SetColour(box, "font_color", t.Colour("Font.ColorNormal"));
+            SetColour(box, "font_hover_color", t.Colour("Font.ColorHighlit"));
+            SetColour(box, "font_pressed_color", t.Colour("Font.ColorNormal"));
+            SetColour(box, "font_hover_pressed_color", t.Colour("Font.ColorHighlit"));
+            box.AddThemeFontSizeOverride("font_size", FontSize(t.Text("Font.Name")));
+        }
+        return Keep(box, new Vector2(size.X + 6 + (c.Int("LabelWidth") ?? 64), Math.Max(size.Y, 16)));
+    }
+
+    /// <summary>A button styled by its template: each state's picture and font colour, the template's size (or
+    /// <paramref name="sizeOverride"/>).</summary>
+    public Button MakeButton(string? templateName, string text, Vector2? sizeOverride = null)
     {
         var button = new Button { Text = text, ClipText = true, FocusMode = Control.FocusModeEnum.None };
         UiTemplate? t = Styles[templateName] ?? Styles[StandIn(templateName)];
@@ -117,7 +167,7 @@ public sealed class RetailUi
         // A template without a picture lets its text run past the box, centred, as a caption does.
         if (t?.TextureName is null)
             button.ClipText = false;
-        var size = t?.Point("Size") is var (w, h) ? new Vector2(w, h) : new Vector2(64, 21);
+        var size = sizeOverride ?? (t?.Point("Size") is var (w, h) ? new Vector2(w, h) : new Vector2(64, 21));
         Texture2D? sheet = Texture(t?.TextureName);
         Vector2 region = size;
         // The *_WIDE sheets (the creation step buttons) are drawn narrow, 38 x 52, for a client that stretches its

@@ -287,6 +287,8 @@ public partial class CharacterScreen
         try
         {
             CharacterOverview? back = await session.FinishQuitAsync(reply);
+            if (back is not null)
+                ShowCharacters(back, _listedRealm);
             _status.Text = back is null
                 ? "The server ended the game."
                 : $"Back at the character screen: {back.Characters.Count} character(s) in {_listedRealm}.";
@@ -305,7 +307,7 @@ public partial class CharacterScreen
         world.QueueFree();
         Visible = true;
         GameAudio.Instance?.PlayMusic("mp3_Title", loop: true);
-        ClientSettings.ApplyLoginWindow();
+        ApplyPregameWindow();
         _enter.Disabled = _session?.State != SessionState.CharacterScreen;
     }
 }

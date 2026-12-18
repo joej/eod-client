@@ -80,8 +80,12 @@ public sealed class UiWindow
                 UiStyles.Flatten(c, "", values);
                 controls.Add(new UiControl(
                     c.Name.LocalName, Text(c, "ControlId"), Text(c, "TemplateName"), Text(c, "Canvasname"),
-                    Text(c, "Label"), Text(c, "Adapter"),
-                    Int(pos, "X") ?? 0, Int(pos, "Y") ?? 0, Int(size, "X") ?? Int(c, "Width"), Int(size, "Y") ?? Int(c, "Height"))
+                    // A check box's text is its Data; adapters are AdapterName on some controls ("none" = none); the
+                    // invisible buttons spell their size in lower case.
+                    Text(c, "Label") ?? (c.Name.LocalName == "CheckBoxDef" ? Text(c, "Data") : null),
+                    Text(c, "Adapter") ?? (Text(c, "AdapterName") is { } an && an != "none" ? an : null),
+                    Int(pos, "X") ?? 0, Int(pos, "Y") ?? 0, Int(size, "X") ?? Int(c, "Width") ?? Int(c, "width"),
+                    Int(size, "Y") ?? Int(c, "Height") ?? Int(c, "height"))
                 {
                     Values = values,
                 });

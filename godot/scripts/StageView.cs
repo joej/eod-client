@@ -187,6 +187,13 @@ public partial class StageView : Node3D
         return $"cata_fig{fig3} x{scale:0.###}{applied} {clip}";
     }
 
+    /// <summary>Takes the figure off the mark (an empty slot on the character page).</summary>
+    public void ClearFigure()
+    {
+        _figure?.QueueFree();
+        _figure = null;
+    }
+
     private ushort _model;
     private string _options = "";
     private string[] _dirs = [];

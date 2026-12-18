@@ -41,6 +41,8 @@ public partial class CharacterScreen
         });
         AddChild(_creation);
         _loginUi.Visible = false;
+        if (_pregame is not null)
+            _pregame.Visible = false;
         if (devArgs.Length > 0)
         {
             _creation.ApplyDevArgs(devArgs);
@@ -54,7 +56,10 @@ public partial class CharacterScreen
     {
         _creation?.QueueFree();
         _creation = null;
-        _loginUi.Visible = true;
+        if (_pregame is not null)
+            _pregame.Visible = true;
+        else
+            _loginUi.Visible = true;
     }
 
     // Null when created (the screen closes and the list shows the new character); else what to tell the player.
@@ -85,6 +90,8 @@ public partial class CharacterScreen
             _profiles = LoginProfiles.All();
         }
         CloseCreation();
+        if (_overview is not null)
+            _pregame?.ShowCharacters(_overview, _listedRealm, created.Slot);
         int row = _listed.FindIndex(c => c.Slot == created.Slot);
         if (row >= 0)
         {
