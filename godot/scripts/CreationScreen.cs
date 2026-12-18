@@ -747,8 +747,16 @@ public partial class CreationScreen : Control
         {
             Button b = _ui.MakeButton("button_pregame_medium", realm.ToString());
             b.Position = new Vector2(0, row++ * 25);
-            b.Disabled = realm == _draft.Realm;
-            b.Pressed += () => RealmChosen?.Invoke(realm);
+            // The current realm shows as chosen (gold), like the race and gender buttons; picking it just closes the menu.
+            b.ToggleMode = true;
+            b.ButtonPressed = realm == _draft.Realm;
+            b.Pressed += () =>
+            {
+                if (realm == _draft.Realm)
+                    (b.ButtonPressed, _realmPicker!.Visible) = (true, false);
+                else
+                    RealmChosen?.Invoke(realm);
+            };
             _realmPicker.AddChild(b);
         }
         _racePage.AddChild(_realmPicker);
