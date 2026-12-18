@@ -412,9 +412,14 @@ public partial class CreationScreen : Control
         Wire(w, () => _stage.Zoom(1 / 1.15f), "1030");
 
         Wire(w, () => Cancelled?.Invoke(), "1002", "1039");
-        // The layout puts the Cancel caption at x 163, about 90 pixels right of its button (76): centred under it (ours).
+        // The layout puts this Cancel button 6 pixels right of the first page's (76 against 70), so it jumped between
+        // pages, and its caption at x 163, about 90 pixels further right: the button sits where the first page's does
+        // and the caption is centred under it (ours).
         if (w.Get<Button>("1002") is { } quit && w.Get<Button>("1039") is { } caption)
+        {
+            quit.Position -= new Vector2(6, 0);
             caption.Position = new Vector2(quit.Position.X + (quit.Size.X - caption.Size.X) / 2, caption.Position.Y);
+        }
         Wire(w, () =>
         {
             ShowStep("race");
