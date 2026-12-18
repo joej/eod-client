@@ -82,6 +82,12 @@ public partial class CharacterScreen : Control
         // A login-sized window; the world gets the player's window mode (ClientSettings) when entered.
         ClientSettings.ApplyLoginWindow();
         ClientSettings.ApplyFrameCap();
+        // The player's own moves and resizes of the window are remembered for the next start (ClientSettings.WindowPlace):
+        // on a resize, once a second for a move (Godot has no move signal), and on quit.
+        GetWindow().SizeChanged += ClientSettings.RememberWindow;
+        var watch = new Godot.Timer { WaitTime = 1, Autostart = true };
+        watch.Timeout += ClientSettings.RememberWindow;
+        AddChild(watch);
         // The game's sound for the whole run (M12): the title music here, then each region's.
         if (GameAudio.Create(LibraryDir()) is GameAudio audio)
         {
@@ -160,9 +166,9 @@ public partial class CharacterScreen : Control
             return;
         if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.F11 })
         {
-            // The login screen stays a small window; F11 switches the world's mode.
+            // The old login form stays a small window; F11 switches the mode of the world and the pregame screens.
             ClientSettings.Fullscreen = !ClientSettings.Fullscreen;
-            if (_world is not null)
+            if (_world is not null || _pregame is not null)
                 ClientSettings.ApplyWindowMode();
             GetViewport().SetInputAsHandled();
         }
@@ -177,7 +183,10 @@ public partial class CharacterScreen : Control
     public override void _Notification(int what)
     {
         if (what == NotificationWMCloseRequest)
+        {
+            ClientSettings.RememberWindow();
             Fire(CloseWindow);
+        }
     }
 
     private async Task CloseWindow()

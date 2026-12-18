@@ -72,6 +72,12 @@ public partial class CharacterScreen
         _pregame.PlayPressed += slot => Fire(() => EnterWorld(slot));
         _pregame.CreatePressed += OpenCreation;
         _pregame.DeletePressed += slot => Fire(() => DeleteCharacter(slot));
+        // Settings → Display opened from Options applies here too (the world applies its own).
+        ClientSettings.Changed += display =>
+        {
+            if (display && _world is null && IsInsideTree())
+                ClientSettings.ApplyWindowMode();
+        };
         PregameFromForm();
         _pregame.ShowLogin(Current()?.Realm ?? Realm.None);
     }

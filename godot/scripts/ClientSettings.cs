@@ -73,7 +73,99 @@ public static class ClientSettings
     public static Vector2I? WindowSize
     {
         get => ParseSize(Load().GetValue("graphics", "window_size", "").AsString());
-        set => Save("window_size", value is Vector2I v ? $"{v.X}x{v.Y}" : "");
+        set
+        {
+            Save("window_size", value is Vector2I v ? $"{v.X}x{v.Y}" : "");
+            ForgetWindowPlace();   // a chosen size replaces where the player last left the window
+        }
+    }
+
+    /// <summary>Where the player last left the game window in window mode (moved, resized or maximised by hand), restored
+    /// at the next start; null until then, or after a size is chosen in Settings. The screen is found again from the
+    /// rectangle, so a monitor that's gone falls back to the default placement.</summary>
+    public static (Rect2I Rect, bool Maximised)? WindowPlace
+    {
+        get
+        {
+            ConfigFile cfg = Load();
+            if (!cfg.HasSectionKey("graphics", "window_rect"))
+                return null;
+            Rect2I r = cfg.GetValue("graphics", "window_rect").AsRect2I();
+            return r.Size.X > 0 && r.Size.Y > 0 ? (r, cfg.GetValue("graphics", "window_maximised", false).AsBool()) : null;
+        }
+    }
+
+    private static void ForgetWindowPlace()
+    {
+        ConfigFile cfg = Load();
+        if (!cfg.HasSectionKey("graphics", "window_rect"))
+            return;
+        cfg.EraseSectionKey("graphics", "window_rect");
+        cfg.EraseSectionKey("graphics", "window_maximised");
+        cfg.Save(Path);
+    }
+
+    /// <summary>True while the window shows the player's own window mode (not the small login window, not headless), so
+    /// a move or resize then is the player's and worth remembering.</summary>
+    public static bool TrackWindow { get; private set; }
+
+    /// <summary>Stores the window's place if the player moved or resized it (window mode only; fullscreen and borderless
+    /// remember just the screen). Called on resize, every second while the window moves, and on quit.</summary>
+    public static void RememberWindow()
+    {
+        if (!TrackWindow || DisplayServer.GetName() == "headless")
+            return;
+        DisplayServer.WindowMode mode = DisplayServer.WindowGetMode();
+        if (mode == DisplayServer.WindowMode.Minimized)
+            return;
+        ConfigFile cfg = Load();
+        if (WindowMode != WindowKind.Windowed || mode is DisplayServer.WindowMode.Fullscreen or DisplayServer.WindowMode.ExclusiveFullscreen)
+        {
+            int screen = DisplayServer.WindowGetCurrentScreen();
+            if (cfg.GetValue("graphics", "window_screen", -1).AsInt32() == screen)
+                return;
+            cfg.SetValue("graphics", "window_screen", screen);
+            cfg.Save(Path);
+            return;
+        }
+        bool maximised = mode == DisplayServer.WindowMode.Maximized;
+        var rect = new Rect2I(DisplayServer.WindowGetPosition(), DisplayServer.WindowGetSize());
+        if (maximised && WindowPlace is { } before)
+            rect = before.Rect;   // keep the size it had before, for un-maximising; only the flag and the screen change
+        if (maximised && ScreenOf(rect) != DisplayServer.WindowGetCurrentScreen())
+            rect = new Rect2I(DisplayServer.WindowGetPosition(), rect.Size);   // maximised on another screen: remember that one
+        if (WindowPlace is { } same && same.Rect == rect && same.Maximised == maximised)
+            return;
+        cfg.SetValue("graphics", "window_rect", rect);
+        cfg.SetValue("graphics", "window_maximised", maximised);
+        cfg.SetValue("graphics", "window_screen", DisplayServer.WindowGetCurrentScreen());
+        cfg.Save(Path);
+    }
+
+    /// <summary>The screen whose usable area holds the rectangle's centre, or null (that monitor is gone).</summary>
+    public static int? ScreenOf(Rect2I rect)
+    {
+        Vector2I centre = rect.Position + rect.Size / 2;
+        for (int s = 0; s < DisplayServer.GetScreenCount(); s++)
+            if (DisplayServer.ScreenGetUsableRect(s).HasPoint(centre))
+                return s;
+        return null;
+    }
+
+    /// <summary>The rectangle fitted inside <paramref name="area"/>: no bigger, and moved in if it hangs over an edge.</summary>
+    public static Rect2I FitInside(Rect2I rect, Rect2I area)
+    {
+        var size = new Vector2I(System.Math.Min(rect.Size.X, area.Size.X), System.Math.Min(rect.Size.Y, area.Size.Y));
+        var at = new Vector2I(System.Math.Clamp(rect.Position.X, area.Position.X, area.End.X - size.X),
+            System.Math.Clamp(rect.Position.Y, area.Position.Y, area.End.Y - size.Y));
+        return new Rect2I(at, size);
+    }
+
+    // The screen remembered for fullscreen and borderless, if it still exists.
+    private static int? RememberedScreen()
+    {
+        int s = Load().GetValue("graphics", "window_screen", -1).AsInt32();
+        return s >= 0 && s < DisplayServer.GetScreenCount() ? s : null;
     }
 
     /// <summary>"1600x900" → (1600, 900); anything else (including "max") → null.</summary>
@@ -504,6 +596,22 @@ public static class ClientSettings
         if (DisplayServer.GetName() == "headless")
             return;
         WindowKind kind = WindowMode;
+        TrackWindow = false;   // our own moves below aren't the player's
+        try
+        {
+            ApplyMode(kind);
+        }
+        finally
+        {
+            // Once the window has settled (a frame later), moves and resizes are the player's.
+            Callable.From(() => TrackWindow = true).CallDeferred();
+        }
+    }
+
+    private static void ApplyMode(WindowKind kind)
+    {
+        if (kind != WindowKind.Windowed && RememberedScreen() is int remembered && remembered != DisplayServer.WindowGetCurrentScreen())
+            DisplayServer.WindowSetCurrentScreen(remembered);
         if (kind == WindowKind.Fullscreen)
         {
             DisplayServer.WindowSetFlag(DisplayServer.WindowFlags.Borderless, false);
@@ -523,6 +631,19 @@ public static class ClientSettings
             return;
         }
         DisplayServer.WindowSetFlag(DisplayServer.WindowFlags.Borderless, false);
+        // Where the player last left it, on the same monitor if that's still there.
+        if (WindowPlace is { } place && ScreenOf(place.Rect) is int placeScreen)
+        {
+            Rect2I fitted = FitInside(place.Rect, DisplayServer.ScreenGetUsableRect(placeScreen));
+            DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
+            DisplayServer.WindowSetCurrentScreen(placeScreen);
+            DisplayServer.WindowSetSize(fitted.Size);
+            DisplayServer.WindowSetPosition(fitted.Position);
+            if (place.Maximised)
+                DisplayServer.WindowSetMode(DisplayServer.WindowMode.Maximized);
+            GD.Print($"[display] window restored on screen {placeScreen}: {fitted.Position} {fitted.Size}{(place.Maximised ? ", maximised" : "")}");
+            return;
+        }
         if (WindowSize is Vector2I size)
         {
             DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
@@ -542,6 +663,7 @@ public static class ClientSettings
     {
         if (DisplayServer.GetName() == "headless")
             return;
+        TrackWindow = false;   // the login window's size is ours, not the player's
         int screen = DisplayServer.WindowGetCurrentScreen();
         GD.Print($"[display] screen {screen}: {DisplayServer.ScreenGetSize(screen)}, usable {DisplayServer.ScreenGetUsableRect(screen).Size}, " +
                  $"scale {DisplayServer.ScreenGetScale(screen)}");
