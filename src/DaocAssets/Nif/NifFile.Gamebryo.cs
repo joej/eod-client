@@ -365,7 +365,9 @@ public static partial class NifFile
             int a = Find(shape.Props, "NiAlphaProperty", alpha);
             int st = Find(shape.Props, "NiStencilProperty", stencil);
             (SurfaceAlpha mode, float cutoff) = a < 0 ? (SurfaceAlpha.Opaque, 0.5f)
-                : AlphaMode(blocks[a].AlphaFlags, blocks[a].AlphaThreshold);
+                : AlphaMode(blocks[a].AlphaFlags, blocks[a].AlphaThreshold, color is { W: < 0.99f } || shape.Props.Any(p =>
+                    blocks[p].Type == "NiMaterialProperty" && blocks[p].Controller is int mc && mc >= 0 && mc < blocks.Length
+                    && blocks[mc].Type == "NiAlphaController"));
             bool bothSides = mode != SurfaceAlpha.Opaque || (st >= 0 && blocks[st].StencilDrawMode == 3);
 
             // A Catacombs part names its bones in a bone list (NiStringsExtraData), one per skin bone; its
@@ -413,6 +415,7 @@ public static partial class NifFile
                 LightingMode = vc >= 0 ? blocks[vc].LightingMode : -1,
                 Alpha = mode,
                 Additive = a >= 0 && Additive(blocks[a].AlphaFlags),
+                BlendSource = a >= 0 ? (blocks[a].AlphaFlags >> 1) & 0xF : 6,
                 AlphaCutoff = cutoff,
                 DoubleSided = bothSides,
                 SkinBoneNames = byName?.Names,

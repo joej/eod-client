@@ -869,6 +869,18 @@ public static partial class NifFile
         return null;
     }
 
+    /// <summary>True when one of the shape's NiMaterialProperty blocks is see-through by itself: alpha under 1, or an
+    /// NiAlphaController fading it (<see cref="AlphaMode"/>).</summary>
+    private static bool TranslucentMaterial(Block[] blocks, int[] props)
+    {
+        foreach (int p in props)
+            if (p >= 0 && p < blocks.Length && blocks[p].Type == "NiMaterialProperty"
+                && (blocks[p].MaterialColor is { W: < 0.99f }
+                    || blocks[p].Controller is int c && c >= 0 && c < blocks.Length && blocks[c].Type == "NiAlphaController"))
+                return true;
+        return false;
+    }
+
     // The first property of `type` in `props`, else `inherited` (-1 = none).
     private static int FindProperty(Block[] blocks, int[] props, string type, int inherited)
     {
@@ -899,7 +911,7 @@ public static partial class NifFile
         int st = FindProperty(blocks, shape.Props, "NiStencilProperty", inheritedStencil);
         (SurfaceAlpha mode, float cutoff) = a < 0
             ? (SurfaceAlpha.Opaque, 0.5f)
-            : AlphaMode(blocks[a].AlphaFlags, blocks[a].AlphaThreshold);
+            : AlphaMode(blocks[a].AlphaFlags, blocks[a].AlphaThreshold, TranslucentMaterial(blocks, shape.Props));
         bool bothSides = mode != SurfaceAlpha.Opaque || (st >= 0 && blocks[st].StencilDrawMode == 3);
 
         int vc = FindProperty(blocks, shape.Props, "NiVertexColorProperty", inheritedVertexColor);
@@ -919,6 +931,7 @@ public static partial class NifFile
             Alpha = mode, AlphaCutoff = cutoff, DoubleSided = bothSides, VertexColors = colors,
             TextureMissing = mesh.TextureFile is null && baseSlot,
             Additive = a >= 0 && Additive(blocks[a].AlphaFlags),
+            BlendSource = a >= 0 ? (blocks[a].AlphaFlags >> 1) & 0xF : 6,
             DarkTextureFile = dark, DarkTexCoords = darkUv, DetailTextureFile = detail, DetailTexCoords = detailUv,
             GlowTextureFile = glow,
             NoDepthTest = (zFlags & 1) == 0, NoDepthWrite = (zFlags & 2) == 0,
@@ -953,7 +966,10 @@ public static partial class NifFile
     /// </summary>
     public static bool Additive(ushort flags) => (flags & 0x1) != 0 && ((flags >> 5) & 0xF) is 0 or 8;
 
-    public static (SurfaceAlpha Mode, float Cutoff) AlphaMode(ushort flags, byte threshold)
+    /// <param name="translucentMaterial">The shape's material is see-through by itself (alpha under 1, or faded by an
+    /// NiAlphaController): a plain blend then stays a blend. As a 0.5 cut-out such a surface drew nothing (an effect fading
+    /// in from 0 that peaks at 0.5, a crit arrow at 0.25), though the file never asks for an alpha test.</param>
+    public static (SurfaceAlpha Mode, float Cutoff) AlphaMode(ushort flags, byte threshold, bool translucentMaterial = false)
     {
         bool blend = (flags & 0x1) != 0;
         int dest = (flags >> 5) & 0xF;
@@ -961,6 +977,8 @@ public static partial class NifFile
             return (SurfaceAlpha.Blend, 0.5f);
         if ((flags & 0x200) != 0)
             return (SurfaceAlpha.Cutout, Math.Max(threshold / 255f, 0.05f));
+        if (blend && translucentMaterial)
+            return (SurfaceAlpha.Blend, 0.5f);
         if (blend)
             return (SurfaceAlpha.Cutout, 0.5f);
         return (SurfaceAlpha.Opaque, 0.5f);

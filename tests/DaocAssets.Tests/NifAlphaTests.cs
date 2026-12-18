@@ -34,6 +34,18 @@ public class NifAlphaTests(ITestOutputHelper output)
         Assert.Equal(cutoff, c, 3);
     }
 
+    // A see-through material (alpha under 1, or faded by an NiAlphaController) keeps a plain blend as a blend: as a 0.5
+    // cut-out, an effect fading in from 0 to 0.5 (sfx_epic_wpn_skald_*, 0x10ED) or a crit arrow at 0.25 drew nothing.
+    // An alpha test, or an additive blend, is unchanged; an opaque material keeps the foliage cut-out.
+    [Theory]
+    [InlineData(0x10ED, 0, true, SurfaceAlpha.Blend)]
+    [InlineData(0x10ED, 13, false, SurfaceAlpha.Cutout)]
+    [InlineData(0x1221, 75, true, SurfaceAlpha.Cutout)]
+    [InlineData(0x110D, 0, true, SurfaceAlpha.Blend)]
+    [InlineData(0x0000, 0, true, SurfaceAlpha.Opaque)]
+    public void ATranslucentMaterialKeepsAPlainBlend(int flags, int threshold, bool translucent, SurfaceAlpha mode) =>
+        Assert.Equal(mode, NifFile.AlphaMode((ushort)flags, (byte)threshold, translucent).Mode);
+
     [Theory]
     [InlineData(0x110D, true)]    // teleporter_ground.nif: SRCALPHA onto DESTALPHA
     [InlineData(0x0001, true)]    // onto ONE

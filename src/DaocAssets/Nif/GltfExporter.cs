@@ -615,6 +615,14 @@ public static class GltfExporter
                 extras["apply"] = m.ApplyMode switch { 0 => "replace", 1 => "decal", _ => "modulate" };
             if (m.LightingMode is 0 or 1)
                 extras["lighting"] = m.LightingMode == 0 ? "emissive" : "emissiveAmbientDiffuse";
+            // Its source blend factor when not SRC_ALPHA: the Dragonslayer weapon glows add colour x colour (SRC_COLOR) and
+            // ignore their texture's alpha, which as SRC_ALPHA left them all but invisible.
+            if (m.BlendSource != 6)
+                extras["source"] = m.BlendSource switch
+                {
+                    0 or 8 => "one", 2 => "srcColor", 4 => "destColor", 5 => "invDestColor", 7 => "invSrcAlpha",
+                    int other => other.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                };
         }
         // For a dungeon's material fix-up (the client applies it per zone): the NIF's emissive colour, and the meshes it
         // leaves alone.

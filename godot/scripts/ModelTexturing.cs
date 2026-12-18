@@ -205,7 +205,7 @@ public static class ModelTexturing
     }
 
     // An additive effect surface drawn as the original's fixed-function stages did (daoc-re RE/100 §2-3), added to what is
-    // behind it by its alpha (SRCALPHA onto ONE), unlit by Godot:
+    // behind it (onto ONE) by its source factor (SourceMode; SRCALPHA for most), unlit by Godot:
     // - colour: the texturing property's apply mode "replace" (the converter's "apply" mark; ~185 surfaces in the install,
     //   the teleporter's ground ring) takes the base texture alone; "modulate" (nearly all the others) multiplies it by the
     //   lit colour and its alpha by the material's (which the alpha tracks animate). The lit colour is the material's
@@ -219,18 +219,49 @@ public static class ModelTexturing
     // the second set its own (uv2_*: the Acid Puff's detail scrolls separately; which set a controller moves is inferred).
     // Ours: with Modern lighting the scene light is the Classic globals' defaults (WorldView sets them only for Classic).
     private static Shader? _effectShader;
+    private static Shader? _effectScreenShader;   // the same, reading the screen: the background-dependent source factors
 
     /// <summary>Whether a surface is an additive glow (<see cref="EffectMaterial"/>): a flame's or lamp's light, a spell's.</summary>
-    public static bool IsGlow(Material? m) => m is ShaderMaterial sm && _effectShader is not null && sm.Shader == _effectShader;
+    public static bool IsGlow(Material? m) => m is ShaderMaterial sm && sm.Shader is not null
+        && (sm.Shader == _effectShader || sm.Shader == _effectScreenShader);
+
+    // The additive source factor (the converter's "source" mark, from the NiAlphaProperty): how much of the surface's colour
+    // is added. SRC_ALPHA (the default): colour x alpha; ONE (and DEST_ALPHA, 1 on an opaque frame): the colour; SRC_COLOR:
+    // colour x colour, alpha unused; INV_SRC_ALPHA: colour x (1 - alpha); DEST_COLOR / INV_DEST_COLOR: colour x the
+    // background (or 1 - it), read from the screen (the opaque pass), so those get their own shader.
+    private static int SourceMode(string mark) => mark switch
+    {
+        "one" => 1, "srcColor" => 2, "invSrcAlpha" => 3, "destColor" => 4, "invDestColor" => 5, _ => 0,
+    };
 
     private static ShaderMaterial EffectMaterial(Texture2D baseTex, Color materialColor, Godot.Collections.Dictionary marks,
         Func<string, Texture2D?> load)
     {
-        _effectShader ??= new Shader
-        {
-            Code = """
+        int sourceMode = SourceMode(marks.TryGetValue("source", out Variant src) ? src.AsString() : "");
+        bool screen = sourceMode is 4 or 5;
+        if (screen)
+            _effectScreenShader ??= new Shader { Code = EffectCode.Replace("// SCREEN", "#define SCREEN") };
+        else
+            _effectShader ??= new Shader { Code = EffectCode };
+        return EffectMaterial(screen ? _effectScreenShader! : _effectShader!, sourceMode, baseTex, materialColor, marks, load);
+    }
+
+    private static ShaderMaterial EffectMaterial(Shader shader, int sourceMode, Texture2D baseTex, Color materialColor,
+        Godot.Collections.Dictionary marks, Func<string, Texture2D?> load)
+    {
+        var m = new ShaderMaterial { Shader = shader };
+        m.SetShaderParameter("source_mode", sourceMode);
+        return FillEffect(m, baseTex, materialColor, marks, load);
+    }
+
+    private const string EffectCode = """
                 shader_type spatial;
                 render_mode blend_add, unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+                // SCREEN
+                #ifdef SCREEN
+                uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
+                #endif
+                uniform int source_mode = 0;   // SourceMode: 0 SRC_ALPHA, 1 ONE, 2 SRC_COLOR, 3 INV_SRC_ALPHA, 4 DEST_COLOR, 5 INV_DEST_COLOR
                 global uniform vec3 classic_ambient;
                 global uniform vec3 classic_sun;
                 global uniform vec3 classic_sun_dir;
@@ -284,14 +315,31 @@ public static class ModelTexturing
                         c = clamp(c * d.rgb * 2.0, vec3(0.0), vec3(1.0));
                         a = clamp(a * d.a * 2.0, 0.0, 1.0);
                     }
-                    ALBEDO = c + texture(glow_tex, uv).rgb;
+                    c += texture(glow_tex, uv).rgb;
+                    // Godot adds colour x ALPHA; each source factor is that product.
+                    if (source_mode == 1) {
+                        a = 1.0;
+                    } else if (source_mode == 2) {
+                        c *= c;
+                        a = 1.0;
+                    } else if (source_mode == 3) {
+                        a = 1.0 - a;
+                    }
+                    #ifdef SCREEN
+                    vec3 behind = texture(screen_tex, SCREEN_UV).rgb;
+                    c *= source_mode == 4 ? behind : vec3(1.0) - behind;
+                    a = 1.0;
+                    #endif
+                    ALBEDO = c;
                     ALPHA = a;
                 }
-                """,
-        };
+                """;
+
+    private static ShaderMaterial FillEffect(ShaderMaterial m, Texture2D baseTex, Color materialColor,
+        Godot.Collections.Dictionary marks, Func<string, Texture2D?> load)
+    {
         Texture2D? Layer(string key) => marks.TryGetValue(key, out Variant v) ? load(v.AsString()) : null;
         string Mark(string key) => marks.TryGetValue(key, out Variant v) ? v.AsString() : "";
-        var m = new ShaderMaterial { Shader = _effectShader };
         m.SetShaderParameter("base_tex", baseTex);
         Texture2D? dark = Layer("dark"), detail = Layer("detail");
         if (dark is not null) m.SetShaderParameter("dark_tex", dark);

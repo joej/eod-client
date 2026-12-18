@@ -81,6 +81,10 @@ public sealed record NifMesh
     /// <summary>Blended additively (its NiAlphaProperty blends onto ONE or DESTALPHA): glows and effects.</summary>
     public bool Additive { get; init; }
 
+    /// <summary>An additive surface's source blend factor (NiAlphaProperty bits 1-4, nif.xml's AlphaFunction): 6 SRC_ALPHA
+    /// (the usual), 0 ONE, 2 SRC_COLOR, 4 DEST_COLOR, 5 INV_DEST_COLOR, 7 INV_SRC_ALPHA, 8 DEST_ALPHA.</summary>
+    public int BlendSource { get; init; } = 6;
+
     /// <summary>The shape's (or an ancestor's) <c>NiZBufferProperty</c> turns the depth test off (flags bit 0 clear).</summary>
     public bool NoDepthTest { get; init; }
 
