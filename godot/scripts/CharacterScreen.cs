@@ -322,8 +322,8 @@ public partial class CharacterScreen : Control
                 realm = (Realm)_realm.GetSelectedId();
 
             CharacterOverview overview = await session.GetCharactersAsync(realm);
+            _session = session;   // before ShowCharacters, which enables Create... from the session's state
             ShowCharacters(overview, realm);
-            _session = session;
             _signedIn = LoginKey(host, port, account);
             // Pings from here on (OpenDAoC drops a client after 150 s without one, even at the
             // character screen); position updates are added while in the world.
