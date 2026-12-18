@@ -223,7 +223,7 @@ public static class ModelTexturing
 
     /// <summary>Whether a surface is an additive glow (<see cref="EffectMaterial"/>): a flame's or lamp's light, a spell's.</summary>
     public static bool IsGlow(Material? m) => m is ShaderMaterial sm && sm.Shader is not null
-        && (sm.Shader == _effectShader || sm.Shader == _effectScreenShader);
+        && (sm.Shader == _effectShader || sm.Shader == _effectScreenShader || _premultiplied.ContainsValue(sm.Shader));
 
     // The additive source factor (the converter's "source" mark, from the NiAlphaProperty): how much of the surface's colour
     // is added. SRC_ALPHA (the default): colour x alpha; ONE (and DEST_ALPHA, 1 on an opaque frame): the colour; SRC_COLOR:
@@ -330,10 +330,30 @@ public static class ModelTexturing
                     c *= source_mode == 4 ? behind : vec3(1.0) - behind;
                     a = 1.0;
                     #endif
+                    #ifdef PREMUL
+                    c *= a;
+                    a = clamp(max(c.r, max(c.g, c.b)), 0.0, 1.0);
+                    #endif
                     ALBEDO = c;
                     ALPHA = a;
                 }
                 """;
+
+    private static readonly Dictionary<Shader, Shader> _premultiplied = [];
+
+    /// <summary>The effect shader drawn premultiplied (the colour it would add, with alpha = its brightness), for a
+    /// transparent background where adding has nothing to add to (the model catalog's pictures). Null for any other shader.</summary>
+    public static Shader? PremultipliedGlow(Shader shader)
+    {
+        if (shader != _effectShader && shader != _effectScreenShader)
+            return null;
+        if (!_premultiplied.TryGetValue(shader, out Shader? premul))
+            _premultiplied[shader] = premul = new Shader
+            {
+                Code = shader.Code.Replace("blend_add,", "blend_premul_alpha,").Replace("shadows_disabled;", "shadows_disabled;\n#define PREMUL"),
+            };
+        return premul;
+    }
 
     private static ShaderMaterial FillEffect(ShaderMaterial m, Texture2D baseTex, Color materialColor,
         Godot.Collections.Dictionary marks, Func<string, Texture2D?> load)

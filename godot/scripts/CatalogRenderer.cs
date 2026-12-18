@@ -154,11 +154,14 @@ public partial class CatalogRenderer : Node
                 return why;
             if (dress is not null && dress.StartsWith("skin=", StringComparison.Ordinal))
                 Reskin(model, dress[5..], dirs);
-            TransparentGlows(model);
             // Shown as the world shows it: a figure file holds the parts it was converted with, in its idle pose.
             ModelViewer.PlayClip(model, "idle", "0.5");
             // An effect as it shows most: many fade in from nothing, so their first frame is empty.
             MaterialAnims.PoseBrightest(model);
+            // After the pose: the premultiplied copies take the posed values (the pose writes to the materials it bound).
+            TransparentGlows(model);
+            if (OS.GetEnvironment("CATALOG_DEBUG") == "1")
+                DumpState(glb, model);
             foreach (var p in model.FindChildren("*", "GPUParticles3D", true, false).OfType<GpuParticles3D>())
                 p.Preprocess = Math.Max(p.Preprocess, 1.0);   // a representative moment of an effect, not its first frame
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -308,11 +311,34 @@ public partial class CatalogRenderer : Node
         return total ?? new Aabb(new Vector3(-0.5f, -0.5f, -0.5f), Vector3.One);
     }
 
-    // An additive glow (ModelTexturing's effect material) adds its colour but leaves its own alpha opaque, so on the
-    // transparent background a lamp's halo card came out as a black square. Here it is drawn premultiplied instead:
-    // the same colour, with alpha = its brightness, which over the background is what adding it would give.
-    private static Shader? _glowShader;
+    // CATALOG_DEBUG=1: each mesh's state as it is pictured (visibility, scale, bounds, material values), for a model that
+    // draws nothing.
+    private static void DumpState(string glb, Node3D model)
+    {
+        foreach (var mi in model.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
+        {
+            GD.Print($"[catalog-debug] {glb} {mi.Name}: visible {mi.IsVisibleInTree()} scale {mi.GlobalTransform.Basis.Scale} aabb {mi.GetAabb()}");
+            for (int s = 0; mi.Mesh is not null && s < mi.Mesh.GetSurfaceCount(); s++)
+            {
+                Material? m = mi.GetActiveMaterial(s);
+                string v = m switch
+                {
+                    ShaderMaterial sm => string.Join(", ", new[] { "albedo_color", "emission", "source_mode", "uv1_offset", "uv1_scale", "uv2_offset", "uv2_scale" }
+                        .Select(k => $"{k}={sm.GetShaderParameter(k)}")) + (ModelTexturing.IsGlow(sm) ? " glow" : "")
+                        + string.Concat(new[] { "base_tex", "dark_tex", "detail_tex", "glow_tex" }.Select(k =>
+                            sm.GetShaderParameter(k).Obj is Texture2D t ? $" {k}={t.ResourcePath}({t.GetWidth()}x{t.GetHeight()})" : $" {k}=none")),
+                    BaseMaterial3D bm => $"albedo {bm.AlbedoColor} transparency {bm.Transparency} tex {bm.AlbedoTexture?.ResourcePath}",
+                    _ => m?.GetType().Name ?? "none",
+                };
+                GD.Print($"[catalog-debug]   surface {s}: {v}");
+            }
+        }
+    }
 
+    // An additive glow (ModelTexturing's effect material) adds its colour but leaves its own alpha opaque, so on the
+    // transparent background a lamp's halo card came out as a black square. Here it is drawn premultiplied instead
+    // (ModelTexturing.PremultipliedGlow: the same shader and settings, with alpha = its brightness), which over the
+    // background is what adding it would give.
     private static void TransparentGlows(Node3D model)
     {
         foreach (var mi in model.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
@@ -321,31 +347,11 @@ public partial class CatalogRenderer : Node
                 continue;
             for (int s = 0; s < mi.Mesh.GetSurfaceCount(); s++)
             {
-                if (mi.GetActiveMaterial(s) is not ShaderMaterial glow || !ModelTexturing.IsGlow(glow))
+                if (mi.GetActiveMaterial(s) is not ShaderMaterial glow || glow.Shader is null
+                    || ModelTexturing.PremultipliedGlow(glow.Shader) is not { } premul)
                     continue;
-                _glowShader ??= new Shader
-                {
-                    Code = """
-                        shader_type spatial;
-                        render_mode blend_premul_alpha, unshaded, cull_disabled, depth_draw_never, shadows_disabled;
-                        uniform sampler2D base_tex : source_color, filter_linear_mipmap, repeat_enable;
-                        uniform sampler2D dark_tex : source_color, hint_default_white, filter_linear_mipmap, repeat_enable;
-                        uniform sampler2D glow_tex : source_color, hint_default_black, filter_linear_mipmap, repeat_enable;
-                        uniform vec3 uv1_offset = vec3(0.0);
-                        uniform vec3 uv1_scale = vec3(1.0);
-                        void fragment() {
-                            vec2 uv = UV * uv1_scale.xy + uv1_offset.xy;
-                            vec4 b = texture(base_tex, uv);
-                            vec3 c = (b.rgb * texture(dark_tex, UV2).rgb + texture(glow_tex, uv).rgb) * b.a;
-                            ALBEDO = c;
-                            ALPHA = clamp(max(c.r, max(c.g, c.b)), 0.0, 1.0);
-                        }
-                        """,
-                };
-                var m = new ShaderMaterial { Shader = _glowShader };
-                foreach (string p in new[] { "base_tex", "dark_tex", "glow_tex", "uv1_offset", "uv1_scale" })
-                    if (glow.GetShaderParameter(p).VariantType != Variant.Type.Nil)
-                        m.SetShaderParameter(p, glow.GetShaderParameter(p));
+                var m = (ShaderMaterial)glow.Duplicate();
+                m.Shader = premul;
                 mi.SetSurfaceOverrideMaterial(s, m);
             }
         }
