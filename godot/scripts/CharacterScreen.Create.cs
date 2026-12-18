@@ -32,6 +32,13 @@ public partial class CharacterScreen
         if (_session is not null)
             _creation.Submit = SubmitCreation;
         _creation.Cancelled += CloseCreation;
+        _creation.RealmChosen += other => Fire(async () =>
+        {
+            CloseCreation();
+            await ListRealm(other);
+            if (_listedRealm == other)
+                OpenCreation();
+        });
         AddChild(_creation);
         _loginUi.Visible = false;
         if (devArgs.Length > 0)

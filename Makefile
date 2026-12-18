@@ -325,6 +325,10 @@ $(PREGAME): $(INDEX) $(MODEL_SRC) $(PREGAME_SRC) $(CLI_SRC) $(X)/Cli.Nif.cs | $(
 	$(MPK) extract $(CLIENT)/pregame/pregame.mpk --out $(LIB)/pregame/ui
 	$(MPK) extract $(CLIENT)/pregame/pregame002.mpk --out $(LIB)/pregame/ui
 	cp $(addprefix $(CLIENT)/pregame/,$(PREGAME_UI)) $(LIB)/pregame/ui/
+	@# The OpenDAoC installer's creation picture has a freeshard's planner address painted into its heading; a retail
+	@# install's (CURRENT_CLIENT) is the same picture without it, so that one is used when there is one.
+	if [ -f "$(CURRENT_CLIENT)/pregame/pregame.mpk" ]; then \
+	  $(MPK) extract "$(CURRENT_CLIENT)/pregame/pregame.mpk" character_creation.tga --out $(LIB)/pregame/ui; fi
 	@touch $@
 
 # --- every zone ----------------------------------------------------------------------------------------

@@ -97,6 +97,9 @@ public sealed class RetailUi
                 continue;
             }
             node.Position = new Vector2(c.X, c.Y);
+            // A widened picture (below) keeps its centre where the layout puts it.
+            if (node.HasMeta(Widened))
+                node.Position -= new Vector2((float)node.GetMeta(Widened), 0);
             parent.AddChild(node);
             built.Add(c, node);
         }
@@ -116,6 +119,15 @@ public sealed class RetailUi
             button.ClipText = false;
         var size = t?.Point("Size") is var (w, h) ? new Vector2(w, h) : new Vector2(64, 21);
         Texture2D? sheet = Texture(t?.TextureName);
+        Vector2 region = size;
+        // The *_WIDE sheets (the creation step buttons) are drawn narrow, 38 x 52, for a client that stretches its
+        // 4:3 layout across a 16:9 screen. We keep the layout 4:3 at any window shape, so the picture is drawn 4/3 as
+        // wide instead (round again), about its centre (ours).
+        if (IsWide(t?.TextureName))
+        {
+            size = new Vector2(MathF.Round(size.X * 4 / 3f), size.Y);
+            button.SetMeta(Widened, (size.X - region.X) / 2);
+        }
         foreach ((string state, string path) in new[]
         {
             ("normal", "Normal"), ("hover", "NormalHighlit"), ("pressed", "Pressed"), ("hover_pressed", "PressedHighlit"),
@@ -123,7 +135,7 @@ public sealed class RetailUi
         })
         {
             StyleBox box = sheet is not null && t is not null && path.Length > 0 && t.Point("Texture." + path) is var (x, y)
-                ? new StyleBoxTexture { Texture = sheet, RegionRect = new Rect2(x, y, size), DrawCenter = true }
+                ? new StyleBoxTexture { Texture = sheet, RegionRect = new Rect2(x, y, region), DrawCenter = true }
                 : new StyleBoxEmpty();
             // No padding: the text centres in the picture, as retail's does (a taller box would show the next state's).
             box.ContentMarginTop = box.ContentMarginBottom = 0;
@@ -142,8 +154,7 @@ public sealed class RetailUi
         }
         // Sized last: before the styles, the default theme's larger minimum would win.
         button.CustomMinimumSize = size;
-        button.Size = size;
-        return button;
+        return Keep(button, size);
     }
 
     // character_customize.xml names arrow templates styles.xml doesn't have (the file isn't one the client includes:
@@ -167,8 +178,7 @@ public sealed class RetailUi
         };
         SetColour(label, "font_color", c.Colour("Color"));
         label.AddThemeFontSizeOverride("font_size", FontSize(c.Text("FontName")));
-        label.Size = new Vector2(c.Width ?? 120, c.Height ?? 16);   // after the font, which sets the minimum
-        return label;
+        return Keep(label, new Vector2(c.Width ?? 120, c.Height ?? 16));   // after the font, which sets the minimum
     }
 
     private RichTextLabel MakeTextArea(UiControl c)
@@ -190,7 +200,7 @@ public sealed class RetailUi
         text.AddThemeStyleboxOverride("normal", pad);
         SetColour(text, "default_color", t?.Colour("Font.ColorNormal"));
         text.AddThemeFontSizeOverride("normal_font_size", FontSize(t?.Text("Font.Name")));
-        return text;
+        return Keep(text, new Vector2(c.Width ?? 200, c.Height ?? 100));
     }
 
     private LineEdit MakeEditBox(UiControl c)
@@ -208,8 +218,7 @@ public sealed class RetailUi
         SetColour(edit, "font_color", t?.Colour("Font.ColorActive"));
         SetColour(edit, "font_placeholder_color", t?.Colour("Font.ColorNormal"));
         edit.AddThemeFontSizeOverride("font_size", FontSize(t?.Text("Font.Name")));
-        edit.Size = new Vector2(c.Width ?? 150, c.Height ?? 28);
-        return edit;
+        return Keep(edit, new Vector2(c.Width ?? 150, c.Height ?? 28));
     }
 
     // The slider: its HorizontalResizeImage bar (a left cap, a repeated middle, a right cap; on the install's sheet the
@@ -229,6 +238,21 @@ public sealed class RetailUi
         return Texture(t?.TextureName) is { } sheet && t is not null
             ? new NineFrame(sheet, t) { Size = new Vector2(c.Width ?? 200, c.Height ?? 100) }
             : null;
+    }
+
+    private const string Widened = "ui_widened";
+
+    private bool IsWide(string? texture) =>
+        texture is not null && _assets.Textures.TryGetValue(texture, out string? file)
+        && System.IO.Path.GetFileNameWithoutExtension(UiAssets.FileName(file)).EndsWith("_WIDE", StringComparison.OrdinalIgnoreCase);
+
+    // The layout's size, set again once the control is in the tree: set before, it is held to the default theme's
+    // minimum (a 21-pixel button came out 31 tall, the 16-pixel captions too, pushing their text down and off).
+    public static T Keep<T>(T control, Vector2 size) where T : Control
+    {
+        control.Size = size;
+        control.TreeEntered += () => Callable.From(() => control.Size = size).CallDeferred();
+        return control;
     }
 
     private static void SetColour(Control control, string name, (int R, int G, int B, int A)? colour)

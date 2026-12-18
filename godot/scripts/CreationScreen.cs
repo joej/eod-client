@@ -40,6 +40,12 @@ public partial class CreationScreen : Control
     /// <summary>The player left without creating.</summary>
     public event Action? Cancelled;
 
+    /// <summary>Another realm was picked with the Realm button: the caller lists it and opens a new screen there.</summary>
+    public event Action<Realm>? RealmChosen;
+
+    private const float TextBottom = 650;   // canvas y of the banner arc's top edge
+    private Control? _realmPicker;
+
     private readonly string _library;
     private readonly StartRule _rule;
     private CharacterDraft _draft;
@@ -160,6 +166,11 @@ public partial class CreationScreen : Control
         _classTitle = w.ByAdapter<Label>("class_desc_label_text");
         _realmText = w.Get<RichTextLabel>("1054");
         _classText = w.Get<RichTextLabel>("1055");
+        // The layout's text areas run under the banner arc and the step buttons (1055 ends at 694); kept above the
+        // arc's top edge (ours).
+        foreach (RichTextLabel? text in new[] { _realmText, _classText })
+            if (text is not null && text.Position.Y + text.Size.Y > TextBottom)
+                RetailUi.Keep(text, new Vector2(text.Size.X, TextBottom - text.Position.Y));
         if (w.ByAdapter<Label>("class_label_text") is { } classLabel)
             classLabel.Text = "Class";
 
@@ -219,7 +230,8 @@ public partial class CreationScreen : Control
         // Retail's step buttons along the bottom, each with its caption under it. Realm goes back to the character
         // list, where the realm is chosen (ours: retail has a realm step).
         Wire(w, () => Cancelled?.Invoke(), "1002", "1067");
-        Wire(w, () => Cancelled?.Invoke(), "1053", "1066");
+        Wire(w, ToggleRealmPicker, "1053", "1066");
+        BuildRealmPicker();
         Wire(w, () => ShowStep("look"), "1003", "1068");
     }
 
@@ -725,6 +737,29 @@ public partial class CreationScreen : Control
     }
 
     // Gives the buttons with these ids one action (a step button and its caption both act).
+    // The Realm step button: retail has a realm step; ours is a small choice above the button, which reopens the screen
+    // in the realm picked (the character list follows).
+    private void BuildRealmPicker()
+    {
+        _realmPicker = new Control { Position = new Vector2(246, 600), Size = new Vector2(96, 75), Visible = false };
+        int row = 0;
+        foreach (Realm realm in new[] { Realm.Albion, Realm.Midgard, Realm.Hibernia })
+        {
+            Button b = _ui.MakeButton("button_pregame_medium", realm.ToString());
+            b.Position = new Vector2(0, row++ * 25);
+            b.Disabled = realm == _draft.Realm;
+            b.Pressed += () => RealmChosen?.Invoke(realm);
+            _realmPicker.AddChild(b);
+        }
+        _racePage.AddChild(_realmPicker);
+    }
+
+    private void ToggleRealmPicker()
+    {
+        if (_realmPicker is not null)
+            _realmPicker.Visible = !_realmPicker.Visible;
+    }
+
     private static void Wire(RetailWindow w, Action action, params string[] ids)
     {
         foreach (string id in ids)
@@ -743,6 +778,11 @@ public partial class CreationScreen : Control
     // The class tree in the layout's colours: no panel (the canvas draws the column), grey names, gold when chosen.
     private static void StyleTree(Tree tree)
     {
+        var hover = new StyleBoxFlat { BgColor = new Color(1, 1, 1, 0.08f) };
+        tree.AddThemeStyleboxOverride("hovered", hover);
+        tree.AddThemeStyleboxOverride("hovered_dimmed", hover);
+        tree.AddThemeColorOverride("font_hovered_color", Colors.White);
+        tree.AddThemeColorOverride("font_hovered_dimmed_color", Colors.White);
         tree.AddThemeStyleboxOverride("panel", new StyleBoxEmpty());
         tree.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
         var chosen = new StyleBoxFlat { BgColor = new Color(0.35f, 0.27f, 0.08f, 0.7f) };
