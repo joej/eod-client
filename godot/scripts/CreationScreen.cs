@@ -412,7 +412,14 @@ public partial class CreationScreen : Control
         Wire(w, () => _stage.Zoom(1 / 1.15f), "1030");
 
         Wire(w, () => Cancelled?.Invoke(), "1002", "1039");
-        Wire(w, () => Cancelled?.Invoke(), "1013", "1040");
+        // The layout puts the Cancel caption at x 163, about 90 pixels right of its button (76): centred under it (ours).
+        if (w.Get<Button>("1002") is { } quit && w.Get<Button>("1039") is { } caption)
+            caption.Position = new Vector2(quit.Position.X + (quit.Size.X - caption.Size.X) / 2, caption.Position.Y);
+        Wire(w, () =>
+        {
+            ShowStep("race");
+            ToggleRealmPicker();
+        }, "1013", "1040");
         Wire(w, () => ShowStep("race"), "1004", "1041");
         // Continue would open the start-town step (character_location.xml), not built: it creates (ours).
         Wire(w, () => _ = Create(), "1003", "1068");
