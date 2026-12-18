@@ -248,12 +248,17 @@ public sealed class RetailUi
 
     // The layout's size, set again once the control is in the tree: set before, it is held to the default theme's
     // minimum (a 21-pixel button came out 31 tall, the 16-pixel captions too, pushing their text down and off).
+    // Called again, the latest size wins.
     public static T Keep<T>(T control, Vector2 size) where T : Control
     {
         control.Size = size;
-        control.TreeEntered += () => Callable.From(() => control.Size = size).CallDeferred();
+        if (!control.HasMeta(KeptSize))
+            control.TreeEntered += () => Callable.From(() => control.Size = (Vector2)control.GetMeta(KeptSize)).CallDeferred();
+        control.SetMeta(KeptSize, size);
         return control;
     }
+
+    private const string KeptSize = "ui_kept_size";
 
     private static void SetColour(Control control, string name, (int R, int G, int B, int A)? colour)
     {
