@@ -25,7 +25,7 @@
 // quit while running. It prints the server's chat lines and sitting state as they arrive.
 // --cmd (repeatable, with --enter) sends a slash command after entering (and after --goto) and prints the chat
 // and system lines, door states (0x99) and objects (0xD9) that arrive in the next 2 s. Three are ours, not slash
-// commands: "!jumppoint ID" uses a jump point (0x90) and prints the landing and heading, "!interact NAME" talks to an NPC seen by that name (0x7A), "!use SLOT" uses an inventory slot (0x71), "!spam NAME SECONDS" interacts every 50 ms, "!door ID [close]" sends a door click (0x99) for that id, "!target OID" selects an object (0xB0), "!dismount" gets off a steed (0xC8), "!heading H" sends one 0xBA turning to H (0-4095). "/jump to X Y Z REGION" goes through the session's jump, so the
+// commands: "!jumppoint ID" uses a jump point (0x90) and prints the landing and heading, "!interact NAME" talks to an NPC seen by that name (0x7A), "!use SLOT" uses an inventory slot (0x71), "!spam NAME SECONDS" interacts every 50 ms, "!door ID [close]" sends a door click (0x99) for that id, "!target OID" selects an object (0xB0), "!dismount" gets off a steed (0xC8), "!heading H" sends one 0xBA turning to H (0-4095), "!buy ITEM [COUNT]" buys from the open merchant window (0x78), "!give NAME SLOT" hands an item to an NPC (0xDD). "/jump to X Y Z REGION" goes through the session's jump, so the
 // client follows the move (the server would otherwise be sent the old position). --probe-hookpoints (with --enter)
 // asks a keep component for its free hookpoints (C→S 0x6F response 1 → S→C 0x65), then selects each of those and
 // of ids 0-37, 65, 97 and 129 (response 2 → 0x65, then the store 0x63) and prints one line per hookpoint: its items
@@ -123,6 +123,7 @@ await using var connection = new DaocConnection(
     quitChecks ? new PacketLog(QuitWatch, hex: true) : log ? new PacketLog(Console.WriteLine, hex) : null);
 var session = new ClientSession(connection);
 var npcs = new Dictionary<string, ushort>(StringComparer.OrdinalIgnoreCase);   // NPC names seen (0xDA), for !interact
+byte merchantWindow = MerchantWindowType.Normal;   // the last merchant window's type, for !buy
 using var stopKeepAlive = new CancellationTokenSource();
 Task keepAlive = Task.CompletedTask;
 
@@ -253,6 +254,11 @@ async Task StayInWorld(TimeSpan stay)
         {
             ServerPacket packet = await connection.ReceiveAsync(stop.Token);
             counts[packet.Code] = counts.GetValueOrDefault(packet.Code) + 1;
+            if (log && packet.Code == PlayerHeading.Code)   // another player turning on the spot (T100's watcher)
+            {
+                PlayerHeading turn = PlayerHeading.Parse(packet.Payload);
+                Console.WriteLine($"  {(DateTime.UtcNow - started).TotalSeconds:0.0} s: 0xBA session {turn.SessionId} heading {turn.HeadingOnly}");
+            }
             if (DateTime.UtcNow >= nextReport)
             {
                 Console.WriteLine($"  {(DateTime.UtcNow - started).TotalSeconds:0} s: still connected, " +
@@ -463,6 +469,35 @@ async Task Command(string command)
         Note("> dismount");
         await session.DismountAsync();
     }
+    else if (words is ["!at", var ax, var ay, var az] && float.TryParse(ax, System.Globalization.CultureInfo.InvariantCulture, out float atX)
+        && float.TryParse(ay, System.Globalization.CultureInfo.InvariantCulture, out float atY)
+        && float.TryParse(az, System.Globalization.CultureInfo.InvariantCulture, out float atZ))
+    {
+        // "!at X Y Z": report this position (0xA9) from now on: after the admin host moved the character at login, so the
+        // keep-alive doesn't send the old one back.
+        Note($"> at {atX} {atY} {atZ}");
+        await session.MoveToAsync(atX, atY, atZ, session.World?.Position.Heading ?? 0);
+    }
+    else if (words is ["!buy", var bi, ..] && ushort.TryParse(bi, out ushort buyItem))
+    {
+        // "!buy ITEM [COUNT]": buy from the merchant window last opened (C→S 0x78; ITEM = page × 30 + index, as listed).
+        byte buyCount = words.Length > 2 && byte.TryParse(words[2], out byte bc) ? bc : (byte)1;
+        Note($"> buy item {buyItem} x{buyCount}");
+        await session.BuyAsync(buyItem, buyCount, merchantWindow);
+    }
+    else if (words.Length >= 3 && words[0] == "!give" && ushort.TryParse(words[^1], out ushort giveSlot))
+    {
+        // "!give NAME SLOT": hand the item in that slot to the NPC of that name (C→S 0xDD to 1000 + its object id), as
+        // dragging the item onto it does.
+        string name = string.Join(' ', words[1..^1]);
+        if (npcs.TryGetValue(name, out ushort giveTo))
+        {
+            Note($"> give slot {giveSlot} to {name} (#{giveTo})");
+            await session.MoveItemAsync((ushort)(1000 + giveTo), giveSlot);
+        }
+        else
+            Note($"> give to {name}: not seen");
+    }
     else if (words is ["!target", var tid] && ushort.TryParse(tid, out ushort targetId))
     {
         // "!target OID": select an object (C→S 0xB0), e.g. a door from a 0xD9 line, before a command like /door kill.
@@ -497,6 +532,12 @@ async Task<ServerPacket?> Collect(TimeSpan wait, Func<ServerPacket, bool> done, 
         {
             ServerPacket packet = await connection.ReceiveAsync(stop.Token);
             Remember(packet);
+            if (packet.Code == CharacterJump.Code)
+            {
+                // Moved by the server (a GM or the admin host): follow it, or the next 0xA9 would put us back.
+                WorldPosition moved = session.ApplyJump(CharacterJump.Parse(packet.Payload));
+                Note($"  moved by the server (0x04): x {moved.Position.X} y {moved.Position.Y} z {moved.Position.Z}");
+            }
             if (quiet)
             {
                 if (done(packet))
@@ -507,6 +548,23 @@ async Task<ServerPacket?> Collect(TimeSpan wait, Func<ServerPacket, bool> done, 
             {
                 ChatMessage m = ChatMessage.Parse(packet.Payload);
                 Note($"  chat {m.Type}: {m.Text}");
+            }
+            else if (packet.Code == Riding.Code)
+            {
+                Riding ride = Riding.Parse(packet.Payload);
+                Note($"  riding (0xC8): rider {ride.RiderId} steed {ride.SteedId} {(ride.Mount ? "mounts" : "dismounts")}, seat {ride.Seat}");
+            }
+            else if (packet.Code == MerchantPage.Code)
+            {
+                MerchantPage page = MerchantPage.Parse(packet.Payload);
+                merchantWindow = page.WindowType;
+                foreach (MerchantItem item in page.Items)
+                    Note($"  merchant item {page.Page * 30 + item.Index}: {item.Name}, {item.Price} copper");
+            }
+            else if (packet.Code == InventoryUpdate.Code)
+            {
+                foreach ((byte slot, InventoryItem item) in InventoryUpdate.Parse(packet.Payload).Items)
+                    Note($"  inventory slot {slot}: {(item.IsEmpty ? "(empty)" : item.Name)}");
             }
             else if (packet.Code == DoorState.Code)
             {
