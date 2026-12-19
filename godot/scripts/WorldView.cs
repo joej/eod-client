@@ -121,6 +121,8 @@ public partial class WorldView : Node3D
     private bool _autoRunForwardHeld;     // Forward was already held when auto-run began: it counts only once released
     private const float CamMin = 1.25f;  // 50 DAoC units; game.dll cameradistance clamp
     private const float CamMax = 12.5f;  // 500 DAoC units
+    // EOD_INPUT_LOG=1 logs each wheel and pan event the camera gets (scroll speeds differ by mouse, OS and Godot version).
+    private static readonly bool s_inputLog = System.Environment.GetEnvironmentVariable("EOD_INPUT_LOG") == "1";
     private const float WheelFactor = 0.3f;   // macOS wheel Factor per click on Godot 4.8 -> 4.7's (see the wheel handler)
     private bool _lookActive;
     private bool _freshCapture;           // true right after mouse capture, to drop the first delta
@@ -884,6 +886,8 @@ public partial class WorldView : Node3D
         }
         else if (@event is InputEventMouseButton { Pressed: true } wheel && _chase)
         {
+            if (s_inputLog)
+                GD.Print(Inv($"[input] {wheel.ButtonIndex} factor {wheel.Factor:0.###}"));
             // Mouse wheel zooms the chase camera (retail: 50 units a notch, 50-500, first person in past 50).
             // Smooth-scrolling wheels report fractional notches in Factor (0 = a plain notch).
             // At most one notch an event (ours): macOS folds an accelerated scroll into one event worth several notches.
@@ -897,7 +901,11 @@ public partial class WorldView : Node3D
         }
         // macOS trackpads and the Magic Mouse scroll with pan gestures, not wheel buttons; a pinch magnifies.
         else if (@event is InputEventPanGesture pan && _chase)
+        {
+            if (s_inputLog)
+                GD.Print(Inv($"[input] pan {pan.Delta.X:0.###} {pan.Delta.Y:0.###}"));
             Zoom(Mathf.Clamp(pan.Delta.Y * TrackpadNotches, -1f, 1f));   // at most a notch a gesture event (ours)
+        }
         else if (@event is InputEventMagnifyGesture pinch && _chase && pinch.Factor > 0)
             ZoomTo(_firstPerson && pinch.Factor < 1 ? CamMin : _camDistance / pinch.Factor);
         else if (@event is InputEventMouseMotion mm && _lookActive)

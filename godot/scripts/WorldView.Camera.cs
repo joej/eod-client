@@ -99,7 +99,9 @@ public partial class WorldView
     }
 
     private const float ZoomStep = 50 * RegionMetresPerUnit;   // a wheel notch (retail)
-    private const float TrackpadNotches = 0.1f;                // a trackpad/Magic Mouse scroll unit, in notches (ours)
+    // A trackpad/Magic Mouse scroll unit, in notches (ours: 0.1 on Godot 4.7). Godot 4.8 sends macOS pan gestures in raw
+    // pixels where 4.7 scaled them by 0.03, so the same scroll is 0.1 x 0.03 notches a pixel now.
+    private const float TrackpadNotches = 0.1f * 0.03f;
     private const float FirstPersonEyeUnits = 68, SwimEyeUnits = 12;
 
     private bool _firstPerson;
