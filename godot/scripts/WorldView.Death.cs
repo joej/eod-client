@@ -70,8 +70,13 @@ public partial class WorldView
         _bridge.PlayerRevived += r =>
         {
             Log.Print($"[world] #{r.ObjectId} revived");
+            // OpenDAoC sends us a revive at every world entry and region change (PlayerInitRequestHandler), dead or not:
+            // only a dead character has anything to undo.
             if (r.ObjectId == _world.Position.ObjectId)
-                Revive();
+            {
+                if (_dead)
+                    Revive();
+            }
             else if (_entities.TryGetValue(r.ObjectId, out Entity? e))
             {
                 DropEntity(e, false);
