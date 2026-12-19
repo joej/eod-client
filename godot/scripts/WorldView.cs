@@ -778,6 +778,15 @@ public partial class WorldView : Node3D
 
     public override void _Input(InputEvent @event)
     {
+        // The pointer is captured only while a button holds a drag (right: mouse-look; left: the corner scale drag).
+        // A capture with neither held is stray (a release lost to a window, a move between regions): give the pointer
+        // back at once instead of leaving the player without one (owner 2026-12-18).
+        if (@event is InputEventMouseMotion && Input.MouseMode == Input.MouseModeEnum.Captured
+            && !Input.IsMouseButtonPressed(MouseButton.Right) && _scaleDragFrom is null)
+        {
+            (_lookActive, _rightDown, _freshCapture) = (false, false, false);
+            Input.MouseMode = Input.MouseModeEnum.Visible;
+        }
         if (InterfaceScaleDrag(@event))
         {
             GetViewport().SetInputAsHandled();
