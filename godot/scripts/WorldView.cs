@@ -838,18 +838,38 @@ public partial class WorldView : Node3D
         {
             // A right click without a drag interacts with what is under the cursor (resolved in the physics
             // frame); a drag is mouse-look. In the classic layout the right button walks instead.
+            // The mouse is captured only once the press turns into a drag (StartMouseLook), never on the press: capturing
+            // moves the pointer to the middle of the window, and a game window (chat tab menu, an INFO click) may take the
+            // release, so a plain right click never moves the pointer (owner 2026-12-18). A release whose press this view
+            // didn't take (it went to a window) is ignored: it used to warp the pointer to a stale spot (top-left).
             if (mb.Pressed)
-                (_rightFrom, _rightMoved, _rightDownAt) = (mb.Position, 0, _seconds);
-            else if (_lookActive && _seconds - _rightDownAt <= 0.25 && !KeyBindings.Moves(MouseButton.Right))
-                _pendingInteract = _rightFrom;   // released within 250 ms: a click (retail), not mouselook
-            _lookActive = mb.Pressed;
-            // Mouselook turns the character and keeps the camera's orbit angle (retail; snapback is off by default).
-            Input.MouseMode = mb.Pressed ? Input.MouseModeEnum.Captured : Input.MouseModeEnum.Visible;
-            // Capturing moves the pointer to the middle of the window: put it back where the button went down, so a
-            // right click on someone doesn't leave the pointer in the centre (owner 2026-12-15).
-            if (!mb.Pressed)
-                GetViewport().WarpMouse(_rightFrom);
-            _freshCapture = mb.Pressed;   // swallow the first (often huge) motion delta after capture
+                (_rightDown, _rightFrom, _rightMoved, _rightDownAt) = (true, mb.Position, 0, _seconds);
+            else if (_rightDown)
+            {
+                _rightDown = false;
+                if (!_lookActive && _seconds - _rightDownAt <= 0.25 && !KeyBindings.Moves(MouseButton.Right))
+                    _pendingInteract = _rightFrom;   // released within 250 ms without a drag: a click (retail)
+                if (_lookActive)
+                {
+                    _lookActive = false;
+                    Input.MouseMode = Input.MouseModeEnum.Visible;
+                    GetViewport().WarpMouse(_rightFrom);   // back where the button went down (owner 2026-12-15)
+                }
+            }
+        }
+        else if (@event is InputEventMouseMotion rm && _rightDown && !_lookActive)
+        {
+            // Right button held on the world: a drag past 4 pixels starts mouse-look (turns the character and keeps
+            // the camera's orbit angle; retail, snapback off by default). The button may have been released over a
+            // window that kept the release: then there is no drag to start.
+            if (!Input.IsMouseButtonPressed(MouseButton.Right))
+                _rightDown = false;
+            else if (rm.Position.DistanceTo(_rightFrom) > 4)
+            {
+                _lookActive = true;
+                Input.MouseMode = Input.MouseModeEnum.Captured;
+                _freshCapture = true;   // swallow the first (often huge) motion delta after capture
+            }
         }
         else if (@event is InputEventMouseButton { Pressed: true } wheel && _chase)
         {

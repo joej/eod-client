@@ -19,6 +19,7 @@ public partial class WorldView
     private ushort _target;                  // the object we target (0: none)
     private Vector2? _pendingInteract;       // a right click to resolve in the physics frame
     private Vector2 _rightFrom;
+    private bool _rightDown;                 // the world took the right press (not a window): its release is ours
     private float _rightMoved;               // how far the mouse moved while the right button was down
 
     // --interact: the creature to walk up to and talk to (dev; 0 none), and when to give up.
