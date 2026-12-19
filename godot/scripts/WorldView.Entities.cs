@@ -42,6 +42,10 @@ public partial class WorldView
 
     private void OnWorldObject(ObjectCreate o)
     {
+        // OpenDAoC sends every object in range again every 30 s (world_object_update_interval): the same one, unchanged,
+        // keeps its node instead of being rebuilt.
+        if (_worldObjects.TryGetValue(o.ObjectId, out ObjectCreate? known) && known == o && _objectNodes.ContainsKey(o.ObjectId))
+            return;
         _worldObjects[o.ObjectId] = o;
         DrawWorldObject(o);
         RegisterGroundObject(o);
