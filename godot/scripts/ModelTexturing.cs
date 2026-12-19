@@ -22,6 +22,9 @@ public static class ModelTexturing
     /// </summary>
     public static Node3D? LoadGlb(string path, params string[] textureDirs) => LoadGlb(path, out _, textureDirs);
 
+    // Empty models already logged (once each; models load on worker threads too).
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> s_emptyNoted = new();
+
     [System.ThreadStatic] private static string? _loading;   // the glb being textured, for --fallbacks
 
     /// <summary>As <see cref="LoadGlb(string, string[])"/>, also giving how many surfaces were textured.</summary>
@@ -31,7 +34,11 @@ public static class ModelTexturing
         var doc = new GltfDocument();
         var state = new GltfState();
         Error err = doc.AppendFromFile(path, state);
-        if (err != Error.Ok || doc.GenerateScene(state) is not Node3D scene)
+        // A model with no nodes (most are particle effects, whose systems come from the file beside it) gets an empty
+        // node of its own: Godot would build the same, with a warning and a stack trace for each load.
+        bool empty = err == Error.Ok && state.GetNodes().Count == 0;
+        Node3D? built = empty ? new Node3D { Name = path.GetFile().GetBaseName() } : err == Error.Ok ? doc.GenerateScene(state) as Node3D : null;
+        if (built is not Node3D scene)
         {
             GD.PrintErr($"[models] could not load {path} ({err})");
             Fallbacks.Note("model won't load", path.GetFile());
@@ -48,7 +55,9 @@ public static class ModelTexturing
         _loading = null;
         // Its particle systems (fire, smoke, glows), when the converter wrote any beside it: part of the loaded model, so
         // every copy of it has them (zone objects, ground objects, keeps, monster effects, quest glyphs).
-        NifParticles.Attach(scene, path, textureDirs);
+        int particles = NifParticles.Attach(scene, path, textureDirs);
+        if (empty && particles == 0 && s_emptyNoted.TryAdd(path, 0))
+            Log.Info($"[models] {path.GetFile()} has nothing to draw (no meshes, no particles): an empty node in its place");
         MaterialAnims.Attach(scene, path);
         Billboards.Attach(scene);
         PrepareOwnAnimations(scene);
