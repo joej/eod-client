@@ -116,7 +116,7 @@ public partial class WorldView
 
         string text = sb.ToString().TrimEnd();
         _dev.SetInspect(text, true);
-        GD.Print("[inspect]\n" + text);
+        Log.Print("[inspect]\n" + text);
     }
 
     // The trimesh collider lists triangles surface by surface, in order, so a face index maps back

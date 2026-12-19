@@ -103,7 +103,7 @@ public partial class WorldView
         foreach (MerchantItem item in page.Items.Take(MerchantPage.ItemsPerPage).Where(i => i.Index < MerchantPage.ItemsPerPage))
             _merchantSlots[page.Page, item.Index] = item;
         (_merchantType, _merchantPageCount) = (page.WindowType, page.Page + 1);
-        GD.Print($"[world] merchant {_merchantId}: page {page.Page}, {page.Items.Count} item(s), type {page.WindowType}");
+        Log.Print($"[world] merchant {_merchantId}: page {page.Page}, {page.Items.Count} item(s), type {page.WindowType}");
         _merchantWindow.Visible = true;
         if (_statsPanel is not null && !(_statsPanel.Visible && _statsPage == StatsInventory))
             ToggleStatsPage(StatsInventory);
@@ -264,7 +264,7 @@ public partial class WorldView
             Reply("You may only buy up to 100 items at a time.");
             return;
         }
-        GD.Print($"[merchant] /mbuy {n} of {item.Name}");
+        Log.Print($"[merchant] /mbuy {n} of {item.Name}");
         if (item.CanUse)
             BuyNow(item, n);
         else
@@ -313,21 +313,21 @@ public partial class WorldView
             .OfType<MerchantItem>().OrderBy(i => !i.CanUse).ThenBy(i => i.Price).FirstOrDefault();
         if (pick is null)
         {
-            GD.Print("[merchant] --buy-sell: nothing for sale");
+            Log.Print("[merchant] --buy-sell: nothing for sale");
             return;
         }
         for (int row = 0; row < _merchantList.ItemCount; row++)
             if (_merchantList.GetItemMetadata(row).VariantType == Variant.Type.Int && _merchantList.GetItemMetadata(row).AsInt32() == pick.Index)
                 _merchantList.Select(row);
         var before = _bridge.Inventory.Items.Keys.Where(k => k is >= InventorySlot.FirstBackpack and <= InventorySlot.LastBackpack).ToHashSet();
-        GD.Print($"[merchant] --buy-sell: buying {pick.Name} [{PriceText(pick.Price, _merchantType)}], money {(_money is { } m ? Money(m) : "?")}");
+        Log.Print($"[merchant] --buy-sell: buying {pick.Name} [{PriceText(pick.Price, _merchantType)}], money {(_money is { } m ? Money(m) : "?")}");
         Buy();
         GetTree().CreateTimer(2.0).Timeout += () =>
         {
             byte? bought = _bridge.Inventory.Items.Keys
                 .Where(k => k is >= InventorySlot.FirstBackpack and <= InventorySlot.LastBackpack && !before.Contains(k))
                 .Select(k => (byte?)k).FirstOrDefault();
-            GD.Print($"[merchant] --buy-sell: {(bought is byte b ? $"in backpack slot {b}" : "nothing new in the backpack")}, money {(_money is { } m2 ? Money(m2) : "?")}");
+            Log.Print($"[merchant] --buy-sell: {(bought is byte b ? $"in backpack slot {b}" : "nothing new in the backpack")}, money {(_money is { } m2 ? Money(m2) : "?")}");
             if (bought is not byte slot)
                 return;
             _miniSlot = slot;
@@ -336,7 +336,7 @@ public partial class WorldView
             {
                 _miniSlot = slot;
                 Sell();
-                GetTree().CreateTimer(2.0).Timeout += () => GD.Print(
+                GetTree().CreateTimer(2.0).Timeout += () => Log.Print(
                     $"[merchant] --buy-sell: slot {slot} {(_bridge.Inventory.Items.ContainsKey(slot) ? "still full" : "empty")}, money {(_money is { } m3 ? Money(m3) : "?")}, window {(_merchantWindow is { Visible: true } ? "open" : "closed")}");
             };
         };

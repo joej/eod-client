@@ -65,7 +65,7 @@ public partial class WorldView
             _chatFile = null;
             return;
         }
-        GD.Print($"[chat] logging to {path}");
+        Log.Print($"[chat] logging to {path}");
         Reply($"Chat Logging Enabled to file: {path}");
         Reply("To stop logging, type /chatlog again.");
     }

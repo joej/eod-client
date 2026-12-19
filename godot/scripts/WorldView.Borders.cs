@@ -78,7 +78,7 @@ public partial class WorldView
             }
         }
         AddChild(_borders);
-        GD.Print($"[world] zone borders: {zones} zones of region {_world.Position.RegionId}");
+        Log.Print($"[world] zone borders: {zones} zones of region {_world.Position.RegionId}");
     }
 
     private readonly System.Collections.Generic.List<(Label3D Label, Vector3 From, Vector3 To, Vector3 Inward)> _borderLabels = [];

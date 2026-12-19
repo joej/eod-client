@@ -76,14 +76,14 @@ public partial class GameAudio : Node
         string? dir = library is null ? null : System.IO.Path.Combine(library, "sounds");
         if (dir is null || !System.IO.File.Exists(System.IO.Path.Combine(dir, "cc_sounds.csv")))
         {
-            GD.Print("[sound] no library/sounds (make sounds): silent");
+            Log.Print("[sound] no library/sounds (make sounds): silent");
             return null;
         }
         foreach (string bus in (string[])[MusicBus, EffectsBus, AmbientMusicBus, AmbientSoundBus])
             EnsureBus(bus);
         Instance = new GameAudio(dir);
         Instance.ApplyVolumes();
-        GD.Print($"[sound] {Instance.Tables.Sounds.Count} sounds from {dir}");
+        Log.Print($"[sound] {Instance.Tables.Sounds.Count} sounds from {dir}");
         return Instance;
     }
 
@@ -289,7 +289,7 @@ public partial class GameAudio : Node
         }
         v.Players.Add((player, baseVolume));
         if (_log)
-            GD.Print($"[sound] play {p.Row.Name} ({p.Row.File}) vol {baseVolume * v.Gain:0.00}{(p.Loop ? " loop" : "")}" +
+            Log.Print($"[sound] play {p.Row.Name} ({p.Row.File}) vol {baseVolume * v.Gain:0.00}{(p.Loop ? " loop" : "")}" +
                      $"{(v.At is Vector3 at3 ? $" at {at3}" : "")} bus {p.Bus}");
     }
 
@@ -351,7 +351,7 @@ public partial class GameAudio : Node
         }
         else
         {
-            GD.Print($"[sound] {row.Name}: no file {row.File}");
+            Log.Print($"[sound] {row.Name}: no file {row.File}");
             Fallbacks.Note("sound file not found", $"{row.File} ({row.Name})");
         }
         _streams[key] = stream;
@@ -418,7 +418,7 @@ public partial class GameAudio : Node
         if (Tables.Mp3File(name) is not string file ||
             _folders.Select(f => System.IO.Path.Combine(f, file.ToLowerInvariant())).FirstOrDefault(System.IO.File.Exists) is not string path)
         {
-            GD.Print($"[sound] music {name}: no file");
+            Log.Print($"[sound] music {name}: no file");
             return;
         }
         StopMusic(fade);
@@ -428,7 +428,7 @@ public partial class GameAudio : Node
         _music.Play();
         (_musicFade, MusicName) = (fade <= 0 ? 1 : 0, name);
         _musicTarget = 1f;
-        GD.Print($"[sound] music {name} ({file})");
+        Log.Print($"[sound] music {name} ({file})");
     }
 
     /// <summary>Fades the music out.</summary>
@@ -457,7 +457,7 @@ public partial class GameAudio : Node
             _music.VolumeDb = Mathf.LinearToDb(Math.Max(1e-4f, _musicFade));
             if (!_music.Playing)
             {
-                GD.Print($"[sound] music {MusicName} ended");
+                Log.Print($"[sound] music {MusicName} ended");
                 _music.QueueFree();
                 (_music, MusicName) = (null, null);
             }

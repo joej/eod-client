@@ -62,10 +62,10 @@ public partial class StageView : Node3D
             GetTree().Quit(1);
             return;
         }
-        GD.Print($"[stage] {Show(stage, library)}");
+        Log.Print($"[stage] {Show(stage, library)}");
         byte[] b = (Arg("--look") ?? "44,44,20,01,00,20,00").Split(',').Select(x => Convert.ToByte(x.Trim(), 16))
             .Concat(new byte[7]).Take(7).ToArray();
-        GD.Print($"[stage] figure: {SetFigure(ushort.Parse(Arg("--model") ?? "32"), new CharacterLook(b[0], b[1], b[2], b[3], b[4], b[5], b[6]))}");
+        Log.Print($"[stage] figure: {SetFigure(ushort.Parse(Arg("--model") ?? "32"), new CharacterLook(b[0], b[1], b[2], b[3], b[4], b[5], b[6]))}");
         if (float.TryParse(Arg("--turn"), System.Globalization.CultureInfo.InvariantCulture, out float turn))
             Turn(turn);
         UseCamera(Arg("--camera") ?? "full");
@@ -353,7 +353,7 @@ public partial class StageView : Node3D
         if (System.IO.Path.GetDirectoryName(path) is { Length: > 0 } dir)
             DirAccess.MakeDirRecursiveAbsolute(dir);
         Error err = img.SavePng(path);
-        GD.Print($"[stage] shot {(err == Error.Ok ? "saved" : "failed: " + err)}");
+        Log.Print($"[stage] shot {(err == Error.Ok ? "saved" : "failed: " + err)}");
         GetTree().Quit(err == Error.Ok ? 0 : 1);
     }
 

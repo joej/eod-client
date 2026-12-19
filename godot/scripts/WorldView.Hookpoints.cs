@@ -48,7 +48,7 @@ public partial class WorldView
                 _hookpointTable[f[0]] = points = [];
             points[id] = new Vector3(F(f[3]), F(f[4]), F(f[5]));
         }
-        GD.Print($"[keeps] hookpoints for {_hookpointTable.Count} piece models");
+        Log.Print($"[keeps] hookpoints for {_hookpointTable.Count} piece models");
         return _hookpointTable;
     }
 
@@ -105,7 +105,7 @@ public partial class WorldView
             return false;
         if (!KeepInteractLocked())
         {
-            GD.Print($"[keeps] hookpoints of keep {keep} component {component}");
+            Log.Print($"[keeps] hookpoints of keep {keep} component {component}");
             _ = Send(() => session.KeepComponentInteractAsync(keep, component, KeepComponentInteract.ShowHookpoints), "keep hookpoints");
         }
         return true;
@@ -118,7 +118,7 @@ public partial class WorldView
             return false;
         if (!KeepInteractLocked())
         {
-            GD.Print($"[keeps] store of hookpoint {id} (keep {keep} component {component})");
+            Log.Print($"[keeps] store of hookpoint {id} (keep {keep} component {component})");
             _ = Send(() => session.KeepComponentInteractAsync(keep, component, KeepComponentInteract.SelectHookpoint, id), "hookpoint store");
         }
         return true;
@@ -127,14 +127,14 @@ public partial class WorldView
     // S→C 0x65: the free hookpoints (none: the answer to a selection, before its 0x63).
     private void OnKeepHookpoints(KeepHookpoints h)
     {
-        GD.Print($"[keeps] keep {h.KeepId} component {h.ComponentId}: free [{string.Join(", ", h.Free)}]");
+        Log.Print($"[keeps] keep {h.KeepId} component {h.ComponentId}: free [{string.Join(", ", h.Free)}]");
         if (h.Free.Count == 0)
             return;
         ClearHookpointMarkers();
         if (!_keeps.TryGetValue(h.KeepId, out Keep? keep) || !keep.Nodes.TryGetValue(h.ComponentId, out Node3D? piece)
             || !piece.HasMeta("glb") || !HookpointTable().TryGetValue(piece.GetMeta("glb").AsString(), out var points))
         {
-            GD.Print("[keeps] no piece or hookpoint table for it");
+            Log.Print("[keeps] no piece or hookpoint table for it");
             return;
         }
         foreach (byte id in h.Free)
@@ -143,7 +143,7 @@ public partial class WorldView
         if (_hookpointMarkers.Count > 0)
         {
             (float x, float y, float z) = ToRegion(_hookpointMarkers[0].GlobalPosition);
-            GD.Print(System.FormattableString.Invariant($"[keeps] {_hookpointMarkers.Count} markers; the first at {x:0} {y:0} {z:0}"));
+            Log.Print(System.FormattableString.Invariant($"[keeps] {_hookpointMarkers.Count} markers; the first at {x:0} {y:0} {z:0}"));
         }
     }
 
@@ -196,7 +196,7 @@ public partial class WorldView
 
     private void OnHookpointStore(HookpointStore st)
     {
-        GD.Print($"[keeps] store of hookpoint {st.HookpointId}: {string.Join(", ", st.Items.Select(i => $"{i.Index} {i.Name} {i.Price}"))}");
+        Log.Print($"[keeps] store of hookpoint {st.HookpointId}: {string.Join(", ", st.Items.Select(i => $"{i.Index} {i.Name} {i.Price}"))}");
         _store = st;
         if (_storeWindow is null || !IsInstanceValid(_storeWindow))
             return;
@@ -217,7 +217,7 @@ public partial class WorldView
         if (_store is not HookpointStore st || _storeList?.GetSelectedItems() is not { Length: > 0 } sel || _session is not { } session)
             return;
         var row = (ushort)_storeList.GetItemMetadata(sel[0]).AsInt32();
-        GD.Print($"[keeps] buy row {row} at hookpoint {st.HookpointId}");
+        Log.Print($"[keeps] buy row {row} at hookpoint {st.HookpointId}");
         _ = Send(() => session.BuyHookpointAsync(st.KeepId, st.ComponentId, st.HookpointId, row), "hookpoint buy");
         _storeWindow!.Visible = false;
     }
@@ -231,7 +231,7 @@ public partial class WorldView
             .OrderBy(p => p.Piece.GlobalPosition.DistanceTo(_camera.GlobalPosition)).FirstOrDefault();
         if (nearest.Piece is null)
         {
-            GD.Print("[keeps] --hookpoint-demo: no keep piece with hookpoints");
+            Log.Print("[keeps] --hookpoint-demo: no keep piece with hookpoints");
             return;
         }
         var points = HookpointTable()[nearest.Piece.GetMeta("glb").AsString()];

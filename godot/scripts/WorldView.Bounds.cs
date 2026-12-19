@@ -41,7 +41,7 @@ public partial class WorldView
         if (_seconds >= _wallNoteAt)
         {
             _wallNoteAt = _seconds + 5;
-            GD.Print($"[world] held by a zone edge wall at ({x:0}, {y:0})");
+            Log.Print($"[world] held by a zone edge wall at ({x:0}, {y:0})");
         }
         Vector3 r = ToGodot(x, y, tz);
         return new Vector3(r.X, to.Y, r.Z);

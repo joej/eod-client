@@ -125,7 +125,7 @@ public partial class WorldView
     {
         _quest = q;
         _questChosen.Clear();
-        GD.Print($"[quest] {(q.Offer ? "offer" : "finish")} {q.QuestId} \"{q.Name}\" from {q.GiverId}: {q.Rewards.Count} rewards, "
+        Log.Print($"[quest] {(q.Offer ? "offer" : "finish")} {q.QuestId} \"{q.Name}\" from {q.GiverId}: {q.Rewards.Count} rewards, "
             + $"choose {q.ChoiceOf} of {q.OptionalRewards.Count}, {q.Money} copper, {q.ExperiencePercent}% xp");
         if (_questWindow is null || !IsInstanceValid(_questWindow))
             return;
@@ -197,7 +197,7 @@ public partial class WorldView
         IReadOnlyList<QuestReward> list = optional ? q.OptionalRewards : q.Rewards;
         if (index >= list.Count)
             return;
-        GD.Print($"[quest] delve reward {list[index].Id} ({list[index].Item.Name})");
+        Log.Print($"[quest] delve reward {list[index].Id} ({list[index].Item.Name})");
         _ = Send(() => session.RequestDetailAsync(29, list[index].Id), "quest reward delve");
     }
 
@@ -207,14 +207,14 @@ public partial class WorldView
             return;
         if (q.Offer)
         {
-            GD.Print($"[quest] offer {q.QuestId} {(yes ? "accepted" : "declined")}");
+            Log.Print($"[quest] offer {q.QuestId} {(yes ? "accepted" : "declined")}");
             if (_session is { } session)
                 _ = Send(() => session.AnswerDialogAsync(q.AcceptDialog, yes), "quest offer");
         }
         else
         {
             byte[] chosen = yes ? [.. _questChosen.Order()] : [];
-            GD.Print(yes ? $"[quest] finish {q.QuestId}, rewards chosen: {string.Join(", ", chosen)}" : $"[quest] finish {q.QuestId}: not yet");
+            Log.Print(yes ? $"[quest] finish {q.QuestId}, rewards chosen: {string.Join(", ", chosen)}" : $"[quest] finish {q.QuestId}: not yet");
             if (_session is { } session)
                 _ = Send(() => session.ChooseQuestRewardAsync(yes, chosen, q.QuestId, q.GiverId), "quest finish");
         }
@@ -281,7 +281,7 @@ public partial class WorldView
             _journal.Remove(e.Index);
         else
             _journal[e.Index] = e;
-        GD.Print($"[quest] journal {e.Index}: {(e.IsEmpty ? "(cleared)" : e.Name)}");
+        Log.Print($"[quest] journal {e.Index}: {(e.IsEmpty ? "(cleared)" : e.Name)}");
         ShowJournal();
     }
 
@@ -342,7 +342,7 @@ public partial class WorldView
             return;
         AskYesNo("Are you sure you want to delete\nthe following quest?\n\n\n" + (e.Name.Length > 0 ? e.Name : "Bad Quest Slot"), () =>
         {
-            GD.Print($"[quest] remove journal line {index} ({e.Name})");
+            Log.Print($"[quest] remove journal line {index} ({e.Name})");
             if (_session is { } session)
                 _ = Send(() => session.RemoveQuestAsync(index), "remove quest");
         });

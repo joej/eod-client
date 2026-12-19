@@ -86,7 +86,7 @@ public partial class WorldView
                     _fxRows[fxId] = new FxRow(c[1], c[2].Trim(), Num(3) / 1000f, Num(4) <= 0 ? 1f : Num(4) / 100f, (int)Num(5),
                         Num(6) != 0, (int)Num(7), Num(8));
                 }
-            GD.Print($"[spellfx] {_fxRows.Count} drawable spell effects");
+            Log.Print($"[spellfx] {_fxRows.Count} drawable spell effects");
         }
         if (id <= 0)
             return null;

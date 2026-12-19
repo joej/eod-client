@@ -44,7 +44,7 @@ public partial class WorldView
                 return true;
             case "/map":
                 ToggleMap();
-                GD.Print("[local] /map: map toggled");
+                Log.Print("[local] /map: map toggled");
                 return true;
             case "/quickbar":
                 QuickbarCommand(words);
@@ -110,7 +110,7 @@ public partial class WorldView
     // A reply in the chat window, and in the log as the server's lines are.
     private void Reply(string text)
     {
-        GD.Print($"[local] {text}");
+        Log.Print($"[local] {text}");
         AppendChat(text, LocalReply);
     }
 
@@ -200,7 +200,7 @@ public partial class WorldView
             return;
         _torch.Visible = lit;
         ClientSettings.Torch = lit;
-        GD.Print($"[world] torch {(lit ? "lit" : "out")}");
+        Log.Print($"[world] torch {(lit ? "lit" : "out")}");
         if (announce)
             AppendChat(lit ? "You light your torch." : "You put out your torch.", LocalReply);   // the wording is ours
     }

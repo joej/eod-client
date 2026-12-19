@@ -114,7 +114,7 @@ public partial class WorldView
                 root.AddChild(lamp);
             }
         parts.Root.AddChild(root);
-        GD.Print($"[world] zone {parts.Id}: {lights.Count} lamp(s)");
+        Log.Print($"[world] zone {parts.Id}: {lights.Count} lamp(s)");
         yield return true;
     }
 
@@ -205,7 +205,7 @@ public partial class WorldView
             built++;
             yield return true;
         }
-        GD.Print($"[world] zone {parts.Id}: terrain ({textured} ground tile(s) textured, {built} collider(s))");
+        Log.Print($"[world] zone {parts.Id}: terrain ({textured} ground tile(s) textured, {built} collider(s))");
     }
 
     // A node's transform relative to an ancestor, from the local transforms (works outside the tree).
@@ -294,7 +294,7 @@ public partial class WorldView
         else
             zoneRoot.Free();
         parts.Distinct = used.Count;
-        GD.Print($"[world] zone {parts.Id}: {parts.Placed} object(s), {parts.Distinct} distinct model(s), " +
+        Log.Print($"[world] zone {parts.Id}: {parts.Placed} object(s), {parts.Distinct} distinct model(s), " +
             $"{parts.TexturedModels} textured ({parts.TexturedSurfaces} surface(s))");
     }
 
@@ -347,7 +347,7 @@ public partial class WorldView
         water.Name = "Water";
         parts.Root.AddChild(water);
         parts.Water = water;
-        GD.Print($"[world] zone {parts.Id}: water {parts.WaterBodies} bod{(parts.WaterBodies == 1 ? "y" : "ies")}");
+        Log.Print($"[world] zone {parts.Id}: water {parts.WaterBodies} bod{(parts.WaterBodies == 1 ? "y" : "ies")}");
     }
 
     // Applies a zone's sky from sky.csv (written by `mpk sky` beside zone.csv) for one weather condition: the sky shader's
@@ -445,7 +445,7 @@ public partial class WorldView
         _fogShare = Mathf.Clamp(FogNumber("fog.amount") / 100f, 0f, 1f);
         float clip = _zoneClip, amount = _fogShare;
         string name = kv.GetValueOrDefault("sky", "?");
-        GD.Print($"[world] sky: sky_{name} {condition}, zone view {clip:0} m, fogged share {amount:0.00}" +
+        Log.Print($"[world] sky: sky_{name} {condition}, zone view {clip:0} m, fogged share {amount:0.00}" +
             (SkyOverride is uint fixedTime ? $", fixed time {GameClock.Format(fixedTime)}" : ""));
         return name;
     }
@@ -533,7 +533,7 @@ public partial class WorldView
         _environment.FogSkyAffect = 0f;
         _environment.FogDepthEnd = view;
         _environment.FogDepthBegin = view * (1f - _fogShare);
-        GD.Print($"[world] view distance {ClientSettings.ViewDistances[setting].Label}: {view:0} m" +
+        Log.Print($"[world] view distance {ClientSettings.ViewDistances[setting].Label}: {view:0} m" +
             (_fogShare > 0 ? $", fog {_environment.FogDepthBegin:0}-{view:0} m" : ""));
     }
 

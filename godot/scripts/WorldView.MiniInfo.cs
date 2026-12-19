@@ -141,7 +141,7 @@ public partial class WorldView
         string kind = type == DetailRequest.StyleDelve ? "Style" : "Spell";
         if (_session is null || _bridge.Delves.Get(kind, id) is not null || !_session.Delves.ShouldAsk(type, id))
             return;
-        GD.Print($"[world] delve request type {type}, id {id}");
+        Log.Print($"[world] delve request type {type}, id {id}");
         _ = _session.RequestDetailAsync(type, id);
     }
 
@@ -208,7 +208,7 @@ public partial class WorldView
     // A record came: refill the window and the info text that wait for it.
     private void OnDelve(DelveRecord r)
     {
-        GD.Print($"[world] delve: {r.Kind} {r.Index} \"{r.Name}\" ({r.Values.Count} values)");
+        Log.Print($"[world] delve: {r.Kind} {r.Index} \"{r.Name}\" ({r.Values.Count} values)");
         if (_miniSkill is SkillInfo m && m.Id == r.Index)
             FillMiniInfo();
         if (_infoSkill is SkillInfo i && (i.Id == r.Index || (r.Kind == "Spell" && Record(i)?.Int("SpecialNumber") == r.Index)))
@@ -247,7 +247,7 @@ public partial class WorldView
             _infoText.Pop();
         }
         _infoWindow.Visible = true;
-        GD.Print($"[world] info window \"{_infoTitle.Text}\": {lines.Count} lines from the {r.Kind} record");
+        Log.Print($"[world] info window \"{_infoTitle.Text}\": {lines.Count} lines from the {r.Kind} record");
     }
 
     // INFO, REPAIR, CRAFT or SALVAGE on the selected item: 0xD8 with the action's type and the item's slot.
@@ -267,7 +267,7 @@ public partial class WorldView
                 new Color(1f, 1f, 1f));
             return;
         }
-        GD.Print($"[world] item slot {slot}: detail request type {type}");
+        Log.Print($"[world] item slot {slot}: detail request type {type}");
         _ = _session.RequestDetailAsync(type, slot);
     }
 
@@ -275,7 +275,7 @@ public partial class WorldView
     {
         if (_session is null || _miniSlot is not byte slot || RepeatedUse($"item.{slot}.{type}"))
             return;
-        GD.Print($"[world] using slot {slot}, use type {type}");
+        Log.Print($"[world] using slot {slot}, use type {type}");
         _ = _session.UseSlotAsync(slot, type);
     }
 
@@ -287,7 +287,7 @@ public partial class WorldView
         {
             var (r, g, b) = ChatRules.Palette[ChatRules.DefaultColour(ChatType.Important)];
             AppendChat(notice, Color.Color8(r, g, b));
-            GD.Print($"[world] text window \"{w.Caption}\" shown as a chat notice");
+            Log.Print($"[world] text window \"{w.Caption}\" shown as a chat notice");
             return;
         }
         if (_infoWindow is null || !IsInstanceValid(_infoWindow) || _infoText is null)
@@ -301,7 +301,7 @@ public partial class WorldView
         foreach (string line in w.Lines)
             _infoText.AddText(line + "\n");
         _infoWindow.Visible = true;
-        GD.Print($"[world] info window \"{w.Caption}\": {w.Lines.Count} lines{(continues ? " (continued)" : "")}");
+        Log.Print($"[world] info window \"{w.Caption}\": {w.Lines.Count} lines{(continues ? " (continued)" : "")}");
     }
 
     // The client's window-text con colours (the mini_info title, the target window), daoc-re RE/75.

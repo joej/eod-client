@@ -641,7 +641,7 @@ public static class ClientSettings
             DisplayServer.WindowSetPosition(fitted.Position);
             if (place.Maximised)
                 DisplayServer.WindowSetMode(DisplayServer.WindowMode.Maximized);
-            GD.Print($"[display] window restored on screen {placeScreen}: {fitted.Position} {fitted.Size}{(place.Maximised ? ", maximised" : "")}");
+            Log.Print($"[display] window restored on screen {placeScreen}: {fitted.Position} {fitted.Size}{(place.Maximised ? ", maximised" : "")}");
             return;
         }
         if (WindowSize is Vector2I size)
@@ -665,7 +665,7 @@ public static class ClientSettings
             return;
         TrackWindow = false;   // the login window's size is ours, not the player's
         int screen = DisplayServer.WindowGetCurrentScreen();
-        GD.Print($"[display] screen {screen}: {DisplayServer.ScreenGetSize(screen)}, usable {DisplayServer.ScreenGetUsableRect(screen).Size}, " +
+        Log.Print($"[display] screen {screen}: {DisplayServer.ScreenGetSize(screen)}, usable {DisplayServer.ScreenGetUsableRect(screen).Size}, " +
                  $"scale {DisplayServer.ScreenGetScale(screen)}");
         DisplayServer.WindowSetFlag(DisplayServer.WindowFlags.Borderless, false);
         DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);

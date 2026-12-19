@@ -56,7 +56,7 @@ public partial class WorldView
             e.Nameplate.Position += shift;
         if (e.QuestGlyph is not null && IsInstanceValid(e.QuestGlyph))
             e.QuestGlyph.Position += shift;
-        GD.Print($"[entity] {m.ObjectId} \"{e.Name}\": model changed to {model} (sent {m.Model}), size {m.Size}" +
+        Log.Print($"[entity] {m.ObjectId} \"{e.Name}\": model changed to {model} (sent {m.Model}), size {m.Size}" +
                  (m.Torch ? ", torch" : "") + (figured ? "" : ": no figure, a capsule"));
     }
 
@@ -67,7 +67,7 @@ public partial class WorldView
             return;
         if ((Figure(model, catacombs: true) ?? Figure(model)) is null)
         {
-            GD.Print($"[entity] own model change to {model} (sent {sent}): no figure, keeping ours");
+            Log.Print($"[entity] own model change to {model} (sent {sent}): no figure, keeping ours");
             return;
         }
         if (_ownFigure is not null && IsInstanceValid(_ownFigure))
@@ -81,7 +81,7 @@ public partial class WorldView
         TryAddOwnFigure(_body);
         ShowOwnBody();
         ApplyOwnModelType();
-        GD.Print($"[entity] own model {before} → {model} (sent {sent})");
+        Log.Print($"[entity] own model {before} → {model} (sent {sent})");
     }
 
     private byte _ownModelType;
@@ -93,7 +93,7 @@ public partial class WorldView
             return;
         _ownModelType = t.Type;
         ApplyOwnModelType();
-        GD.Print($"[entity] own model type {t.Type}");
+        Log.Print($"[entity] own model type {t.Type}");
     }
 
     private void ApplyOwnModelType()
@@ -129,7 +129,7 @@ public partial class WorldView
             }
         }
         RestylePlate(u.ObjectId);   // the level changes an NPC's con colour
-        GD.Print($"[entity] {u.ObjectId} \"{e.Name}\": data update, level {u.Level}" +
+        Log.Print($"[entity] {u.ObjectId} \"{e.Name}\": data update, level {u.Level}" +
                  (u.Guild is null ? "" : $", guild \"{u.Guild}\", {(e.IsPlayer ? "last name" : "name")} \"{u.Name}\""));
     }
 }

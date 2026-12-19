@@ -78,7 +78,7 @@ public partial class WorldView
     // S→C 0xF5.
     private void OnSiegeWindow(SiegeWindow p)
     {
-        GD.Print(p.Closed ? "[siege] window closed"
+        Log.Print(p.Closed ? "[siege] window closed"
             : $"[siege] #{p.WeaponId} \"{p.Title}\": {p.Action} {p.Tenths / 10.0:0.0} s, ammo {p.Ammo.Count} (slot {p.LoadedSlot}), move {p.CanMove}");
         if (p.Closed)
         {
@@ -100,7 +100,7 @@ public partial class WorldView
     // 2 and 3 are those two columns. Action 3 (load) is the loading effect only, no clip.
     private void OnSiegeAnimation(SiegeAnimation a)
     {
-        GD.Print($"[siege] anim #{a.WeaponId}: {a.Action} {a.Milliseconds} ms, target #{a.TargetId} at ({a.X}, {a.Y}, {a.Z}), effect {a.Effect}");
+        Log.Print($"[siege] anim #{a.WeaponId}: {a.Action} {a.Milliseconds} ms, target #{a.TargetId} at ({a.X}, {a.Y}, {a.Z}), effect {a.Effect}");
         if (_siege is SiegeWindow s && a.WeaponId == s.WeaponId && a.Action != SiegeAction.None && a.Milliseconds > 0)
             StartSiegeTimer(a.Milliseconds / 1000.0);
         string? clip = a.Action switch { SiegeAction.Arming => "load", SiegeAction.Fire => "fire", _ => null };
@@ -120,7 +120,7 @@ public partial class WorldView
         weapon.Clip = clip;
         weapon.HoldUntil = _seconds + player.GetAnimation(clip).Length;
         weapon.HoldMoving = false;
-        GD.Print($"[siege] plays {clip} ({player.GetAnimation(clip).Length:0.0} s)");
+        Log.Print($"[siege] plays {clip} ({player.GetAnimation(clip).Length:0.0} s)");
     }
 
     private void StartSiegeTimer(double seconds) => (_siegeTimerStart, _siegeTimerEnd) = (_seconds, _seconds + seconds);
@@ -184,7 +184,7 @@ public partial class WorldView
             return;
         }
         _lastSiegeCommand = _seconds;
-        GD.Print($"[siege] command {command}{(command == SiegeCommand.Load ? $" slot {ammoSlot}" : "")}");
+        Log.Print($"[siege] command {command}{(command == SiegeCommand.Load ? $" slot {ammoSlot}" : "")}");
         _ = Send(() => session.CommandSiegeAsync(command, ammoSlot), "siege command");
     }
 

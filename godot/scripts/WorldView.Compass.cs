@@ -25,7 +25,7 @@ public partial class WorldView
         string path = (_libraryPath ?? "").PathJoin("icons").PathJoin("compass.bmp");
         if (_libraryPath is null || !Godot.FileAccess.FileExists(path))
         {
-            GD.Print("[hud] no compass art (make icons)");
+            Log.Print("[hud] no compass art (make icons)");
             return;
         }
         var img = new Image();

@@ -114,7 +114,7 @@ public partial class LoadingScreen : CanvasLayer
             name = DaocProtocol.World.Zones.All.FirstOrDefault(z => z.RegionId == region)?.Name ?? "";
         _text.Text = _tips.Length > 0 ? _tips[System.Random.Shared.Next(_tips.Length)]
             : name.Length > 0 ? name : "Loading…";
-        GD.Print($"[loading] region {region}{(name.Length > 0 ? $" ({name})" : "")}: {(_banner.Texture is null ? "no picture" : "picture")}");
+        Log.Print($"[loading] region {region}{(name.Length > 0 ? $" ({name})" : "")}: {(_banner.Texture is null ? "no picture" : "picture")}");
         Layout();
     }
 

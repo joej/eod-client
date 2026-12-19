@@ -56,12 +56,12 @@ public partial class WorldView
             return;
         if (e?.GroundObject == true || EmoteOf(m.Emote) is not { } emote)
         {
-            GD.Print($"[emote] {id} emote {m.Emote}: {(e?.GroundObject == true ? "an object (not built)" : "not in emotes.csv")}");
+            Log.Print($"[emote] {id} emote {m.Emote}: {(e?.GroundObject == true ? "an object (not built)" : "not in emotes.csv")}");
             return;
         }
         if (e is { IsPlayer: true } && IsIgnored(e.Name))
         {
-            GD.Print($"[emote] {id} {emote.Name}: from an ignored player, not played");
+            Log.Print($"[emote] {id} {emote.Name}: from an ignored player, not played");
             return;
         }
         if (MountOf(id) is { HorseAnim: AnimationPlayer horseAnim } mount && AnimSoundOf(emote.Slot) is not null
@@ -74,13 +74,13 @@ public partial class WorldView
             FigureSound(id, CreatureSound(id, HorseWhistleSound));
         if (IsRiding(id))
         {
-            GD.Print($"[emote] {id} {emote.Name}: riding, not played");
+            Log.Print($"[emote] {id} {emote.Name}: riding, not played");
             return;
         }
         bool moving = e is null ? _ownSpeed > EmoteMaxSpeed : e.Moved && Math.Abs(e.MoveSpeed) > EmoteMaxSpeed;
         if (moving)
         {
-            GD.Print($"[emote] {id} {emote.Name}: moving ({(e is null ? _ownSpeed : e.MoveSpeed):0} units/s), not played");
+            Log.Print($"[emote] {id} {emote.Name}: moving ({(e is null ? _ownSpeed : e.MoveSpeed):0} units/s), not played");
             return;
         }
         string clip = emote.Slot > 0 ? PlayCombatClip(id, $"a{emote.Slot}", "walk") : "";
@@ -99,7 +99,7 @@ public partial class WorldView
         if (emote.Id is EmoteSmile or EmoteAngry)
             Mood(id, e, emote.Id == EmoteSmile ? 0 : 8);
         AnimationPlayer? anim = e is null ? _bodyAnim : e.Player;
-        GD.Print($"[emote] {id} {emote.Name}: clip {(clip == "" ? "none" : clip)}{(emote.Spell > 0 ? $", spell {emote.Spell}" : "")}" +
+        Log.Print($"[emote] {id} {emote.Name}: clip {(clip == "" ? "none" : clip)}{(emote.Spell > 0 ? $", spell {emote.Spell}" : "")}" +
             (anim is null ? "" : $" (now {anim.CurrentAnimation} at {anim.CurrentAnimationPosition:0.00} s, playing {anim.IsPlaying()})"));
     }
 
@@ -118,7 +118,7 @@ public partial class WorldView
         string? sound = column is int c && Audio is GameAudio audio && _soundSets?.Creature(m.HorseModel) is int row
             ? audio.Tables.Creatures.Get(row, c) : null;
         FigureSound(id, sound);
-        GD.Print($"[emote] {id} horse {clip} ({a.Length:0.00} s){(sound is null ? "" : $", sound {sound}")}");
+        Log.Print($"[emote] {id} horse {clip} ({a.Length:0.00} s){(sound is null ? "" : $", sound {sound}")}");
     }
 
     private Dictionary<int, int>? _animSounds;

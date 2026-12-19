@@ -117,7 +117,7 @@ public partial class WorldView
         Dismount(h.PlayerId);
         if (!h.Mounted || Rider(h.PlayerId) is not var (node, figure, anim))
         {
-            GD.Print($"[ride] {h.PlayerId} off their horse");
+            Log.Print($"[ride] {h.PlayerId} off their horse");
             return;
         }
         var m = new Mount { Clip = $"a{RideHorseSlot}", FigureHome = figure?.Position ?? Vector3.Zero };
@@ -130,10 +130,10 @@ public partial class WorldView
             node.AddChild(inst);
             (m.Horse, m.HorseScale, m.HorseStrides, m.HorseModel) = (inst, horse.Scale, StridesOf(model, catacombs: false), model);
             m.HorseAnim = inst.FindChildren("*", "AnimationPlayer", true, false).FirstOrDefault() as AnimationPlayer;
-            GD.Print($"[ride] {h.PlayerId} on horse {h.HorseId} (model {model}, coat {coat} not drawn; barding {h.Barding}, saddle {h.Saddle})");
+            Log.Print($"[ride] {h.PlayerId} on horse {h.HorseId} (model {model}, coat {coat} not drawn; barding {h.Barding}, saddle {h.Saddle})");
         }
         else
-            GD.Print($"[ride] {h.PlayerId} on horse {h.HorseId}: no horse model in the library");
+            Log.Print($"[ride] {h.PlayerId} on horse {h.HorseId}: no horse model in the library");
         SetMount(h.PlayerId, m);
         StartRideClip(h.PlayerId, m, anim);
     }
@@ -146,12 +146,12 @@ public partial class WorldView
         {
             if (MountOf(r.RiderId) is { Steed: > 0 })
                 Dismount(r.RiderId);
-            GD.Print($"[ride] {r.RiderId} off {r.SteedId}");
+            Log.Print($"[ride] {r.RiderId} off {r.SteedId}");
             return;
         }
         if (Rider(r.RiderId) is not var (_, figure, anim) || !_entities.TryGetValue(r.SteedId, out Entity? steed))
         {
-            GD.Print($"[ride] {r.RiderId} on {r.SteedId}: rider or steed unknown, ignored");
+            Log.Print($"[ride] {r.RiderId} on {r.SteedId}: rider or steed unknown, ignored");
             return;
         }
         Dismount(r.RiderId);
@@ -163,7 +163,7 @@ public partial class WorldView
         var m = new Mount { Steed = r.SteedId, Seat = r.Seat, Clip = clip, FigureHome = figure?.Position ?? Vector3.Zero };
         SetMount(r.RiderId, m);
         StartRideClip(r.RiderId, m, anim);
-        GD.Print($"[ride] {r.RiderId} on {r.SteedId} seat {r.Seat}, clip {m.Clip}{(SeatPoint(steed, r.Seat) is null ? " (no seat: 5 units up)" : "")}");
+        Log.Print($"[ride] {r.RiderId} on {r.SteedId} seat {r.Seat}, clip {m.Clip}{(SeatPoint(steed, r.Seat) is null ? " (no seat: 5 units up)" : "")}");
     }
 
     private void StartRideClip(ushort id, Mount m, AnimationPlayer? anim)

@@ -56,7 +56,7 @@ public static class ShutdownCleanup
         System.GC.Collect();
         System.GC.WaitForPendingFinalizers();
         System.GC.Collect();
-        GD.Print($"[exit] released {released} cached engine object(s)");
+        Log.Print($"[exit] released {released} cached engine object(s)");
     }
 
     // A node outside the tree is freed (the tree frees its own); any other wrapper lets go of its engine object now, not on

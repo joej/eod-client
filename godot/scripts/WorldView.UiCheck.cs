@@ -47,7 +47,7 @@ public partial class WorldView
                 windows.Add(new { key = w.Key, scale = s, w = w.Size.X / s, h = w.Size.Y / s, controls });
             }
             System.IO.File.WriteAllText(path, JsonSerializer.Serialize(new { scale = UiScale, windows }, new JsonSerializerOptions { WriteIndented = true }));
-            GD.Print($"[ui] {windows.Count} window(s) -> {path}");
+            Log.Print($"[ui] {windows.Count} window(s) -> {path}");
             CleanQuit.Quit(GetTree());
         };
     }

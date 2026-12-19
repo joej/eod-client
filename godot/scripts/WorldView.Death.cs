@@ -57,7 +57,7 @@ public partial class WorldView
         };
         _bridge.PlayerDied += d =>
         {
-            GD.Print($"[world] #{d.VictimId} died (killer #{d.KillerId})");
+            Log.Print($"[world] #{d.VictimId} died (killer #{d.KillerId})");
             if (d.VictimId == _world.Position.ObjectId)
                 Die();
             else if (_entities.TryGetValue(d.VictimId, out Entity? e))
@@ -69,7 +69,7 @@ public partial class WorldView
         };
         _bridge.PlayerRevived += r =>
         {
-            GD.Print($"[world] #{r.ObjectId} revived");
+            Log.Print($"[world] #{r.ObjectId} revived");
             if (r.ObjectId == _world.Position.ObjectId)
                 Revive();
             else if (_entities.TryGetValue(r.ObjectId, out Entity? e))
@@ -81,7 +81,7 @@ public partial class WorldView
         _bridge.TimerChanged += t =>
         {
             (_timerEnds, _timerTitle) = t.IsClose ? (-1, "") : (_seconds + t.Seconds, t.Title);
-            GD.Print(t.IsClose ? "[world] timer closed" : $"[world] timer \"{t.Title}\" {t.Seconds} s");
+            Log.Print(t.IsClose ? "[world] timer closed" : $"[world] timer \"{t.Title}\" {t.Seconds} s");
         };
     }
 
@@ -137,7 +137,7 @@ public partial class WorldView
     {
         if (healthPercent == 0 && _attacking && objectId == _target)
         {
-            GD.Print($"[world] target #{objectId} down: attack mode off");
+            Log.Print($"[world] target #{objectId} down: attack mode off");
             _ = SendAttack(false, byPlayer: false);
         }
     }
@@ -169,7 +169,7 @@ public partial class WorldView
         if (_devReleaseAfter >= 0 && _diedAt >= 0 && _seconds >= _diedAt + _devReleaseAfter)
         {
             _devReleaseAfter = -1;
-            GD.Print("[world] --release");
+            Log.Print("[world] --release");
             Release();
         }
         double left = _timerEnds < 0 ? -1 : Mathf.Max(0, _timerEnds - _seconds);

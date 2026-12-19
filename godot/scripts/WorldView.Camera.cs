@@ -37,7 +37,7 @@ public partial class WorldView
     {
         _deathCameraAt = _seconds;
         SetFirstPerson(false);
-        GD.Print("[camera] death camera");
+        Log.Print("[camera] death camera");
     }
 
     private void EndDeathCamera()
@@ -46,7 +46,7 @@ public partial class WorldView
             return;
         _deathCameraAt = -1;
         ApplyCameraHome(CameraHomeNow);
-        GD.Print("[camera] death camera over: home");
+        Log.Print("[camera] death camera over: home");
     }
 
     // The first 5 s of the death camera: forced pitch, world direction and distance. False once it's a normal orbit.
@@ -81,7 +81,7 @@ public partial class WorldView
         _camHeight = home.Height * RegionMetresPerUnit;
         _camOrbit = Mathf.Wrap(Mathf.DegToRad(home.Angle), -Mathf.Pi, Mathf.Pi);
         _camPitch = -Mathf.DegToRad(home.Tilt);   // our pitch is negative above
-        GD.Print($"[camera] home: distance {home.Distance:0}, height {home.Height:0}, angle {home.Angle:0}, tilt {home.Tilt:0}");
+        Log.Print($"[camera] home: distance {home.Distance:0}, height {home.Height:0}, angle {home.Angle:0}, tilt {home.Tilt:0}");
     }
 
     private void SetCameraHome()
@@ -139,7 +139,7 @@ public partial class WorldView
         _firstPersonOut = 0;
         if (!on && _camArm is not null)
             _camArm.SpringLength = _camDistance;   // straight back out, no easing (retail)
-        GD.Print($"[camera] {(on ? "first person" : "third person")}");
+        Log.Print($"[camera] {(on ? "first person" : "third person")}");
         ShowOwnBody();
     }
 

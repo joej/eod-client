@@ -163,7 +163,7 @@ public partial class WorldView
         else if (_landLeft <= 0 || (moving && !_holdMoving))
         {
             if (_landLeft > 0 && _bodyClip.Length > 1 && char.IsAsciiDigit(_bodyClip[1]))
-                GD.Print($"[anim] own {_bodyClip} cut short with {_landLeft:0.0} s left: moving (forward {forward}, strafe {strafe})");
+                Log.Print($"[anim] own {_bodyClip} cut short with {_landLeft:0.0} s left: moving (forward {forward}, strafe {strafe})");
             // Sideways only: the figure's strafe clip (anims.csv 13/14), else the run.
             string side = strafe < 0 ? "strafe_left" : "strafe_right";
             PlayBodyClip(!moving ? Idle(_bodyAnim, _attacking, _ownCombatIdle) : forward < 0 ? "back"
@@ -231,7 +231,7 @@ public partial class WorldView
         if (_dropPending > 0 && _groundHit)
         {
             _body.Position += new Vector3(0, _dropPending, 0);
-            GD.Print($"[world] --drop: lifted {_dropPending:0.#} m");
+            Log.Print($"[world] --drop: lifted {_dropPending:0.#} m");
             _dropPending = 0;
         }
         Vector3 at = _body.Position;
@@ -241,14 +241,14 @@ public partial class WorldView
         if (GroundPending(at) is ushort pending)
         {
             if (_heldFor != pending)
-                GD.Print($"[world] holding: the ground of zone {pending} isn't loaded yet");
+                Log.Print($"[world] holding: the ground of zone {pending} isn't loaded yet");
             _heldFor = pending;
             (_airborne, _verticalSpeed, _groundHit) = (false, 0, false);
             return;
         }
         if (_heldFor is ushort held)
         {
-            GD.Print($"[world] zone {held}'s ground is in: released at {ToRegion(at)}");
+            Log.Print($"[world] zone {held}'s ground is in: released at {ToRegion(at)}");
             _heldFor = null;
         }
         float? floor = FloorBelow(at);
@@ -279,7 +279,7 @@ public partial class WorldView
             float down = at.Y + _verticalSpeed * dt;
             if (_fallTop - down > LostFall && _lastStood is Vector3 stood)
             {
-                GD.Print($"[world] fell {(_fallTop - down) / RegionMetresPerUnit:0} units with no floor below: back at {ToRegion(stood)}");
+                Log.Print($"[world] fell {(_fallTop - down) / RegionMetresPerUnit:0} units with no floor below: back at {ToRegion(stood)}");
                 _body.Position = stood;
                 (_airborne, _jumping, _verticalSpeed) = (false, false, 0);
             }
@@ -303,7 +303,7 @@ public partial class WorldView
                 if (_fallTop - y > FallHeight && -_verticalSpeed > FallReportSpeed)
                 {
                     _landingSpeed = -_verticalSpeed;
-                    GD.Print($"[world] landed at {_landingSpeed:0.0} m/s ({_landingSpeed / RegionMetresPerUnit:0} units/s) after {(_fallTop - y) / RegionMetresPerUnit:0} units");
+                    Log.Print($"[world] landed at {_landingSpeed:0.0} m/s ({_landingSpeed / RegionMetresPerUnit:0} units/s) after {(_fallTop - y) / RegionMetresPerUnit:0} units");
                 }
                 _verticalSpeed = 0;
                 _airborne = false;
@@ -395,7 +395,7 @@ public partial class WorldView
             if (_seconds - _ceilingLogAt > 2)
             {
                 _ceilingLogAt = _seconds;
-                GD.Print($"[world] ceiling {(hit["position"].AsVector3().Y - end.Y) / RegionMetresPerUnit:0} units above: step refused ({(collider as Node)?.Name})");
+                Log.Print($"[world] ceiling {(hit["position"].AsVector3().Y - end.Y) / RegionMetresPerUnit:0} units above: step refused ({(collider as Node)?.Name})");
             }
             return true;
         }
@@ -506,7 +506,7 @@ public partial class WorldView
             AppendChat("(dev) Fast move is off: the server pulled you back. Only a GM may move ×4 (F9 panel).", new Color(0.8f, 0.5f, 0.5f));
         }
         ResetOnTransition("move by the server", tellServer: true);
-        GD.Print($"[world] moved by the server to {moved.Zone.Name} (zone {moved.Zone.Id}) x {moved.Position.X:0} y {moved.Position.Y:0} z {moved.Position.Z:0}");
+        Log.Print($"[world] moved by the server to {moved.Zone.Name} (zone {moved.Zone.Id}) x {moved.Position.X:0} y {moved.Position.Y:0} z {moved.Position.Z:0}");
         // Another zone of the region: with streaming the zones there load around the new position; without
         // it (explicit zone files) the owner builds a view of that zone.
         if (moved.Zone.Id != _world.Zone.Id && !_streaming)
@@ -596,12 +596,12 @@ public partial class WorldView
         if (!deep)
         {
             if (_swimming)
-                GD.Print("[world] out of the water");
+                Log.Print("[world] out of the water");
             _swimming = false;
             return false;
         }
         if (!_swimming)
-            GD.Print($"[world] swimming (water {surface!.Value - floor:0.0} m deep, {SwimUnitsPerSecond:0} units/s)");
+            Log.Print($"[world] swimming (water {surface!.Value - floor:0.0} m deep, {SwimUnitsPerSecond:0} units/s)");
         _swimming = true;
         _swimSurface = surface!.Value;
         float y = Mathf.Max(floor, surface!.Value - FloatDepth);

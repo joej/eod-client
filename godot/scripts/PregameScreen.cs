@@ -211,7 +211,7 @@ public partial class PregameScreen : Control
         if (c is null)
             _stage.ClearFigure();
         else
-            GD.Print($"[pregame] {c.Name}: {_stage.SetFigure(PlayerModel.Id(c.Model), c.Look, c.Worn)}");
+            Log.Print($"[pregame] {c.Name}: {_stage.SetFigure(PlayerModel.Id(c.Model), c.Look, c.Worn)}");
     }
 
     private void ShowStage(Realm realm)
@@ -220,7 +220,7 @@ public partial class PregameScreen : Control
             return;
         _stageRealm = realm;
         if (StageView.LoadStages(_library).For(realm.ToString().ToLowerInvariant()).FirstOrDefault() is Stage stage)
-            GD.Print($"[pregame] {_stage.Show(stage, _library)}");
+            Log.Print($"[pregame] {_stage.Show(stage, _library)}");
         else
             GD.PrintErr($"[pregame] no stage for {realm} (make pregame)");
         _stage.UseCamera("full");
@@ -524,7 +524,7 @@ public partial class PregameScreen : Control
                 RetailWindow w = _ui.Build(layout, probe);
                 foreach (UiControl c in w.Skipped)
                     gaps.Add($"{name}: {c.Kind} {c.Id} ({c.Template}) not built");
-                GD.Print($"[pregame] {name}: {w.Nodes.Count()} controls built, {w.Skipped.Count} skipped");
+                Log.Print($"[pregame] {name}: {w.Nodes.Count()} controls built, {w.Skipped.Count} skipped");
                 probe.Free();
             }
             else

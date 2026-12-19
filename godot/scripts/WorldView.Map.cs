@@ -142,7 +142,7 @@ public partial class WorldView
             : _mapRegion ? _regionDescs.GetValueOrDefault(region, "")
             : layout?.Zones.FirstOrDefault(z => z.Zone == zone.Id)?.Description ?? "";
         _mapShownZone = zone.Id;
-        GD.Print($"[map] {stem}{(_mapArea is null ? "" : $" ({_mapArea.Name})")}");
+        Log.Print($"[map] {stem}{(_mapArea is null ? "" : $" ({_mapArea.Name})")}");
     }
 
     // The area of the zone you stand in (areas.dat), or null.
@@ -239,7 +239,7 @@ public partial class WorldView
         _mapPicture.AcceptEvent();
         if (target is not var (tx, ty) || _dead || !_chase)
             return;
-        GD.Print($"[map] run to x {tx:0} y {ty:0}");
+        Log.Print($"[map] run to x {tx:0} y {ty:0}");
         (_walkPoint, _walkUntil, _shotOnArrival, _walkTo) = (ToGodot(tx, ty, 0), _seconds + 600, false, 0);
     }
 

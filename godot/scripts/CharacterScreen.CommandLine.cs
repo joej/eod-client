@@ -90,9 +90,9 @@ public partial class CharacterScreen
         if (ok && ri >= 0 && ri + 1 < OS.GetCmdlineUserArgs().Length
             && Enum.TryParse(OS.GetCmdlineUserArgs()[ri + 1], ignoreCase: true, out Realm wanted) && wanted != Realm.None)
             await ListRealm(wanted);
-        GD.Print(_status.Text);
+        Log.Print(_status.Text);
         for (int i = 0; i < _characters.ItemCount; i++)
-            GD.Print($"  {_characters.GetItemText(i)}");
+            Log.Print($"  {_characters.GetItemText(i)}");
 
         // --create-check NAME (or random): the creation screen, driven as a player would (CreationScreen.RunCheck), creates NAME in
         // the listed realm, then deletes it again: a live check of the screen and the create, at the character screen.
@@ -104,14 +104,14 @@ public partial class CharacterScreen
             CreationScreen? screen = _creation;
             string result = screen is null ? "no creation screen" : await screen.RunCheck(name);
             name = screen?.Draft.Name ?? name;
-            GD.Print($"[creation] check result: {result} | screen {(_creation is null ? "closed" : "still open")} | status: {_status.Text}");
+            Log.Print($"[creation] check result: {result} | screen {(_creation is null ? "closed" : "still open")} | status: {_status.Text}");
             CharacterSummary? made = _listed.FirstOrDefault(c => c.Name == name);
             ok = made is not null && _creation is null;
             if (made is not null && _session is not null)
             {
                 CharacterOverview after = await _session.DeleteCharacterAsync(_listedRealm, made.Slot);
                 ShowCharacters(after, _listedRealm);
-                GD.Print($"[creation] deleted {name}: {(after.Characters.Any(c => c.Name == name) ? "STILL LISTED" : "gone")}");
+                Log.Print($"[creation] deleted {name}: {(after.Characters.Any(c => c.Name == name) ? "STILL LISTED" : "gone")}");
             }
             await Disconnect();
             QuitCleanly(ok ? 0 : 1);
@@ -122,7 +122,7 @@ public partial class CharacterScreen
         {
             ok = await EnterWorld(slot);
             if (!ok)
-                GD.Print(_status.Text);
+                Log.Print(_status.Text);
         }
 
         // Interactive play: no --stay means stay in the world until the user closes the window or
@@ -139,21 +139,21 @@ public partial class CharacterScreen
                 // Already left (a quit pressed earlier, e.g. --quit-at), or a region change failed: close anyway, or the
                 // run never ends.
                 bool back = _session?.State == SessionState.CharacterScreen;
-                GD.Print(back ? $"in world {staySeconds.Value} s: already back at the character screen"
+                Log.Print(back ? $"in world {staySeconds.Value} s: already back at the character screen"
                               : $"in world {staySeconds.Value} s: no world view (a region change failed?)");
                 await Disconnect();
                 QuitCleanly(back ? 0 : 1);
                 return;
             }
             ok = _world.ClosedReason is null;
-            GD.Print($"in world {staySeconds.Value} s: {_world.Packets} packets, {_world.Pings} ping replies, " +
+            Log.Print($"in world {staySeconds.Value} s: {_world.Packets} packets, {_world.Pings} ping replies, " +
                      $"{_world.Entities} live entities, {_world.ChatMessages} chat/system messages, {_world.Sight}, " +
                      (ok ? "still connected" : $"disconnected: {_world.ClosedReason}"));
             if (ok)
             {
-                GD.Print("quitting (/quit)…");
+                Log.Print("quitting (/quit)…");
                 ok = await LeaveWorld(standStill: true);
-                GD.Print(ok ? _status.Text : $"quit did not finish ({_status.Text}): the character may be link-dead for 60 s");
+                Log.Print(ok ? _status.Text : $"quit did not finish ({_status.Text}): the character may be link-dead for 60 s");
             }
         }
 

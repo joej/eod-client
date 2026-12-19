@@ -86,7 +86,7 @@ public partial class WorldView
     // S→C 0x88.
     private void OnPetWindow(PetWindow p)
     {
-        GD.Print($"[pet] {p.Action} {p.PetId}: {p.Aggression}, {p.Walk}, icons [{string.Join(", ", p.Icons)}]");
+        Log.Print($"[pet] {p.Action} {p.PetId}: {p.Aggression}, {p.Walk}, icons [{string.Join(", ", p.Icons)}]");
         _pet = p.Action == PetWindowAction.Close || p.PetId == 0 ? null : p;
         if (_pet is PetWindow open)
             ShowPet(open);
@@ -129,7 +129,7 @@ public partial class WorldView
             ShowPet(p);
         if (_session is not { } session)
             return;
-        GD.Print($"[pet] command: {aggression}, {walk}, {command}");
+        Log.Print($"[pet] command: {aggression}, {walk}, {command}");
         _ = Send(() => session.CommandPetAsync(aggression, walk, command), "pet command");
     }
 

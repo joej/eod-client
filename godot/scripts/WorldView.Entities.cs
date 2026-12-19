@@ -116,7 +116,7 @@ public partial class WorldView
             // packet is one we don't parse yet): place a plain capsule so the world isn't empty, and ask
             // the server for its create packet (0xBE, as retail does), once per object.
             bool ask = _session is not null && _closedReason is null && _objectsRequested.Add(u.ObjectId);
-            GD.Print($"[entity] {u.ObjectId}: seen only by its position updates (no create packet): a grey capsule" +
+            Log.Print($"[entity] {u.ObjectId}: seen only by its position updates (no create packet): a grey capsule" +
                 (ask ? ", create requested" : ""));
             SpawnEntity(u.ObjectId, pos, yaw, new Color(0.55f, 0.55f, 0.6f));
             if (ask)
@@ -138,7 +138,7 @@ public partial class WorldView
             // client shows no creature.
             OnObjectRemoved(npc.ObjectId);
             _hiddenNpcs.Add(npc.ObjectId);
-            GD.Print($"[entity] {npc.ObjectId} \"{npc.Name}\": " + (serverHidden
+            Log.Print($"[entity] {npc.ObjectId} \"{npc.Name}\": " + (serverHidden
                 ? "hidden by the server (model 1, untargetable): not drawn"
                 : $"untargetable, no figure for model {npc.ModelId}: not drawn"));
             return;
@@ -163,7 +163,7 @@ public partial class WorldView
         }
         if (!drawn)
         {
-            GD.Print($"[entity] {npc.ObjectId} \"{npc.Name}\": no figure for model {npc.ModelId} (sent {npc.Model}): a capsule");
+            Log.Print($"[entity] {npc.ObjectId} \"{npc.Name}\": no figure for model {npc.ModelId} (sent {npc.Model}): a capsule");
             Fallbacks.Note("NPC drawn as a capsule", $"model {npc.ModelId}");
         }
     }
@@ -188,7 +188,7 @@ public partial class WorldView
         DaocAssets.Figures.ObjectModel? entry = row is not 0xFFFF && ObjectTemplate(row) is var (_, en, _) ? en : null;
         bool drawn = SpawnEntity(o.ObjectId, ToGodot(o.X, o.Y, o.Z), YawFromHeading(o.HeadingOnly), RealmColor(o.Realm),
             objectModel: row is 0xFFFF ? (ushort)0 : row, pickable: true);
-        GD.Print($"[entity] {o.ObjectId} \"{o.Name}\": {(o.Vehicle ? "vehicle" : "object")}, model {o.Model}, flags 0x{o.Flags:X2} " +
+        Log.Print($"[entity] {o.ObjectId} \"{o.Name}\": {(o.Vehicle ? "vehicle" : "object")}, model {o.Model}, flags 0x{o.Flags:X2} " +
                  $"(realm {o.Realm}{(o.Floating ? ", floating" : "")}{(o.Lootable ? ", lootable" : "")}), emblem {o.Emblem}" +
                  (drawn ? "" : row is 0xFFFF ? ": no model (0xFFFF)" : ": no object model, a capsule"));
         if (!_entities.TryGetValue(o.ObjectId, out Entity? e))
@@ -219,7 +219,7 @@ public partial class WorldView
         }
         if (!drawn)
         {
-            GD.Print($"[entity] {p.ObjectId} \"{p.Name}\": no figure for model {DaocProtocol.Packets.PlayerModel.Id(p.Model)} (sent {p.Model}): a capsule");
+            Log.Print($"[entity] {p.ObjectId} \"{p.Name}\": no figure for model {DaocProtocol.Packets.PlayerModel.Id(p.Model)} (sent {p.Model}): a capsule");
             Fallbacks.Note("player drawn as a capsule", $"model {DaocProtocol.Packets.PlayerModel.Id(p.Model)}");
         }
     }
@@ -234,7 +234,7 @@ public partial class WorldView
             || (_playersRequested.TryGetValue(sessionId, out double at) && _seconds - at < 6))
             return;
         _playersRequested[sessionId] = _seconds;
-        GD.Print($"[entity] player session {sessionId}: heard from but never created, create requested");
+        Log.Print($"[entity] player session {sessionId}: heard from but never created, create requested");
         _ = Send(() => _session.RequestPlayerAsync(sessionId), "player create request");
     }
 
@@ -244,7 +244,7 @@ public partial class WorldView
     private async System.Threading.Tasks.Task RequestObject(ushort objectId)
     {
         try { await _session!.RequestObjectAsync(objectId); }
-        catch (System.Exception e) { GD.Print($"[entity] {objectId}: create request failed: {e.Message}"); }
+        catch (System.Exception e) { Log.Print($"[entity] {objectId}: create request failed: {e.Message}"); }
     }
 
     // A near NPC removed "with the death effect" (0xA2 type 0) stays as a corpse (daoc-re 2026-11-14): it lies in its
@@ -272,7 +272,7 @@ public partial class WorldView
         bool isPlayer = _entities.TryGetValue(objectId, out Entity? found) && found.IsPlayer;
         if (type > RemoveObject.Player || type == RemoveObject.NonPlayer && isPlayer || type == RemoveObject.Player && !isPlayer)
         {
-            GD.Print($"[entity] 0xA2 type {type} for #{objectId}: ignored (as retail)");
+            Log.Print($"[entity] 0xA2 type {type} for #{objectId}: ignored (as retail)");
             return;
         }
         if (_entities.TryGetValue(objectId, out Entity? vehicle) && vehicle.Vehicle)
@@ -548,7 +548,7 @@ public partial class WorldView
         (float x, float y, float z, string where) = TravelDialog.Target(zone, ZonesDir, 0f);
         string command = System.FormattableString.Invariant($"/jump to {x:0} {y:0} {z:0} {zone.RegionId}");
         AppendChat($"Travelling to {zone.Name} (zone {zone.Id}, {where}): {command}", new Color(0.6f, 0.8f, 1f));
-        GD.Print($"[world] travel to zone {zone.Id} {zone.Name}: {command}");
+        Log.Print($"[world] travel to zone {zone.Id} {zone.Name}: {command}");
         _ = SendTravel(command);
     });
 
@@ -600,7 +600,7 @@ public partial class WorldView
         _attacking = on;
         CombatMusic(on);
         WeaponModeSound(on);
-        GD.Print($"[world] attack mode {(on ? "on: weapons drawn" : "off: weapons put away")}");
+        Log.Print($"[world] attack mode {(on ? "on: weapons drawn" : "off: weapons put away")}");
         if (_ownFigure is not null && IsInstanceValid(_ownFigure))
             Regear(_ownFigure, PlayerModel, PlayerWorn, PlayerActiveWeapons, false, PlayerHoodUp, on);
     }
@@ -622,7 +622,7 @@ public partial class WorldView
         Vector3 pos = ToGodot(p.X, p.Y, p.Z);
         Vector3 here = e.Node.Position;
         if (_motionLog && (e.MoveSpeed != 0 || p.Speed != 0))
-            GD.Print($"[motion] player \"{e.Name}\": off by {new Vector2(pos.X - here.X, pos.Z - here.Z).Length() / RegionMetresPerUnit:0} units " +
+            Log.Print($"[motion] player \"{e.Name}\": off by {new Vector2(pos.X - here.X, pos.Z - here.Z).Length() / RegionMetresPerUnit:0} units " +
                 $"after {_seconds - e.LastUpdate:0.00} s (speed {e.MoveSpeed:0} -> {p.Speed:0}, strafe {p.Strafe}, grounded {(p.Heading & 0x1000) != 0}; " +
                 $"clip {(e.Clip.Length > 0 ? e.Clip : "-")} at {e.Player?.SpeedScale ?? 0:0.00}x)");
         bool moving = p.Speed != 0 || p.Strafe != 0;
@@ -664,7 +664,7 @@ public partial class WorldView
         PlayerPosture was = e.Posture;
         e.Posture = posture;
         if (_motionLog)
-            GetTree().CreateTimer(1.5).Timeout += () => GD.Print($"[motion] player \"{e.Name}\": {was} -> {posture}, " +
+            GetTree().CreateTimer(1.5).Timeout += () => Log.Print($"[motion] player \"{e.Name}\": {was} -> {posture}, " +
                 $"clip 1.5 s later {e.Player?.CurrentAnimation.ToString() ?? "-"} at {e.Player?.SpeedScale ?? 0:0.00}x");
         if (posture == PlayerPosture.Dead)
         {
@@ -985,7 +985,7 @@ public partial class WorldView
                 && water > y.Value)
                 y = Mathf.Max(y.Value, water - 40 * RegionMetresPerUnit);
             if (float.IsNaN(e.ProbedAt.X) && Mathf.Abs(y.Value - e.ServerY) > 1f)
-                GD.Print($"[entity] \"{e.Name}\" stood on the ground: {(y.Value - e.ServerY) / RegionMetresPerUnit:+0;-0} units from the server's height");
+                Log.Print($"[entity] \"{e.Name}\" stood on the ground: {(y.Value - e.ServerY) / RegionMetresPerUnit:+0;-0} units from the server's height");
             (e.GroundY, e.ProbedAt) = (y, new Vector3(at.X, e.ServerY, at.Z));
         }
     }
@@ -1116,13 +1116,13 @@ public partial class WorldView
             return;
         float err = new Vector2(pos.X - e.Node.Position.X, pos.Z - e.Node.Position.Z).Length() / RegionMetresPerUnit;
         _motionErrors.Add(err);
-        GD.Print($"[motion] #{u.ObjectId} \"{e.Name}\": off by {err:0} units after {_seconds - e.LastUpdate:0.00} s " +
+        Log.Print($"[motion] #{u.ObjectId} \"{e.Name}\": off by {err:0} units after {_seconds - e.LastUpdate:0.00} s " +
             $"(speed {e.MoveSpeed:0} -> {u.UnitsPerSecond}, destination {(e.Destination is null ? "none" : "set")}" +
             $" -> {(u.HasDestination ? "set" : "none")}; clip {(e.Clip.Length > 0 ? e.Clip : "-")} at {e.Player?.SpeedScale ?? 0:0.00}x)");
         if (_motionErrors.Count % 20 == 0)
         {
             var sorted = _motionErrors.Order().ToList();
-            GD.Print($"[motion] {sorted.Count} updates: median {sorted[sorted.Count / 2]:0} units, 90% {sorted[sorted.Count * 9 / 10]:0}, max {sorted[^1]:0}");
+            Log.Print($"[motion] {sorted.Count} updates: median {sorted[sorted.Count / 2]:0} units, 90% {sorted[sorted.Count * 9 / 10]:0}, max {sorted[^1]:0}");
         }
     }
 

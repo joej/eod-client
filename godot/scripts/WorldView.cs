@@ -495,7 +495,7 @@ public partial class WorldView : Node3D
         {
             _runUnitsPerSecond = speed.UnitsPerSecond;
             (_speedPercent, _waterSpeed) = (speed.Percent, speed.WaterSpeed);
-            GD.Print($"[world] max speed {speed.Percent}% ({speed.UnitsPerSecond:0} units/s)");
+            Log.Print($"[world] max speed {speed.Percent}% ({speed.UnitsPerSecond:0} units/s)");
         };
         _bridge.ObjectRemoved += OnObjectRemoved;   // (id, type): type 0 may leave a corpse
         _bridge.ModelChanged += OnModelChanged;
@@ -667,7 +667,7 @@ public partial class WorldView : Node3D
         body.AddChild(inst);
         _bodyAnim = inst.FindChildren("*", "AnimationPlayer", true, false).FirstOrDefault() as AnimationPlayer;
         PlayBodyClip("idle");
-        GD.Print($"[world] character drawn as figure {figure.File}{look}");
+        Log.Print($"[world] character drawn as figure {figure.File}{look}");
         return true;
     }
 
@@ -730,7 +730,7 @@ public partial class WorldView : Node3D
         Vector3 centre = bounds.Position + bounds.Size / 2f;
         model.Position = new Vector3(-centre.X, -bounds.Position.Y, -centre.Z);
         body.AddChild(model);
-        GD.Print($"[world] character model {System.IO.Path.GetFileName(_modelPath)} " +
+        Log.Print($"[world] character model {System.IO.Path.GetFileName(_modelPath)} " +
             $"({bounds.Size.Y:0.00} m tall, textured {textured})");
         return true;
     }
@@ -887,7 +887,7 @@ public partial class WorldView : Node3D
         else if (@event is InputEventMouseButton { Pressed: true } wheel && _chase)
         {
             if (s_inputLog)
-                GD.Print(Inv($"[input] {wheel.ButtonIndex} factor {wheel.Factor:0.###}"));
+                Log.Print(Inv($"[input] {wheel.ButtonIndex} factor {wheel.Factor:0.###}"));
             // Mouse wheel zooms the chase camera (retail: 50 units a notch, 50-500, first person in past 50).
             // Smooth-scrolling wheels report fractional notches in Factor (0 = a plain notch).
             // At most one notch an event (ours): macOS folds an accelerated scroll into one event worth several notches.
@@ -903,7 +903,7 @@ public partial class WorldView : Node3D
         else if (@event is InputEventPanGesture pan && _chase)
         {
             if (s_inputLog)
-                GD.Print(Inv($"[input] pan {pan.Delta.X:0.###} {pan.Delta.Y:0.###}"));
+                Log.Print(Inv($"[input] pan {pan.Delta.X:0.###} {pan.Delta.Y:0.###}"));
             Zoom(Mathf.Clamp(pan.Delta.Y * TrackpadNotches, -1f, 1f));   // at most a notch a gesture event (ours)
         }
         else if (@event is InputEventMagnifyGesture pinch && _chase && pinch.Factor > 0)
@@ -1076,7 +1076,7 @@ public partial class WorldView : Node3D
     // panel's status line). Ours: retail's wording for this isn't traced.
     private void ShowConnectionLost(string reason)
     {
-        GD.Print($"[world] connection lost: {reason}");
+        Log.Print($"[world] connection lost: {reason}");
         _autoRun = false;
         var lost = new AcceptDialog
         {
@@ -1156,7 +1156,7 @@ public partial class WorldView : Node3D
         if (chase == _chase)
             return;
         _chase = chase;
-        GD.Print($"[world] camera {(chase ? "follows the character" : "flies free (F9)")}");
+        Log.Print($"[world] camera {(chase ? "follows the character" : "flies free (F9)")}");
         Transform3D worldXform = _camera.GlobalTransform;
         _camera.GetParent().RemoveChild(_camera);
         if (chase)
@@ -1318,7 +1318,7 @@ public partial class WorldView : Node3D
             && System.Environment.TickCount64 - _connection.LastReceivedMs >= ServerSilenceMs)
         {
             _closedReason = "Your client has stopped receiving messages from the server.";
-            GD.Print($"[world] nothing from the server for {ServerSilenceMs / 1000} s: closing");
+            Log.Print($"[world] nothing from the server for {ServerSilenceMs / 1000} s: closing");
             _ = _connection.DisposeAsync();
             _note = "";
             _button.Text = "Back to login";

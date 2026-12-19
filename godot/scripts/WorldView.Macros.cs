@@ -41,7 +41,7 @@ public partial class WorldView
         else
             macros.Add((name, text));
         ClientSettings.SaveMacros(PlayerName, macros);
-        GD.Print($"[macro] {name} = {text}");
+        Log.Print($"[macro] {name} = {text}");
         Reply($"Macro {name} set. Right-click a quickbar slot to place it.");   // (ours)
     }
 
@@ -51,10 +51,10 @@ public partial class WorldView
         int at = macros.FindIndex(m => m.Name.Equals(name, System.StringComparison.OrdinalIgnoreCase));
         if (at < 0)
         {
-            GD.Print($"[macro] {name}: no such macro");
+            Log.Print($"[macro] {name}: no such macro");
             return;
         }
-        GD.Print($"[macro] {name}: {macros[at].Text}");
+        Log.Print($"[macro] {name}: {macros[at].Text}");
         OnChatSubmitted(macros[at].Text);
     }
 }

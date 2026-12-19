@@ -60,7 +60,7 @@ public partial class WorldView
             swing = PlayCombatClip(c.AttackerId, slot);
         }
         StartTrail(c);   // a styled hit's weapon trail (WorldView.Trails)
-        GD.Print($"[combat] #{c.AttackerId} -> #{c.DefenderId}: result {c.Result}, weapon {c.WeaponModel}, style {c.Style}, " +
+        Log.Print($"[combat] #{c.AttackerId} -> #{c.DefenderId}: result {c.Result}, weapon {c.WeaponModel}, style {c.Style}, " +
                 $"health {c.DefenderHealth}%, swing {(swing == "" ? "-" : swing)}");
 
         if (c.Result is CombatAnimation.Parried or CombatAnimation.Blocked or CombatAnimation.Evaded || c.IsHit)

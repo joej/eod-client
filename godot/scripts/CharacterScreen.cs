@@ -42,7 +42,7 @@ public partial class CharacterScreen : Control
     private CheckBox _hexLog = null!;
     private CheckBox _logPackets = null!;
     // One log for every connection; off unless --packets or the checkbox (Ctrl+F12 in the world).
-    private readonly PacketLog _packetLog = new(line => GD.Print(line)) { Enabled = false };
+    private readonly PacketLog _packetLog = new(line => Log.Info(line)) { Enabled = false };
     private Button _connect = null!;
     private Button _logout = null!;
     private string? _signedIn;   // "host:port:account" of the open login, null when none
@@ -116,11 +116,11 @@ public partial class CharacterScreen : Control
             foreach (string preset in KeyBindings.Presets)
                 foreach (string size in KeyBindings.Keyboards)
                     foreach (string change in KeyBindings.Changes(preset, size))
-                        GD.Print($"[keys] {preset}/{size}: {change}");
+                        Log.Print($"[keys] {preset}/{size}: {change}");
             List<string> problems = KeyBindings.Check();
             foreach (string problem in problems)
                 GD.PrintErr($"[keys] PROBLEM {problem}");
-            GD.Print($"[keys] {problems.Count} problem(s)");
+            Log.Print($"[keys] {problems.Count} problem(s)");
             GetTree().Quit(problems.Count == 0 ? 0 : 1);
             return;
         }
@@ -374,7 +374,7 @@ public partial class CharacterScreen : Control
         CloseCreation();
         _connect.Disabled = false;
         _status.Text = message;
-        GD.Print($"[login] back to login: {message.Replace('\n', ' ')}");
+        Log.Info($"[login] back to login: {message.Replace('\n', ' ')}");
     }
 
     private async Task KeepAlive(ClientSession session, CancellationToken token)

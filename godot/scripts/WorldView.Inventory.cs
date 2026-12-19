@@ -187,7 +187,7 @@ public partial class WorldView
     {
         if (_session is null || from == to)
             return;
-        GD.Print($"[world] moving item from slot {from} to {to}");
+        Log.Print($"[world] moving item from slot {from} to {to}");
         _ = _session.MoveItemAsync(to, from);
     }
 
@@ -195,7 +195,7 @@ public partial class WorldView
     {
         if (_session is null || _bridge.Inventory[slot] is null || RepeatedUse($"item.{slot}.0"))
             return;
-        GD.Print($"[world] using slot {slot}");
+        Log.Print($"[world] using slot {slot}");
         _ = _session.UseSlotAsync(slot);
     }
 

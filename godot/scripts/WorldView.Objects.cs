@@ -45,7 +45,7 @@ public partial class WorldView
             string table = lib.PathJoin("models").PathJoin("objects.csv");
             _objectModels = Godot.FileAccess.FileExists(table)
                 ? DaocAssets.Figures.WorldObjects.ReadTable(Godot.FileAccess.GetFileAsString(table)) : [];
-            GD.Print($"[object] {_objectModels.Count} drawable object models{(_objectModels.Count == 0 ? " (run make objects)" : "")}");
+            Log.Print($"[object] {_objectModels.Count} drawable object models{(_objectModels.Count == 0 ? " (run make objects)" : "")}");
         }
         if (!_objectModels.TryGetValue(model, out DaocAssets.Figures.ObjectModel entry))
             return null;
@@ -65,7 +65,7 @@ public partial class WorldView
         Node3D? node = PlaceWorldObject(o);
         if (node is not null)
             _objectNodes[o.ObjectId] = node;
-        GD.Print($"[object] {o.ObjectId} \"{o.Name}\" model {o.Model} at {o.X} {o.Y} {o.Z} heading {o.Heading & 0x0FFF}" +
+        Log.Print($"[object] {o.ObjectId} \"{o.Name}\" model {o.Model} at {o.X} {o.Y} {o.Z} heading {o.Heading & 0x0FFF}" +
                  (node is null ? " (no model to draw)" : ""));
     }
 

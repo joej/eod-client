@@ -171,7 +171,7 @@ public partial class WorldView
     private void OnTrainerWindow(TrainerWindow w)
     {
         bool opens = _trainer.Apply(w);
-        GD.Print($"[world] trainer section {w.Code}" + (w.Code == TrainerWindow.Code0Specs
+        Log.Print($"[world] trainer section {w.Code}" + (w.Code == TrainerWindow.Code0Specs
             ? $": {w.Specs.Count} line(s): " + string.Join(", ", w.Specs.Select(x => $"{x.Name} {x.Current}")) : ""));
         if (_trainWindow is null)
             return;
@@ -188,11 +188,11 @@ public partial class WorldView
             int row = _trainer.Lines.ToList().FindIndex(l => l.Name.Equals(line, System.StringComparison.OrdinalIgnoreCase));
             if (row < 0)
             {
-                GD.Print($"[world] --train: no line \"{line}\"");
+                Log.Print($"[world] --train: no line \"{line}\"");
                 return;
             }
             _trainer.Targets[row]++;
-            GD.Print($"[world] --train: {line} → {_trainer.Targets[row]}, needs {_trainer.Needed}, minimum level {_trainer.MinimumLevel}, " +
+            Log.Print($"[world] --train: {line} → {_trainer.Targets[row]}, needs {_trainer.Needed}, minimum level {_trainer.MinimumLevel}, " +
                      $"new: {string.Join(", ", _trainer.AllNewSkills().Select(n => _trainer.NameOf(n.Row, n.Skill)))}");
             ShowTrainer();
             _ = Send(() => session.TrainAsync(_trainer), "train");

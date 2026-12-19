@@ -32,6 +32,6 @@ public partial class WorldView
             // admin move region 1 → 27); attack mode ending plays it anyway (OnAttackModeChanged).
             WeaponModeSound(false);
         }
-        Godot.GD.Print($"[world] reset on {why}{(wasAttacking ? " (attack mode off)" : "")}");
+        Log.Print($"[world] reset on {why}{(wasAttacking ? " (attack mode off)" : "")}");
     }
 }

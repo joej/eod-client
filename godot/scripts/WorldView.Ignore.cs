@@ -40,7 +40,7 @@ public partial class WorldView
         else
             Ignored.Add(name);
         ClientSettings.SaveIgnoreList(PlayerName, Ignored);
-        GD.Print($"[chat] ignore list: {string.Join(", ", Ignored)}");
+        Log.Print($"[chat] ignore list: {string.Join(", ", Ignored)}");
         Reply(at >= 0 ? $"[{name}] removed from your Ignore List." : $"[{name}] added to your Ignore List.");
         return false;
     }

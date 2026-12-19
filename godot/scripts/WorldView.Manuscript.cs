@@ -47,7 +47,7 @@ public partial class WorldView
             return;
         _lookSet = true;
         ManuscriptLook.Active = on;
-        GD.Print($"[world] look: {(on ? "manuscript" : "classic")}");
+        Log.Print($"[world] look: {(on ? "manuscript" : "classic")}");
         // Cut-outs already in the world change their edges (ManuscriptLook.SetCutOutEdges); new ones are made that way.
         var changed = new HashSet<BaseMaterial3D>();
         foreach (Node n in FindChildren("*", nameof(MeshInstance3D), true, false))

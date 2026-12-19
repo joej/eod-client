@@ -99,7 +99,7 @@ public partial class WorldView
             PlayEntryMusic(audio, restart: false);
         else if (s.Type == RegionSound.LevelUp && audio.Tables.Events.Get(s.Value, 0) is string fanfare)
             audio.Play(fanfare);
-        GD.Print($"[sound] 0xEF type {s.Type} value {s.Value}");
+        Log.Print($"[sound] 0xEF type {s.Type} value {s.Value}");
     }
 
     private void OnPlaySound(PlaySound s)
@@ -187,7 +187,7 @@ public partial class WorldView
                 && audio.Tables.Weapons.Get(weapon.Row, drawn ? WeaponActivate : WeaponDeactivate) is string sound)
             {
                 audio.Play(sound);
-                GD.Print($"[sound] weapons {(drawn ? "drawn" : "put away")}: {sound}");
+                Log.Print($"[sound] weapons {(drawn ? "drawn" : "put away")}: {sound}");
                 return;
             }
     }
@@ -358,7 +358,7 @@ public partial class WorldView
         string? file = System.IO.File.Exists(fromSet) ? fromSet : System.IO.File.Exists(own) ? own : null;
         ZoneReverb? reverb = file is null ? null : ZoneSounds.ParseReverb(System.IO.File.ReadAllText(file, System.Text.Encoding.Latin1));
         GameAudio.SetReverb(reverb);
-        GD.Print($"[sound] zone {zone} ambience ({set}): {(_ambience is null ? "none" : $"{_ambience.Regions.Count} regions")}" +
+        Log.Print($"[sound] zone {zone} ambience ({set}): {(_ambience is null ? "none" : $"{_ambience.Regions.Count} regions")}" +
                  (reverb is null ? "" : System.FormattableString.Invariant($", reverb {reverb.Time} s, wet {reverb.Wet}")));
     }
 

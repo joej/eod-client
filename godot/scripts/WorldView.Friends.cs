@@ -25,7 +25,7 @@ public partial class WorldView
     {
         _onlineFriends.Clear();
         _onlineFriends.AddRange(m.Names);
-        GD.Print($"[friends] list: {string.Join(", ", _onlineFriends)}");
+        Log.Print($"[friends] list: {string.Join(", ", _onlineFriends)}");
         ShowFriends();
     }
 
@@ -38,7 +38,7 @@ public partial class WorldView
         if (m.Online && _onlineFriends.Count < FriendsList.MaxNames)
             _onlineFriends.Add(m.Name);
         string line = $"Your friend {m.Name} just {(m.Online ? "entered" : "left")} the game.";
-        GD.Print($"[friends] {line}");
+        Log.Print($"[friends] {line}");
         AddChatLine(line, DaocProtocol.Packets.ChatType.System, null);
         ShowFriends();
     }

@@ -39,7 +39,7 @@ public partial class WorldView
                 if (_timeForced)
                     return;
                 (_gameTime, _gameTimeAt, _skyTimeAt, _skyTime) = (t, _seconds, -1, null);
-                GD.Print($"[world] game time {GameClock.Format(t.MillisOfDay)}, day increment {t.DayIncrement}");
+                Log.Print($"[world] game time {GameClock.Format(t.MillisOfDay)}, day increment {t.DayIncrement}");
             };
             ClientSettings.Changed += OnClockSetting;
             TreeExiting += () => ClientSettings.Changed -= OnClockSetting;

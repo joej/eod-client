@@ -98,7 +98,7 @@ public partial class ModelViewer : Node3D
         if (!string.IsNullOrEmpty(dir))
             DirAccess.MakeDirRecursiveAbsolute(dir);
         Error err = img.SavePng(path);
-        GD.Print(err == Error.Ok ? $"[viewer] shot -> {path}" : $"[viewer] shot failed: {err}");
+        Log.Print(err == Error.Ok ? $"[viewer] shot -> {path}" : $"[viewer] shot failed: {err}");
         CleanQuit.Quit(GetTree(), err == Error.Ok ? 0 : 1);
     }
 
@@ -154,7 +154,7 @@ public partial class ModelViewer : Node3D
 
         Aabb bounds = ComputeBounds(scene);
         FrameBounds(bounds);
-        GD.Print($"[viewer] loaded {System.IO.Path.GetFileName(path)} bounds={bounds.Size} textured={textured}");
+        Log.Print($"[viewer] loaded {System.IO.Path.GetFileName(path)} bounds={bounds.Size} textured={textured}");
         _status.Text = $"{System.IO.Path.GetFileName(path)}\n" +
             $"size {bounds.Size.X:F1} x {bounds.Size.Y:F1} x {bounds.Size.Z:F1}" +
             (textured > 0 ? $" · {textured} textured" : " · untextured") + "\n" +

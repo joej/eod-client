@@ -75,9 +75,9 @@ public partial class CharacterScreen
     private async Task StartProfile(LoginProfile p)
     {
         _status.Text = $"Logging in as {p.Account} on {p.Host}…";
-        GD.Print(_status.Text);
+        Log.Print(_status.Text);
         bool listed = await ListCharacters(p.Host, p.Port, p.Account, _password.Text);
-        GD.Print(_status.Text);
+        Log.Print(_status.Text);
         if (!listed || p.AutoStart != AutoStart.LastCharacter)
             return;
         CharacterSummary? last = _listed.FirstOrDefault(c => c.Name == p.Character);
@@ -86,11 +86,11 @@ public partial class CharacterScreen
             _status.Text += p.Character.Length == 0
                 ? " (No character entered yet with this profile: pick one.)"
                 : $" ({p.Character} isn't in {_listedRealm}: pick one.)";
-            GD.Print(_status.Text);
+            Log.Print(_status.Text);
             return;
         }
-        GD.Print($"Entering the world as {last.Name}…");
+        Log.Print($"Entering the world as {last.Name}…");
         if (!await EnterWorld(last.Slot))
-            GD.Print(_status.Text);
+            Log.Print(_status.Text);
     }
 }

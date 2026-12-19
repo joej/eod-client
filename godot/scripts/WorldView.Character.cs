@@ -21,35 +21,35 @@ public partial class WorldView
         _bridge.PlayerInfoChanged += i =>
         {
             _info = i;
-            GD.Print($"[world] character: {i.Name}, level {i.Level} {i.RaceName} {i.ClassName}, realm rank {i.RealmRank}" +
+            Log.Info($"[world] character: {i.Name}, level {i.Level} {i.RaceName} {i.ClassName}, realm rank {i.RealmRank}" +
                      (PlayerInfo.Shown(i.GuildName).Length > 0 ? $", guild {i.GuildName}" : ""));
         };
         _bridge.PointsChanged += p =>
         {
             _points = p;
-            GD.Print($"[world] points: XP {p.Experience}/{p.ExperienceForNextLevel} ({p.LevelPermill / 10.0:0.0}%), " +
+            Log.Print($"[world] points: XP {p.Experience}/{p.ExperienceForNextLevel} ({p.LevelPermill / 10.0:0.0}%), " +
                      $"realm points {p.RealmPoints}, bounty {p.BountyPoints}, spec points {p.SpecPoints}");
         };
         _bridge.MoneyChanged += m =>
         {
             _money = m;
-            GD.Print($"[world] money: {Money(m)}");
+            Log.Print($"[world] money: {Money(m)}");
         };
         // The skill and spell lists (for the quickbars and the spell and style sheets): kept in _bridge.Skills.
-        _bridge.SkillsChanged += list => GD.Print($"[world] skills: {list.Count} (" +
+        _bridge.SkillsChanged += list => Log.Print($"[world] skills: {list.Count} (" +
             string.Join(", ", list.GroupBy(s => s.Page).Select(g => $"{g.Count()} {g.Key}")) + ")");
         _bridge.SpellLinesChanged += lines =>
         {
-            GD.Print($"[world] spell lines: {lines.Count}" +
+            Log.Print($"[world] spell lines: {lines.Count}" +
                 (lines.Count == 0 ? "" : " (" + string.Join(", ", lines.Select(l => $"{l.LineName} {l.Entries.Count}")) + ")"));
             foreach (DaocProtocol.Packets.SpellLinePage l in lines)
-                GD.Print($"[world]   {l.LineName}: " + string.Join(", ", l.Entries.Select(e => $"{e.Level} {e.Name}")));
+                Log.Print($"[world]   {l.LineName}: " + string.Join(", ", l.Entries.Select(e => $"{e.Level} {e.Name}")));
         };
         _bridge.WeaponStatsChanged += w => _weapon = w;
-        _bridge.CooldownsChanged += d => GD.Print($"[world] cooldown: " + string.Join(", ",
+        _bridge.CooldownsChanged += d => Log.Print($"[world] cooldown: " + string.Join(", ",
             d.Skills.Select(s => $"skill #{s.Index} {s.Seconds} s")
                 .Concat(d.Spells.Select(s => $"line {s.Line} entry {s.Entry} {d.SpellSeconds} s"))));
-        _bridge.CraftingSkillsChanged += c => GD.Print($"[world] crafting skills: {c.Skills.Count}");
+        _bridge.CraftingSkillsChanged += c => Log.Print($"[world] crafting skills: {c.Skills.Count}");
     }
 
     // "Lilillyn  L50 Paladin  RR 5L0  XP 9.1%  20g 0s 0c"
@@ -91,7 +91,7 @@ public partial class WorldView
         }
         if (wait > 0)
             AppendChat($"{use.Name}: ready in {wait:0} s (asking anyway).", new Color(0.8f, 0.8f, 0.6f));
-        GD.Print($"[world] using {use.Name}: 0x{use.Code:X2} {use.First} {use.Second}");
+        Log.Print($"[world] using {use.Name}: 0x{use.Code:X2} {use.First} {use.Second}");
         _ = _session.UseAsync(use);
     }
 

@@ -34,7 +34,7 @@ public partial class WorldView
         if (!KeyBindings.Pressed(e, ControlAction.GroundTarget) || ChatInputActive)
             return false;
         _groundArmed = !_groundArmed;
-        GD.Print($"[ground] placement {(_groundArmed ? "armed: click the ground" : "off")}");
+        Log.Print($"[ground] placement {(_groundArmed ? "armed: click the ground" : "off")}");
         return true;
     }
 
@@ -87,7 +87,7 @@ public partial class WorldView
         _groundTarget = at;
         bool inView = GroundTargetInSight();
         (float x, float y, float z) = ToRegion(at);
-        GD.Print(System.FormattableString.Invariant($"[ground] set at {x:0} {y:0} {z:0}, in view {inView}"));
+        Log.Print(System.FormattableString.Invariant($"[ground] set at {x:0} {y:0} {z:0}, in view {inView}"));
         if (_session is { } session)
         {
             session.GroundTargetInView = inView;

@@ -106,7 +106,7 @@ public partial class WorldView
             _treeModels = Godot.FileAccess.FileExists(path)
                 ? [.. Godot.FileAccess.GetFileAsString(path).Split('\n', System.StringSplitOptions.RemoveEmptyEntries | System.StringSplitOptions.TrimEntries)]
                 : [];
-            GD.Print($"[world] {_treeModels.Count} tree model(s) line of sight passes through{(_treeModels.Count == 0 ? $" (no {path}: make trees)" : "")}");
+            Log.Print($"[world] {_treeModels.Count} tree model(s) line of sight passes through{(_treeModels.Count == 0 ? $" (no {path}: make trees)" : "")}");
         }
         return _treeModels;
     }

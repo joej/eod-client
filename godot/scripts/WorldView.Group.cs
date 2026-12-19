@@ -125,7 +125,7 @@ public partial class WorldView
                     if (e.IsPlayer)
                         RestylePlate(id);
                 if (g.Members.Count != logged)
-                    GD.Print($"[world] group: {(g.InGroup ? string.Join(", ", g.Members.Select(m => $"{m.Name} ({m.ClassName} {m.Level})")) : "none")}");
+                    Log.Print($"[world] group: {(g.InGroup ? string.Join(", ", g.Members.Select(m => $"{m.Name} ({m.ClassName} {m.Level})")) : "none")}");
                 logged = g.Members.Count;
             };
             _bridge.DialogArrived += d => ShowDialog(d);
@@ -221,7 +221,7 @@ public partial class WorldView
     {
         if (_session is null)
             return;
-        GD.Print($"[world] group {what} (target {_target})");
+        Log.Print($"[world] group {what} (target {_target})");
         _ = Send(send, "group " + what);
     }
 
@@ -253,7 +253,7 @@ public partial class WorldView
             // Retail shows a mode-2 text in the Help window and sends nothing; that window isn't built, so the text goes
             // to the chat window (ours).
             AddChatLine(d.Text, ChatType.Help, null);
-            GD.Print($"[world] dialog {d.DialogCode} (help text): {d.Text.Replace('\n', ' ')}");
+            Log.Print($"[world] dialog {d.DialogCode} (help text): {d.Text.Replace('\n', ' ')}");
             return;
         }
         _dialog = d;
@@ -265,7 +265,7 @@ public partial class WorldView
         _dialogYes!.Visible = _dialogNo!.Visible = d.YesNo;
         _dialogOk!.Visible = !d.YesNo;
         _dialogWindow.Visible = true;
-        GD.Print($"[world] dialog {d.DialogCode} ({(d.YesNo ? "yes/no" : "ok")}): {d.Text.Replace('\n', ' ')}");
+        Log.Print($"[world] dialog {d.DialogCode} ({(d.YesNo ? "yes/no" : "ok")}): {d.Text.Replace('\n', ' ')}");
         if (_acceptDialogs)
             AnswerDialog(true);
     }
@@ -291,7 +291,7 @@ public partial class WorldView
                 local();
             return;
         }
-        GD.Print($"[world] dialog {d.DialogCode} answered {(yes ? "yes" : "no")}");
+        Log.Print($"[world] dialog {d.DialogCode} answered {(yes ? "yes" : "no")}");
         if (_session is not null)
             _ = Send(() => _session.AnswerDialogAsync(d, yes), "dialog answer");
     }

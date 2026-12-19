@@ -71,7 +71,7 @@ public partial class WorldView
         _crowdMeasureFrom = _seconds + 20;
         _crowdMeasureUntil = _seconds + 40;
         _crowdNextMove = _seconds + 1;
-        GD.Print($"[bench] crowd {n} ({string.Join(",", models)}){(_crowdMove ? ", walking" : ", standing")}");
+        Log.Print($"[bench] crowd {n} ({string.Join(",", models)}){(_crowdMove ? ", walking" : ", standing")}");
     }
 
     private void UpdateCrowdBench(double delta)
@@ -143,14 +143,14 @@ public partial class WorldView
             rows.Add((_crowdFrames[i + 1].DeltaMs, _crowdFrames[i]));
         if (rows.Count == 0)
         {
-            GD.Print("[bench] no frames measured");
+            Log.Print("[bench] no frames measured");
             return;
         }
         double[] ms = rows.Select(r => r.Ms).OrderBy(v => v).ToArray();
         double P(double q) => ms[Mathf.Clamp((int)(q * ms.Length), 0, ms.Length - 1)];
         double avg = ms.Average();
         int loaded = Enumerable.Range(0, _crowdCount).Count(k => _entities.ContainsKey((ushort)(CrowdFirstId + k)));
-        GD.Print(string.Concat(
+        Log.Print(string.Concat(
             Inv($"[bench] npcs {_crowdCount} (present {loaded}) {(_crowdMove ? "walking" : "standing")}: frames {ms.Length}, fps {1000 / avg:0.0}, "),
             Inv($"frame ms avg {avg:0.00} p50 {P(0.5):0.00} p95 {P(0.95):0.00} p99 {P(0.99):0.00} max {ms[^1]:0.00}; "),
             Inv($"render cpu ms {rows.Average(r => r.Work.RenderCpuMs):0.00}, draw calls {rows.Average(r => r.Work.Draws):0}, "),
@@ -162,10 +162,10 @@ public partial class WorldView
         {
             if (g.Count == 0)
             {
-                GD.Print($"[bench]   {name}: none");
+                Log.Print($"[bench]   {name}: none");
                 return;
             }
-            GD.Print(Inv($"[bench]   {name}: {g.Count} frames, ms {g.Average(r => r.Ms):0.0}; entity update {g.Average(r => r.Work.InterpMs):0.00}, ") +
+            Log.Print(Inv($"[bench]   {name}: {g.Count} frames, ms {g.Average(r => r.Ms):0.0}; entity update {g.Average(r => r.Work.InterpMs):0.00}, ") +
                 Inv($"ground {g.Average(r => r.Work.GroundMs):0.00} over {g.Average(r => r.Work.Physics):0.0} physics steps, ") +
                 Inv($"clip switches {g.Average(r => r.Work.Clips):0.0}, render cpu {g.Average(r => r.Work.RenderCpuMs):0.00}; ") +
                 Inv($"with gc0 {g.Count(r => r.Work.Gc0 > 0)}, gc1 {g.Count(r => r.Work.Gc1 > 0)}, gc2 {g.Count(r => r.Work.Gc2 > 0)}, ") +
@@ -174,7 +174,7 @@ public partial class WorldView
         Group(Inv($"slow (> {slowAbove:0.0} ms)"), rows.Where(r => r.Ms > slowAbove).ToList());
         Group("normal", rows.Where(r => r.Ms <= slowAbove).ToList());
         foreach (var (rowMs, w) in rows.OrderByDescending(r => r.Ms).Take(12))
-            GD.Print(Inv($"[bench]   {rowMs:0.0} ms: update {w.InterpMs:0.00}, ground {w.GroundMs:0.00} / {w.Physics} steps, clips {w.Clips}, ") +
+            Log.Print(Inv($"[bench]   {rowMs:0.0} ms: update {w.InterpMs:0.00}, ground {w.GroundMs:0.00} / {w.Physics} steps, clips {w.Clips}, ") +
                 Inv($"render cpu {w.RenderCpuMs:0.00}, gc {w.Gc0}/{w.Gc1}/{w.Gc2}{(w.Retarget ? ", retarget" : "")}"));
     }
 }

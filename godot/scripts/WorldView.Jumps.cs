@@ -86,7 +86,7 @@ public partial class WorldView
     {
         // Retail: 0x90 at most once every 10 s, and no message of its own (W47 note).
         _jumpQuietUntil = Time.GetTicksMsec() + 10_000;
-        GD.Print($"[world] through jump point {j.Name} (zone point {j.ZonePoint})");
+        Log.Print($"[world] through jump point {j.Name} (zone point {j.ZonePoint})");
         if (_session is not null)
             _ = _session.UseJumpPointAsync(j.ZonePoint);
     }

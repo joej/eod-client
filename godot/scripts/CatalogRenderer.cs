@@ -122,10 +122,10 @@ public partial class CatalogRenderer : Node
                 failures.Flush();
             }
             if (done % 100 == 0)
-                GD.Print($"[catalog] {done}/{lines.Length}: {rendered} rendered, {skipped} already there, {failedNow} failed " +
+                Log.Print($"[catalog] {done}/{lines.Length}: {rendered} rendered, {skipped} already there, {failedNow} failed " +
                          $"({(DateTime.UtcNow - started).TotalSeconds:0} s)");
         }
-        GD.Print($"[catalog] done: {lines.Length} jobs, {rendered} rendered, {skipped} skipped (already there or failed before), " +
+        Log.Print($"[catalog] done: {lines.Length} jobs, {rendered} rendered, {skipped} skipped (already there or failed before), " +
                  $"{failedNow} failed (see {failuresPath})");
         CleanQuit.Quit(GetTree(), 0);
     }
@@ -196,7 +196,7 @@ public partial class CatalogRenderer : Node
                 {
                     Image probe = await Shot(look, dir, distance);
                     if (_debug)
-                        GD.Print($"[catalog] {Path.GetFileName(glb)} pass {pass}: bounds {bounds}, look {look}, distance {distance}, drawn {Drawn(probe)?.ToString() ?? "none"}");
+                        Log.Print($"[catalog] {Path.GetFileName(glb)} pass {pass}: bounds {bounds}, look {look}, distance {distance}, drawn {Drawn(probe)?.ToString() ?? "none"}");
                     if (Drawn(probe) is not Rect2I box)
                     {
                         if (seen || pass >= 3)
@@ -317,7 +317,7 @@ public partial class CatalogRenderer : Node
     {
         foreach (var mi in model.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
         {
-            GD.Print($"[catalog-debug] {glb} {mi.Name}: visible {mi.IsVisibleInTree()} scale {mi.GlobalTransform.Basis.Scale} aabb {mi.GetAabb()}");
+            Log.Print($"[catalog-debug] {glb} {mi.Name}: visible {mi.IsVisibleInTree()} scale {mi.GlobalTransform.Basis.Scale} aabb {mi.GetAabb()}");
             for (int s = 0; mi.Mesh is not null && s < mi.Mesh.GetSurfaceCount(); s++)
             {
                 Material? m = mi.GetActiveMaterial(s);
@@ -330,7 +330,7 @@ public partial class CatalogRenderer : Node
                     BaseMaterial3D bm => $"albedo {bm.AlbedoColor} transparency {bm.Transparency} tex {bm.AlbedoTexture?.ResourcePath}",
                     _ => m?.GetType().Name ?? "none",
                 };
-                GD.Print($"[catalog-debug]   surface {s}: {v}");
+                Log.Print($"[catalog-debug]   surface {s}: {v}");
             }
         }
     }
@@ -379,7 +379,7 @@ public partial class CatalogRenderer : Node
         FigureLook.Gear(figure, options, Path.Combine(models, "cata_gear.json"), Path.Combine(models, "colours.json"), models, worn, 0xFF,
             false, false, false, dirs);
         if (_debug)
-            GD.Print($"[catalog] dress {dress}: {dressed}");
+            Log.Print($"[catalog] dress {dress}: {dressed}");
         return null;
     }
 

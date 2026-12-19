@@ -51,12 +51,12 @@ public partial class WorldView
             SetDoorBlocking(model, door, false);
             if (StillDoorHinge(model, part) is var (pivot, angle))
             {
-                GD.Print($"[world] door {id}: modern swing {Mathf.RadToDeg(angle):0}°");
+                Log.Print($"[world] door {id}: modern swing {Mathf.RadToDeg(angle):0}°");
                 Tween(id, t => part.Transform = Swung(rest.Home, part, pivot, angle * t));
             }
             else
             {
-                GD.Print($"[world] door {id}: modern fade (no hinge found)");
+                Log.Print($"[world] door {id}: modern fade (no hinge found)");
                 Fallbacks.Note("door fades (no hinge)", $"{id}");
                 Tween(id, t => SetDoorFade(part, StillDoorFade * t));
             }
@@ -148,7 +148,7 @@ public partial class WorldView
             return null;
         bool hingeA = handle is int h ? h > 0 : wallA;   // the handle at the +axis end: the hinge is at the −axis end
         if (handle is not null)
-            GD.Print("[world] door: hinge on the edge away from its handle");
+            Log.Print("[world] door: hinge on the edge away from its handle");
         Vector3 hinge = hingeA ? endA - axis * 0.02f : endB + axis * 0.02f;
         Vector3 toFree = hingeA ? axis : -axis;   // from the hinge along the leaf
         // Room for the leaf on each side: a ray from the hinge across, and one from the leaf's middle, the leaf's length out.
@@ -268,7 +268,7 @@ public partial class WorldView
                             if (n is MeshInstance3D mi && mi.IsVisibleInTree())
                             {
                                 (float x, float y, float z) = ToRegion(mi.GlobalTransform * mi.GetAabb().GetCenter());
-                                GD.Print($"[world] --door {id}: {mi.Name} at {x:0} {y:0} {z:0}");
+                                Log.Print($"[world] --door {id}: {mi.Name} at {x:0} {y:0} {z:0}");
                             }
                     OnDoorChanged(new DaocProtocol.Packets.DoorState(id, DaocProtocol.Packets.DoorState.Toggle, 0, 0xFF));
                 }
@@ -277,7 +277,7 @@ public partial class WorldView
             if (left.Count > 0 && triesLeft > 0)
                 DevToggleDoors(left.ToArray(), triesLeft - 1);
             else if (left.Count > 0)
-                GD.Print($"[world] --door: not loaded: {string.Join(",", left)}");
+                Log.Print($"[world] --door: not loaded: {string.Join(",", left)}");
         };
     }
 }

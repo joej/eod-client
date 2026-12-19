@@ -31,10 +31,10 @@ public partial class WorldView
         _bridge.SpellCastStarted += OnSpellCast;
         _bridge.SpellInterrupted += OnSpellInterrupt;
         _bridge.SpellLanded += OnSpellLanded;
-        _bridge.EffectsChanged += icons => GD.Print("[effects] " + (icons.Count == 0 ? "none" : string.Join(", ",
+        _bridge.EffectsChanged += icons => Log.Print("[effects] " + (icons.Count == 0 ? "none" : string.Join(", ",
             icons.Values.Select(i => $"{i.Slot}: {i.Name} (icon {i.Icon}, {i.SecondsLeft} s, tooltip {i.TooltipId}" +
                                      $"{(i.Negative ? ", negative" : "")})"))));
-        _bridge.ConcentrationChanged += list => GD.Print($"[concentration] {list.Entries.Count} buffs, {list.Used} used: " +
+        _bridge.ConcentrationChanged += list => Log.Print($"[concentration] {list.Entries.Count} buffs, {list.Used} used: " +
             string.Join(", ", list.Entries.Select(e => $"{e.Index}: {e.Name} on {e.Owner} ({e.Concentration})")));
     }
 
@@ -50,7 +50,7 @@ public partial class WorldView
 
     private void OnSpellCast(SpellCast c)
     {
-        GD.Print($"[cast] #{c.CasterId} starts spell {c.SpellId}, {c.CastMilliseconds} ms");
+        Log.Print($"[cast] #{c.CasterId} starts spell {c.SpellId}, {c.CastMilliseconds} ms");
         if (c.SpellId == 0)
             return;
         SpellCastLook? look = CastLook(c.SpellId);
@@ -61,7 +61,7 @@ public partial class WorldView
 
     private void OnSpellInterrupt(SpellInterrupt s)
     {
-        GD.Print($"[cast] #{s.CasterId} interrupted");
+        Log.Print($"[cast] #{s.CasterId} interrupted");
         _castRuns[s.CasterId] = _castRuns.GetValueOrDefault(s.CasterId) + 1;
         StopCastClip(s.CasterId);
         InterruptEffects(s.CasterId);
@@ -70,7 +70,7 @@ public partial class WorldView
 
     private void OnSpellLanded(SpellEffect fx)
     {
-        GD.Print($"[cast] #{fx.CasterId} spell {fx.SpellId} on #{fx.TargetId}: result {fx.Result}" +
+        Log.Print($"[cast] #{fx.CasterId} spell {fx.SpellId} on #{fx.TargetId}: result {fx.Result}" +
                  $"{(fx.Pulse ? ", pulse" : "")}, bolt {fx.BoltTenths * 100} ms");
         LandEffects(fx);
         LandSounds(fx);

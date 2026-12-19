@@ -22,7 +22,7 @@ public partial class WorldView
         int at = System.Array.IndexOf(args, "--lighting");
         bool modern = at >= 0 && at + 1 < args.Length ? args[at + 1] == "modern" : ClientSettings.ModernLighting;
         ClassicLighting.On = !modern;
-        GD.Print($"[world] lighting: {(modern ? "modern" : "classic")}");
+        Log.Print($"[world] lighting: {(modern ? "modern" : "classic")}");
         if (!ClassicLighting.On)
             return;
         GetTree().NodeAdded += QueueForLight;

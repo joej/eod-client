@@ -85,7 +85,7 @@ public partial class SettingsDialog : AcceptDialog
             _sizes.Add(s);
         if (saved is Vector2I custom && !_sizes.Contains(custom))
             _sizes.Add(custom);   // set with --window: keep it choosable
-        GD.Print($"[display] usable {usable.Size}; window sizes offered: {string.Join(", ", _sizes.Select(s => $"{s.X}x{s.Y}"))}");
+        Log.Print($"[display] usable {usable.Size}; window sizes offered: {string.Join(", ", _sizes.Select(s => $"{s.X}x{s.Y}"))}");
         foreach (Vector2I s in _sizes)
             size.AddItem($"{s.X} × {s.Y}" + (CommonSizes.Contains(s) ? "" : " (custom)"), 1 + _sizes.IndexOf(s));
         size.Select(saved is Vector2I v ? 1 + _sizes.IndexOf(v) : FitItem);

@@ -38,7 +38,7 @@ public partial class WorldView
             to.Y = 0;
             if (to.Length() < 2f || _seconds > _walkUntil)
             {
-                GD.Print($"[world] --walkto: {(to.Length() < 2f ? "arrived" : "gave up")} at {ToRegion(_body.Position)}");
+                Log.Print($"[world] --walkto: {(to.Length() < 2f ? "arrived" : "gave up")} at {ToRegion(_body.Position)}");
                 (_walkPoint, _autoRun) = (null, false);
                 if (_shotOnArrival)
                     _shotAt = _seconds + 3;
@@ -52,7 +52,7 @@ public partial class WorldView
             return;
         if (!_entities.TryGetValue(_walkTo, out Entity? e) || _seconds > _walkUntil)
         {
-            GD.Print($"[target] --interact: gave up on #{_walkTo}");
+            Log.Print($"[target] --interact: gave up on #{_walkTo}");
             (_walkTo, _autoRun) = (0, false);
             return;
         }
@@ -167,7 +167,7 @@ public partial class WorldView
         bool attacking = _attacking;
         // Logged so the server's view of our target can be followed (owner 2026-12-02: the server attacked "the Bandit
         // Chest" while ours showed the wolf pup; not reproduced).
-        GD.Print($"[target] 0xB0 #{id} {(id != 0 && _entities.TryGetValue(id, out Entity? t) ? t.Name : "")}" +
+        Log.Print($"[target] 0xB0 #{id} {(id != 0 && _entities.TryGetValue(id, out Entity? t) ? t.Name : "")}" +
                  $"{(examine ? " examine" : "")}{(inView ? "" : " not in view")}");
         _ = Send(() => _session.SetTargetAsync(id, examine, inView, attacking), "target");
     }
@@ -192,7 +192,7 @@ public partial class WorldView
         if (id != _target)
             return;
         _target = 0;
-        GD.Print($"[target] #{id} removed by the server: target cleared");
+        Log.Print($"[target] #{id} removed by the server: target cleared");
         // Retail also stops attacking (daoc-re's targeting note): the client's own stop, 0x74's second byte 1.
         if (_attacking)
             _ = SendAttack(false, byPlayer: false);
@@ -212,7 +212,7 @@ public partial class WorldView
     private void OnServerTarget(DaocProtocol.Packets.ChangeTarget m)
     {
         var tone = new Color(1f, 1f, 1f);
-        GD.Print($"[target] 0xF6: {m.ObjectId} mode {m.Mode} (target now {_target})");
+        Log.Print($"[target] 0xF6: {m.ObjectId} mode {m.Mode} (target now {_target})");
         switch (m.Mode)
         {
             case DaocProtocol.Packets.ChangeTarget.Secondary:
@@ -285,7 +285,7 @@ public partial class WorldView
         {
             int bar = _devKeyword!.IndexOf('|');
             _devKeyword = bar < 0 ? null : _devKeyword[(bar + 1)..];
-            GD.Print($"[target] --keyword: {word}");
+            Log.Print($"[target] --keyword: {word}");
             // A pause first: the server refuses a second line said within a second or so ("Slow down!").
             GetTree().CreateTimer(1.5).Timeout += () => Whisper(word);
         }

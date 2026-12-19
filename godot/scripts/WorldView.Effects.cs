@@ -164,7 +164,7 @@ public partial class WorldView
     {
         if (_session is null || !_bridge.Effects.TryGetValue((byte)slot, out EffectIcon? icon))
             return;
-        GD.Print($"[effects] cancelling {icon.Name} (tooltip {icon.TooltipId})");
+        Log.Print($"[effects] cancelling {icon.Name} (tooltip {icon.TooltipId})");
         _ = _session.CancelEffectAsync(icon.TooltipId);
     }
 
@@ -184,7 +184,7 @@ public partial class WorldView
     {
         if (_session is null || row < 0 || row >= Math.Min(50, _concentration.Entries.Count))
             return;
-        GD.Print($"[concentration] dropping row {row}: {_concentration.Entries[row].Name}");
+        Log.Print($"[concentration] dropping row {row}: {_concentration.Entries[row].Name}");
         _ = _session.DropConcentrationAsync((byte)row);
     }
 

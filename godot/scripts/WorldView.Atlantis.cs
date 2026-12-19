@@ -189,7 +189,7 @@ public partial class WorldView
                 mi.SetSurfaceOverrideMaterial(s, mat);
             painted++;
         }
-        GD.Print($"[world] zone {parts.Id}: Atlantis terrain on {painted} patch(es), {images.Count} layer texture(s), {maskImages.Count} mask(s), {(shade is null ? "no ground shading" : "ground shading")}");
+        Log.Print($"[world] zone {parts.Id}: Atlantis terrain on {painted} patch(es), {images.Count} layer texture(s), {maskImages.Count} mask(s), {(shade is null ? "no ground shading" : "ground shading")}");
         yield return true;
     }
 

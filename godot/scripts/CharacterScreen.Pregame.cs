@@ -36,7 +36,7 @@ public partial class CharacterScreen
             List<string> gaps = _pregame.Check();
             foreach (string gap in gaps)
                 GD.PrintErr($"[pregame] GAP {gap}");
-            GD.Print($"[pregame] {gaps.Count} gap(s)");
+            Log.Print($"[pregame] {gaps.Count} gap(s)");
             QuitCleanly(gaps.Count == 0 ? 0 : 1);
             return;
         }

@@ -100,7 +100,7 @@ public partial class WorldView
                 var hits = space.IntersectShape(query, 1);
                 query.Margin = 0.02f;
                 string what = hits.Count > 0 && hits[0]["collider"].AsGodotObject() is Node n ? ModelOf(n) : "a wall";
-                GD.Print($"[world] walked into {what} at {ToRegion(at)}");
+                Log.Print($"[world] walked into {what} at {ToRegion(at)}");
             }
         }
         at = OutOfWalls(space, query, facing, at, lift);

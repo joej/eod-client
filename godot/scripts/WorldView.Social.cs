@@ -243,7 +243,7 @@ public partial class WorldView
 
     private void RefreshSocialTab()
     {
-        GD.Print($"[social] request {_socialTab}");
+        Log.Print($"[social] request {_socialTab}");
         switch (_socialTab)
         {
             case SocialTab.News:

@@ -93,7 +93,7 @@ public partial class WorldView
         (_lastPickKey, _lastPickAt) = (key, _seconds);
         if (found.Count == 0)
         {
-            GD.Print($"[target] {kind} key: none in range");
+            Log.Print($"[target] {kind} key: none in range");
             SetTarget(0);
             AppendChat(none, LocalReply);
             return;
@@ -106,7 +106,7 @@ public partial class WorldView
                 at = (now + 1) % found.Count;   // past the farthest: back to the nearest (ours; retail's wrap isn't traced)
         }
         ushort pick = found[at].Id;
-        GD.Print($"[target] {kind} key: {(pick == SelfId ? PlayerName : _entities[pick].Name)} (#{pick}), " +
+        Log.Print($"[target] {kind} key: {(pick == SelfId ? PlayerName : _entities[pick].Name)} (#{pick}), " +
             $"{found[at].Distance:0} units, {at + 1} of {found.Count}");
         SetTarget(pick, examine: false);
     }

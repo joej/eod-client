@@ -104,7 +104,7 @@ public partial class CreationScreen : Control
         viewport.AddChild(_stage);
         _stage.AddLighting();
         if (StageView.LoadStages(_library).For(_draft.Realm.ToString().ToLowerInvariant()).FirstOrDefault() is Stage stage)
-            GD.Print($"[creation] {_stage.Show(stage, _library)}");
+            Log.Print($"[creation] {_stage.Show(stage, _library)}");
         else
             GD.PrintErr($"[creation] no stage for {_draft.Realm} (make pregame)");
 
@@ -272,7 +272,7 @@ public partial class CreationScreen : Control
             _realmTitle.Text = _draft.Realm.ToString();
         if (_realmText is not null)
             _realmText.Text = _realms.Body(_draft.Realm.ToString().ToUpperInvariant()) ?? "";
-        GD.Print($"[creation] figure: {_stage.SetFigure(race.Model(_draft.Female), _draft.Look)}");
+        Log.Print($"[creation] figure: {_stage.SetFigure(race.Model(_draft.Female), _draft.Look)}");
         BuildClassTree();
         UpdateClassText();
         RefreshLook();
@@ -730,7 +730,7 @@ public partial class CreationScreen : Control
                 stat++;   // that stat's next point costs more than is left
         }
         string problems = string.Join(" ", _draft.Problems());
-        GD.Print($"[creation] check: {_draft.Name}, {CharacterRules.Race(_draft.Race)?.Name} {(_draft.Female ? "female" : "male")} " +
+        Log.Print($"[creation] check: {_draft.Name}, {CharacterRules.Race(_draft.Race)?.Name} {(_draft.Female ? "female" : "male")} " +
                  $"{CharacterRules.Class(_draft.ClassId)?.Name}, {_draft.PointsLeft} points left, problems: " +
                  (problems.Length > 0 ? problems : "none"));
         await Create();

@@ -108,7 +108,7 @@ public partial class CharacterScreen
         await ToSignal(GetTree().CreateTimer(2.0), SceneTreeTimer.SignalName.Timeout);
         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         GetViewport().GetTexture().GetImage().SavePng(path);
-        GD.Print($"[creation] saved {path}");
+        Log.Print($"[creation] saved {path}");
         GetTree().Quit();
     }
 }

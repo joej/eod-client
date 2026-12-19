@@ -69,7 +69,7 @@ public partial class WorldView
         _zones[parts.Id] = parts;
         var watch = System.Diagnostics.Stopwatch.StartNew();
         AddChild(parts.Root);
-        GD.Print($"[stream] zone {parts.Id} in: {parts.Seconds:0.0} s of building, added in {watch.Elapsed.TotalMilliseconds:0} ms " +
+        Log.Print($"[stream] zone {parts.Id} in: {parts.Seconds:0.0} s of building, added in {watch.Elapsed.TotalMilliseconds:0} ms " +
             $"({parts.Placed} objects, {_zones.Count} zone(s) loaded)");
     }
 
@@ -135,7 +135,7 @@ public partial class WorldView
         if (here != _streamHere)
         {
             _streamHere = here;
-            GD.Print($"[stream] character in zone {here} (camera {(_chase ? "following" : "free")})");
+            Log.Info($"[stream] character in zone {here} (camera {(_chase ? "following" : "free")})");
         }
         int wanted = 0;
         // Nearest first, so the zone the player is walking into comes before one further off.
@@ -158,7 +158,7 @@ public partial class WorldView
     private void StartLoad(ushort id, string dir)
     {
         string csv = System.IO.Path.Combine(dir, "zone.csv"), terrain = System.IO.Path.Combine(dir, "terrain.glb");
-        GD.Print($"[stream] zone {id} loading");
+        Log.Print($"[stream] zone {id} loading");
         ZoneParts parts = NewZoneParts(id, csv, terrain);
         _building = (parts, ZoneSteps(parts, csv, terrain, _libraryPath, _zoneModels).GetEnumerator(), new System.Diagnostics.Stopwatch());
     }
@@ -197,7 +197,7 @@ public partial class WorldView
         steps.Dispose();
         _building = null;
         parts.Seconds = spent.Elapsed.TotalSeconds;
-        GD.Print($"[stream] zone {parts.Id}: longest step {_worstStepMs:0} ms");
+        Log.Print($"[stream] zone {parts.Id}: longest step {_worstStepMs:0} ms");
         _worstStepMs = 0;
         AddZone(parts);
     }
@@ -212,7 +212,7 @@ public partial class WorldView
             _doorsOpen.Remove(door);   // its models come back closed: the next 0x99 must apply again
             _stillDoorsOpen.Remove(door);
         }
-        GD.Print($"[stream] zone {id} dropped ({_zones.Count} zone(s) loaded)");
+        Log.Print($"[stream] zone {id} dropped ({_zones.Count} zone(s) loaded)");
     }
 
     // The zone the player is in decides the sky and fog. Online the session knows it (the zone it reports
@@ -229,7 +229,7 @@ public partial class WorldView
             return;
         if (zone.Id != _world.Zone.Id)
         {
-            GD.Print($"[stream] entered {zone.Name} (zone {zone.Id})");
+            Log.Print($"[stream] entered {zone.Name} (zone {zone.Id})");
             _world = _session?.World ?? _world with { Zone = zone };
         }
         if (zone.Id != _skyZone && _zones.TryGetValue(zone.Id, out ZoneParts? parts) && parts.Dir.Length > 0)

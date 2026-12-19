@@ -97,7 +97,7 @@ public partial class WorldView
             || TrailWeapon(owner) is not Node3D weapon || weapon.GetMeta(FigureLook.TrailMeta).AsVector3Array() is not { Length: 2 } ends)
             return;
         StyleLook look = StyleOf(c);
-        GD.Print($"[trail] #{c.AttackerId} style {look.Id}: image {look.Imagenum}, {look.DurationMs} ms, rgb {look.Red},{look.Green},{look.Blue}; " +
+        Log.Print($"[trail] #{c.AttackerId} style {look.Id}: image {look.Imagenum}, {look.DurationMs} ms, rgb {look.Red},{look.Green},{look.Blue}; " +
                  $"ends {weapon.GlobalTransform * ends[0]} -> {weapon.GlobalTransform * ends[1]}, owner at {owner.GlobalPosition}");
         StopTrail(c.AttackerId);
         _trailShader ??= GD.Load<Shader>("res://shaders/weapon_trail.gdshader");

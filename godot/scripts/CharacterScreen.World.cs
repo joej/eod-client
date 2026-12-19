@@ -71,7 +71,7 @@ public partial class CharacterScreen
         }
         // The converter writes a landing spot where the middle is a bad place (a city: its first gate).
         (float x, float y, float z, string where) = TravelDialog.Target(zone, ZonesDir(), from.Position.Z);
-        GD.Print($"--goto {zoneId}: jumping to {where} in {zone.Name} (region {zone.RegionId})");
+        Log.Print($"--goto {zoneId}: jumping to {where} in {zone.Name} (region {zone.RegionId})");
         try
         {
             // Z is the server's to keep until the view snaps the body onto the ground and reports it.
@@ -117,7 +117,7 @@ public partial class CharacterScreen
         try
         {
             WorldPosition world = await _session.ChangeRegionAsync();
-            GD.Print($"[world] region change: now in {world.Zone.Name} (zone {world.Zone.Id}, region {world.Position.RegionId})");
+            Log.Info($"[world] region change: now in {world.Zone.Name} (zone {world.Zone.Id}, region {world.Position.RegionId})");
             // Draw the screen before the new zone is built (that takes a moment and holds the frame).
             if (world.Position.RegionId != region)
                 _loading?.SetRegion(world.Position.RegionId);
@@ -133,7 +133,7 @@ public partial class CharacterScreen
                 string dir = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(lib.TrimEnd('/'))!, "progress");
                 System.IO.Directory.CreateDirectory(dir);
                 string path = System.IO.Path.Combine(dir, $"shot_{Time.GetDatetimeStringFromSystem().Replace(":", "-").Replace("T", "_")}_loading.png");
-                GD.Print($"[loading] screenshot -> {path} ({GetViewport().GetTexture().GetImage().SavePng(path)})");
+                Log.Print($"[loading] screenshot -> {path} ({GetViewport().GetTexture().GetImage().SavePng(path)})");
             }
             ShowWorld(world);
             // Keep the screen up while the zones around the arrival point build (faster behind it), as retail
@@ -209,7 +209,7 @@ public partial class CharacterScreen
         view.Init(offline ? null : _connection, offline ? null : _session, world, ResolvedPath(a, "--model"),
             zoneCsv, LibraryDir(), terrain);
         if (note.Length > 0)
-            GD.Print($"[world] {note}");
+            Log.Print($"[world] {note}");
         return view;
     }
 
@@ -260,7 +260,7 @@ public partial class CharacterScreen
             // The server said no (its reason is the chat line it sent, shown once the world drains again):
             // still in the world, so play on rather than close the socket into link death.
             _status.Text = refused.Message;
-            GD.Print($"[world] {refused.Message}");
+            Log.Print($"[world] {refused.Message}");
             world.EndQuit("Quit refused by the server (its reason is in chat).");
             return false;
         }

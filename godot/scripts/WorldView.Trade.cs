@@ -111,14 +111,14 @@ public partial class WorldView
     {
         if (t.Closed)
         {
-            GD.Print("[trade] closed");
+            Log.Print("[trade] closed");
             _trade = null;
             _tradeAccepted = false;
             if (_tradeWindow is not null && IsInstanceValid(_tradeWindow))
                 _tradeWindow.Visible = false;
             return;
         }
-        GD.Print($"[trade] {t.Title}: ours [{string.Join(", ", t.OwnSlots)}] + {t.OwnMoney} copper; theirs "
+        Log.Print($"[trade] {t.Title}: ours [{string.Join(", ", t.OwnSlots)}] + {t.OwnMoney} copper; theirs "
             + $"[{string.Join(", ", t.PartnerItems.Select(p => $"{p.Slot} {p.Item.Name}"))}] + {t.PartnerMoney} copper"
             + (t.Repair ? ", repair" : "") + (t.Combine ? ", combine" : ""));
         ShowTrade(t);
@@ -172,7 +172,7 @@ public partial class WorldView
         if (_session is not { } session || _trade is null)
             return;
         bool repair = _tradeRepair?.ButtonPressed == true, combine = _tradeCombine?.ButtonPressed == true;
-        GD.Print($"[trade] our side: [{string.Join(", ", slots)}] + {money} copper{(repair ? ", repair" : "")}{(combine ? ", combine" : "")}");
+        Log.Print($"[trade] our side: [{string.Join(", ", slots)}] + {money} copper{(repair ? ", repair" : "")}{(combine ? ", combine" : "")}");
         _ = Send(() => session.ModifyTradeAsync(ModifyTrade.Change, slots, money, repair, combine), "trade");
     }
 
@@ -213,12 +213,12 @@ public partial class WorldView
             return;
         if (_tradeAccepted)
         {
-            GD.Print("[trade] accept withdrawn");
+            Log.Print("[trade] accept withdrawn");
             SendTradeSide(t.OwnSlots, t.OwnMoney);
         }
         else
         {
-            GD.Print("[trade] accepted");
+            Log.Print("[trade] accepted");
             _ = Send(() => session.ModifyTradeAsync(ModifyTrade.Accept, t.OwnSlots, t.OwnMoney), "trade accept");
         }
         _tradeAccepted = !_tradeAccepted;
@@ -229,7 +229,7 @@ public partial class WorldView
     {
         if (_trade is TradeWindow t && _session is { } session)
         {
-            GD.Print("[trade] cancelled");
+            Log.Print("[trade] cancelled");
             _ = Send(() => session.ModifyTradeAsync(ModifyTrade.Cancel, t.OwnSlots, t.OwnMoney), "trade cancel");
         }
         _trade = null;
@@ -245,7 +245,7 @@ public partial class WorldView
         if (_session is not { } session || ModifyTrade.GiveTo(objectId) is not ushort to || _bridge.Inventory[slot] is null)
             return;
         string name = _entities.TryGetValue(objectId, out Entity? e) ? e.Name : objectId.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        GD.Print($"[trade] giving slot {slot} to {name}");
+        Log.Print($"[trade] giving slot {slot} to {name}");
         _ = Send(() => session.MoveItemAsync(to, slot), "give");
     }
 

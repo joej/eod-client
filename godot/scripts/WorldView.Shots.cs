@@ -129,14 +129,14 @@ public partial class WorldView
             {
                 if (name == "self")   // --target self: ourselves (GM commands that act on the target)
                 {
-                    GD.Print($"[target] --target: self (#{SelfId})");
+                    Log.Print($"[target] --target: self (#{SelfId})");
                     SetTarget(SelfId);
                     return;
                 }
                 ushort found = _entities.Where(kv => kv.Value.Name.Length > 0 && (name == "nearest"
                         || kv.Value.Name.Equals(name, System.StringComparison.OrdinalIgnoreCase)))
                     .OrderBy(kv => kv.Value.Node.Position.DistanceTo(_body.Position)).Select(kv => kv.Key).FirstOrDefault();
-                GD.Print(found == 0 ? $"[target] --target: no \"{name}\" in view; nearest: " + string.Join(", ", _entities
+                Log.Print(found == 0 ? $"[target] --target: no \"{name}\" in view; nearest: " + string.Join(", ", _entities
                         .OrderBy(kv => kv.Value.Node.Position.DistanceTo(_body.Position)).Take(6)
                         .Select(kv => $"#{kv.Key} \"{kv.Value.Name}\"{(kv.Value.IsPlayer ? " (player)" : "")}"))
                     : $"[target] --target: {_entities[found].Name} (#{found})");
@@ -161,7 +161,7 @@ public partial class WorldView
             {
                 ushort found = _entities.Where(kv => kv.Value.Name.Equals(name, System.StringComparison.OrdinalIgnoreCase))
                     .OrderBy(kv => kv.Value.Node.Position.DistanceTo(_body.Position)).Select(kv => kv.Key).FirstOrDefault();
-                GD.Print(found == 0 ? $"[target] --interact: no \"{name}\" in view"
+                Log.Print(found == 0 ? $"[target] --interact: no \"{name}\" in view"
                     : $"[target] --interact: {name} (#{found}), {_entities[found].Node.Position.DistanceTo(_body.Position) / RegionMetresPerUnit:0} units away");
                 if (found != 0)
                     (_walkTo, _walkUntil) = (found, _seconds + 30);
@@ -328,7 +328,7 @@ public partial class WorldView
                 {
                     byte slot = Enumerable.Range(InventorySlot.FirstBackpack, 40).Select(i => (byte)i)
                         .FirstOrDefault(i => _bridge.Inventory[i]?.Name.Contains("catapult", System.StringComparison.OrdinalIgnoreCase) == true);
-                    GD.Print($"[siege] --siege-try: use slot {slot} ({_bridge.Inventory[slot]?.Name})");
+                    Log.Print($"[siege] --siege-try: use slot {slot} ({_bridge.Inventory[slot]?.Name})");
                     if (slot != 0 && _session is { } session)
                         _ = Send(() => session.UseSlotAsync(slot), "use");
                 }),
@@ -336,7 +336,7 @@ public partial class WorldView
                 {
                     ushort found = _entities.Where(kv => kv.Value.Name.Contains("catapult", System.StringComparison.OrdinalIgnoreCase))
                         .OrderBy(kv => kv.Value.Node.Position.DistanceTo(_body.Position)).Select(kv => kv.Key).FirstOrDefault();
-                    GD.Print($"[siege] --siege-try: interact #{found}");
+                    Log.Print($"[siege] --siege-try: interact #{found}");
                     if (found != 0)
                         Interact(found);
                 }),
@@ -344,7 +344,7 @@ public partial class WorldView
                 {
                     // An "admin spawn" in view (the admin host's NPC) is the target; else a ground target 1500 units ahead.
                     ushort npc = _entities.FirstOrDefault(kv => kv.Value.Name == "admin spawn").Key;
-                    GD.Print($"[siege] --siege-try: target {(npc != 0 ? $"#{npc}" : "the ground")}");
+                    Log.Print($"[siege] --siege-try: target {(npc != 0 ? $"#{npc}" : "the ground")}");
                     if (npc != 0)
                         SetTarget(npc);
                     else
@@ -394,7 +394,7 @@ public partial class WorldView
         if (rq >= 0 && rq + 1 < args.Length && byte.TryParse(args[rq + 1], out byte removeLine))
             GetTree().CreateTimer(25).Timeout += () =>
             {
-                GD.Print($"[quest] --remove-quest {removeLine}: journal lines {string.Join(", ", _journal.Keys)}");
+                Log.Print($"[quest] --remove-quest {removeLine}: journal lines {string.Join(", ", _journal.Keys)}");
                 if (_journalTree?.GetRoot()?.GetChildren().FirstOrDefault(i => i.GetMetadata(0).AsInt32() == removeLine) is TreeItem item)
                 {
                     item.Select(0);
@@ -469,7 +469,7 @@ public partial class WorldView
                 GetTree().CreateTimer(zoomDelay).Timeout += () =>
                 {
                     Zoom(notches);
-                    GD.Print($"[camera] zoomed {notches:+0;-0} notches: {(_firstPerson ? "first person" : $"{_camDistance / RegionMetresPerUnit:0} units")}");
+                    Log.Print($"[camera] zoomed {notches:+0;-0} notches: {(_firstPerson ? "first person" : $"{_camDistance / RegionMetresPerUnit:0} units")}");
                 };
         // --type TEXT (repeatable) types a line into the chat box and presses Enter, 2 s apart from 3 s after entering: the
         // chat rules (mode switches, %t) as a player meets them.
@@ -480,7 +480,7 @@ public partial class WorldView
             string typed = args[ti + 1];
             GetTree().CreateTimer(typeDelay).Timeout += () =>
             {
-                GD.Print($"[world] dev typed: \"{typed}\"");
+                Log.Print($"[world] dev typed: \"{typed}\"");
                 OnChatSubmitted(typed);
             };
         }
@@ -531,7 +531,7 @@ public partial class WorldView
                 };
             GetTree().CreateTimer(pressAt).Timeout += () =>
             {
-                GD.Print($"[world] dev pressed: {OS.GetKeycodeString(key)}");
+                Log.Print($"[world] dev pressed: {OS.GetKeycodeString(key)}");
                 var down = new InputEventKey
                 {
                     Keycode = key & (Key)KeyModifierMask.CodeMask, Pressed = true,
@@ -553,7 +553,7 @@ public partial class WorldView
             string command = args[ci + 1];
             GetTree().CreateTimer(delay).Timeout += () =>
             {
-                GD.Print($"[world] dev command: {command}");
+                Log.Print($"[world] dev command: {command}");
                 if (LocalCommand(command))
                     return;   // the client's own (/loc, /map, /quickbar)
                 if (command.StartsWith("/useskill ", System.StringComparison.OrdinalIgnoreCase))
@@ -579,7 +579,7 @@ public partial class WorldView
                 }
                 GetTree().CreateTimer(craftAt + 15.0 * k).Timeout += () =>
                 {
-                    GD.Print($"[world] --craft: {recipe}");
+                    Log.Print($"[world] --craft: {recipe}");
                     if (_session is not null)
                         _ = _session.CraftAsync(recipe);
                 };
@@ -619,7 +619,7 @@ public partial class WorldView
                     OnObjectRemoved(id, DaocProtocol.Packets.RemoveObject.WithDeathEffect);
                 foreach (double after in new[] { 0.0, 1, 10, 19, 21 })
                     GetTree().CreateTimer(after).Timeout += () =>
-                        GD.Print($"[corpse] +{after:0} s: {_corpses.Count} corpses, entities 60000+: {_entities.Keys.Count(k => k >= 60000)}");
+                        Log.Print($"[corpse] +{after:0} s: {_corpses.Count} corpses, entities 60000+: {_entities.Keys.Count(k => k >= 60000)}");
             };
         // --drop METRES lifts the character that far once the world is up, to check falling and landing.
         int drop = System.Array.IndexOf(args, "--drop");
@@ -657,7 +657,7 @@ public partial class WorldView
                 {
                     if (!IsInstanceValid(this))
                         return;
-                    GD.Print($"[world] --walk-at {walkAtT}: running to ({walkAtX}, {walkAtY})");
+                    Log.Print($"[world] --walk-at {walkAtT}: running to ({walkAtX}, {walkAtY})");
                     (_walkPoint, _walkUntil, _shotOnArrival) = (ToGodot(walkAtX, walkAtY, 0), _seconds + 300, false);
                 };
         // --inspect-at X Y [--inspect-time S, default 8] (repeatable): the inspect readout for that screen point (in pixels of
@@ -671,7 +671,7 @@ public partial class WorldView
                 GetTree().CreateTimer(inspectAt).Timeout += () =>
                 {
                     Inspect(new Vector2(ix, iy));
-                    GD.Print($"[inspect] at {ix:0},{iy:0}: {_dev.InspectText.Replace("\n", " | ")}");
+                    Log.Print($"[inspect] at {ix:0},{iy:0}: {_dev.InspectText.Replace("\n", " | ")}");
                 };
         // --trade-give NAME ITEM [SECONDS, default 20]: hand an inventory item (a slot number, or a word of its name) to the
         // player called NAME, as dragging it onto them does (opens a trade with them). --trade-money COPPER: offer that
@@ -689,7 +689,7 @@ public partial class WorldView
                 ushort id = _entities.FirstOrDefault(p => p.Value.IsPlayer && p.Value.Name.Equals(giveTo, System.StringComparison.OrdinalIgnoreCase)).Key;
                 byte slot = byte.TryParse(what, out byte n) ? n : Enumerable.Range(InventorySlot.FirstBackpack, 40).Select(i => (byte)i)
                     .FirstOrDefault(i => _bridge.Inventory[i]?.Name.Contains(what, System.StringComparison.OrdinalIgnoreCase) == true);
-                GD.Print($"[trade] --trade-give {giveTo} (id {id}) {what}: slot {slot} ({_bridge.Inventory[slot]?.Name})");
+                Log.Print($"[trade] --trade-give {giveTo} (id {id}) {what}: slot {slot} ({_bridge.Inventory[slot]?.Name})");
                 if (id != 0 && slot != 0)
                     GiveItem(slot, id);
             };
@@ -707,7 +707,7 @@ public partial class WorldView
                     return;
                 byte slot = byte.TryParse(useWhat, out byte n) ? n : Enumerable.Range(InventorySlot.FirstBackpack, 40).Select(i => (byte)i)
                     .FirstOrDefault(i => _bridge.Inventory[i]?.Name.Contains(useWhat, System.StringComparison.OrdinalIgnoreCase) == true);
-                GD.Print($"[world] --use-item {useWhat}: slot {slot} ({_bridge.Inventory[slot]?.Name ?? "nothing"}); backpack: " +
+                Log.Print($"[world] --use-item {useWhat}: slot {slot} ({_bridge.Inventory[slot]?.Name ?? "nothing"}); backpack: " +
                     string.Join(", ", Enumerable.Range(InventorySlot.FirstBackpack, 40).Where(i => _bridge.Inventory[(byte)i] is not null)
                         .Select(i => $"{i} {_bridge.Inventory[(byte)i]!.Name}")));
                 if (slot != 0)
@@ -723,7 +723,7 @@ public partial class WorldView
             {
                 if (IsInstanceValid(this) && !_quitting)
                 {
-                    GD.Print($"[world] --quit-at {quitAt}: pressing Quit");
+                    Log.Print($"[world] --quit-at {quitAt}: pressing Quit");
                     _button.Disabled = true;
                     QuitPressed?.Invoke();
                 }
@@ -755,7 +755,7 @@ public partial class WorldView
             GetTree().CreateTimer(cancelAt).Timeout += () =>
             {
                 var icon = _bridge.Effects.Values.FirstOrDefault(i => i.Name.Equals(effect, System.StringComparison.OrdinalIgnoreCase));
-                GD.Print(icon is null ? $"[effects] --cancel-effect: no \"{effect}\"" : $"[effects] cancelling {icon.Name} (tooltip {icon.TooltipId})");
+                Log.Print(icon is null ? $"[effects] --cancel-effect: no \"{effect}\"" : $"[effects] cancelling {icon.Name} (tooltip {icon.TooltipId})");
                 if (icon is not null && _session is not null)
                     _ = _session.CancelEffectAsync(icon.TooltipId);
             };
@@ -837,9 +837,9 @@ public partial class WorldView
             Image img = GetViewport().GetTexture().GetImage();
             string path = dir.PathJoin(name + ".png");
             Error err = img.SavePng(path);
-            GD.Print(err == Error.Ok ? $"[shots] {name} -> {path}" : $"[shots] {name} failed: {err}");
+            Log.Print(err == Error.Ok ? $"[shots] {name} -> {path}" : $"[shots] {name} failed: {err}");
         }
-        GD.Print($"[shots] {poses.Count} shot(s) done");
+        Log.Print($"[shots] {poses.Count} shot(s) done");
         // Quit on the next frame, not from inside this async task: quitting mid-continuation aborted Godot on
         // macOS while it shut down (SIGABRT in a mutex during NSApplication terminate, 2026-11-09).
         if (_session is null)
@@ -876,7 +876,7 @@ public partial class WorldView
         _note = err == Error.Ok ? $"   saved {path.GetFile()}" : $"   screenshot failed: {err}";
         if (err == Error.Ok && _session is not null)
             AddChatLine("Taking Screenshot!", ChatType.System, null);   // retail's line (keyboard note, slot 85)
-        GD.Print(err == Error.Ok ? $"[world] screenshot -> {path}" : $"[world] screenshot failed: {err}");
+        Log.Print(err == Error.Ok ? $"[world] screenshot -> {path}" : $"[world] screenshot failed: {err}");
     }
 
     private string ScreenshotDir()

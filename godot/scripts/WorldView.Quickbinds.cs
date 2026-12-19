@@ -122,7 +122,7 @@ public partial class WorldView
                 binds.Remove(before);
             binds[at] = key;
             ClientSettings.SaveQuickbinds(PlayerName, binds);
-            GD.Print($"[quickbar] qbind {at} = {KeyName(key)}");
+            Log.Print($"[quickbar] qbind {at} = {KeyName(key)}");
             Reply($"Key '{KeyName(key)}' bound to {QbindName(at)}{(before is null ? "" : $" (changed from {QbindName(before)})")}");
             return true;
         }
@@ -133,7 +133,7 @@ public partial class WorldView
         if (_lastSlotUse.Key == slot && now - _lastSlotUse.Ms < 250)
             return true;
         _lastSlotUse = (slot, now);
-        GD.Print($"[quickbar] quickbind {OS.GetKeycodeString((Key)key)}: {slot}");
+        Log.Print($"[quickbar] quickbind {OS.GetKeycodeString((Key)key)}: {slot}");
         UseQuickbarEntry(ClientSettings.QuickbarSlot(PlayerName, slot));
         return true;
     }

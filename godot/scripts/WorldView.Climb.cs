@@ -67,7 +67,7 @@ public partial class WorldView
         _swimming = false;
         (_airborne, _jumping, _verticalSpeed, _landingSpeed, _groundHit) = (false, false, 0, 0, false);
         AppendChat("You start climbing.", Colors.White);
-        GD.Print($"[world] climbing ({how}) at {ToRegion(_body.Position)}");
+        Log.Print($"[world] climbing ({how}) at {ToRegion(_body.Position)}");
     }
 
     private void EndClimb(string why)
@@ -77,7 +77,7 @@ public partial class WorldView
         if (_bodyAnim is not null)
             _bodyAnim.SpeedScale = 1f;
         AppendChat("You are no longer climbing.", Colors.White);
-        GD.Print($"[world] no longer climbing ({why}) at {ToRegion(_body.Position)}");
+        Log.Print($"[world] no longer climbing ({why}) at {ToRegion(_body.Position)}");
     }
 
     // Starts a climb when the step was stopped by a climb surface ahead, or a fast fall passes one.

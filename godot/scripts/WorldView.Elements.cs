@@ -186,6 +186,6 @@ public partial class WorldView
         if (_overlay is null)
             return;
         _overlay.Visible = !_overlay.Visible;
-        GD.Print($"[world] interface {(_overlay.Visible ? "shown" : "hidden")}");
+        Log.Print($"[world] interface {(_overlay.Visible ? "shown" : "hidden")}");
     }
 }

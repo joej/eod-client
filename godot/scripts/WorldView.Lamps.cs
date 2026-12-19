@@ -35,7 +35,7 @@ public partial class WorldView
         _lampsKnown |= now is not null;
         bool fading = level != _lampLevel;
         if (fading && level is 0f or 1f)
-            GD.Print($"[world] lamps {(level > 0 ? "on" : "off")} at {(now is uint t ? GameClock.Format(t) : "-")} (sky time)");
+            Log.Print($"[world] lamps {(level > 0 ? "on" : "off")} at {(now is uint t ? GameClock.Format(t) : "-")} (sky time)");
         _lampLevel = level;
         // Applied while fading, and twice a second for lamps a newly streamed zone brought.
         if (!fading && _seconds - _lampsCheckedAt < 0.5)

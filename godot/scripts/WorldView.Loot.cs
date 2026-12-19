@@ -31,7 +31,7 @@ public partial class WorldView
         if (twice && _target == id && id != SelfId && _entities.TryGetValue(id, out Entity? e) && e.GroundObject)
         {
             _lastObjectClick = (0, 0);
-            GD.Print($"[loot] picking up #{id} \"{e.Name}\"");
+            Log.Print($"[loot] picking up #{id} \"{e.Name}\"");
             PickUp();
         }
     }
@@ -39,7 +39,7 @@ public partial class WorldView
     // Get: 0xB5 whatever is targeted, as retail sends it (no target or kind check).
     private void GetKey()
     {
-        GD.Print($"[loot] get: target #{_target}");
+        Log.Print($"[loot] get: target #{_target}");
         PickUp();
     }
 
@@ -62,7 +62,7 @@ public partial class WorldView
                 AppendChat("You no longer have the proper item selected!", LocalReply);
                 return;
             }
-            GD.Print($"[loot] destroying slot {slot}");
+            Log.Print($"[loot] destroying slot {slot}");
             _ = Send(() => session.DestroyItemAsync(slot), "destroy");
         });
     }
@@ -92,7 +92,7 @@ public partial class WorldView
                 AppendChat("You no longer have the proper item selected!", LocalReply);
                 return;
             }
-            GD.Print($"[loot] dropping slot {slot}");
+            Log.Print($"[loot] dropping slot {slot}");
             _ = Send(() => session.MoveItemAsync(MoveItemRequest.Ground, slot), "drop");
         });
     }

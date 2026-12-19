@@ -25,10 +25,10 @@ public partial class WorldView
         }
         if (IgnoredLine(msg))
         {
-            GD.Print($"[chat {(byte)msg.Type:X2}] ignored: {msg.Text}");
+            Log.Print($"[chat {(byte)msg.Type:X2}] ignored: {msg.Text}");
             return;
         }
-        GD.Print($"[chat {(byte)msg.Type:X2}{(msg.Popup ? " popup" : "")}] {msg.Text}");   // the log keeps what the player read
+        Log.Print($"[chat {(byte)msg.Type:X2}{(msg.Popup ? " popup" : "")}] {msg.Text}");   // the log keeps what the player read
         if (msg.Type is ChatType.Help or ChatType.System)
             LastNotice = msg.Text;
         if (ChatRules.ShownAs(msg) is ChatType shown)
@@ -39,7 +39,7 @@ public partial class WorldView
         if (msg.Popup)
         {
             ShowNpcWords(msg.Text);
-            GD.Print($"[npc] {msg.Text}");
+            Log.Print($"[npc] {msg.Text}");
         }
     }
 
@@ -92,7 +92,7 @@ public partial class WorldView
         }
         (string? send, ChatMode mode) = ChatRules.Typed(raw, _chatMode, TargetName());
         if (mode != _chatMode)
-            GD.Print($"[chat] mode {_chatMode} -> {mode}");
+            Log.Print($"[chat] mode {_chatMode} -> {mode}");
         _chatMode = mode;
         UpdateChatPrompt();
         // The same command again within 250 ms is dropped (retail).

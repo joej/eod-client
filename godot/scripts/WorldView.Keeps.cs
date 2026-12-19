@@ -120,13 +120,13 @@ public partial class WorldView
         int region = _world.Position.RegionId;
         if (match.Success && int.Parse(match.Groups[1].Value) != region)
         {
-            GD.Print($"[keeps] {System.IO.Path.GetFileName(path)} is for region {match.Groups[1].Value}; we're in {region}: not replayed");
+            Log.Print($"[keeps] {System.IO.Path.GetFileName(path)} is for region {match.Groups[1].Value}; we're in {region}: not replayed");
             return;
         }
         List<ServerPacket> packets = DaocProtocol.World.KeepReplay.ReadText(text);
         foreach (ServerPacket p in packets)
             _bridge.Dispatch(p);
-        GD.Print($"[keeps] replayed {packets.Count} packets from {System.IO.Path.GetFileName(path)}: {_keeps.Count} keeps");
+        Log.Print($"[keeps] replayed {packets.Count} packets from {System.IO.Path.GetFileName(path)}: {_keeps.Count} keeps");
     }
 
     private void RebuildKeep(Keep keep)
@@ -147,7 +147,7 @@ public partial class WorldView
             {
                 keep.GroundY = y;
                 RebuildKeep(keep);
-                GD.Print($"[keeps] keep {keep.Info.KeepId} stands at z {y / RegionMetresPerUnit:0} ({keep.Parts.Count} components)");
+                Log.Print($"[keeps] keep {keep.Info.KeepId} stands at z {y / RegionMetresPerUnit:0} ({keep.Parts.Count} components)");
             }
         }
     }
@@ -223,14 +223,14 @@ public partial class WorldView
         {
             string table = lib.PathJoin("keeps").PathJoin("pieces.csv");
             _keepPieces = Godot.FileAccess.FileExists(table) ? KeepLayout.ReadPieces(Godot.FileAccess.GetFileAsString(table)) : [];
-            GD.Print($"[keeps] {_keepPieces.Count} component types{(_keepPieces.Count == 0 ? " (run make keeps)" : "")}");
+            Log.Print($"[keeps] {_keepPieces.Count} component types{(_keepPieces.Count == 0 ? " (run make keeps)" : "")}");
         }
         bool raised = (c.Flags & KeepComponentInfo.Raised) != 0;
         if (!_keepPieces.TryGetValue(c.Skin, out string?[]? tiers)
             || KeepLayout.Tier(tiers, KeepLayout.TierColumn(c.Height, c.KeepId, raised)) is not int tier
             || tiers[tier - 1] is not string glb)
         {
-            GD.Print($"[keeps] keep {c.KeepId} component {c.ComponentId}: no model for skin {c.Skin} at height {c.Height}");
+            Log.Print($"[keeps] keep {c.KeepId} component {c.ComponentId}: no model for skin {c.Skin} at height {c.Height}");
             return null;
         }
         if (!_keepTemplates.TryGetValue(glb, out Node3D? template))

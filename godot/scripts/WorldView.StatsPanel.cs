@@ -107,12 +107,12 @@ public partial class WorldView
         if (_statsPanel.Visible && _statsPage == page)
         {
             _statsPanel.Visible = false;
-            GD.Print("[ui] character window closed");
+            Log.Print("[ui] character window closed");
             return;
         }
         _statsPanel.Visible = true;
         ShowStatsPage(page);
-        GD.Print($"[ui] character window: {StatsTabNames[page]}");
+        Log.Print($"[ui] character window: {StatsTabNames[page]}");
     }
 
     private void ShowStatsPage(int page)
@@ -336,7 +336,7 @@ public partial class WorldView
         _bridge.InventoryChanged += inv =>
         {
             _statsDirty = true;
-            GD.Print($"[world] inventory: {inv.Items.Count} item(s): " +
+            Log.Print($"[world] inventory: {inv.Items.Count} item(s): " +
                      string.Join(", ", inv.Items.OrderBy(kv => kv.Key).Select(kv => $"{kv.Key} {kv.Value.Name}")));
         };
         _bridge.EncumbranceChanged += e => (_encumbrance, _statsDirty) = (e, true);

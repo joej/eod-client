@@ -63,7 +63,7 @@ public partial class WorldView
             }
         }
         if (parts.Doors.Count > 0)
-            GD.Print($"[world] zone {parts.Id}: {parts.Doors.Count} door(s)");
+            Log.Print($"[world] zone {parts.Id}: {parts.Doors.Count} door(s)");
     }
 
     // A door's moving parts in a placed model: the nodes named "<door>__…".
@@ -104,7 +104,7 @@ public partial class WorldView
     {
         if (!TryDoor(state.DoorId, out Node3D model, out string door))
         {
-            GD.Print($"[world] door {state.DoorId} {(state.IsOpen ? "opens" : "closes")}: not one of ours");
+            Log.Print($"[world] door {state.DoorId} {(state.IsOpen ? "opens" : "closes")}: not one of ours");
             return;
         }
         if (DoorPlayer(model, door) is not AnimationPlayer player || !player.HasAnimation(door))
@@ -119,7 +119,7 @@ public partial class WorldView
                 if (!modern)
                     StillDoorCollision(state.DoorId, model, door, nowOpen);
             }
-            GD.Print($"[world] door {state.DoorId} ({door}, no motion) {(nowOpen ? "opens" : "closes")}");
+            Log.Print($"[world] door {state.DoorId} ({door}, no motion) {(nowOpen ? "opens" : "closes")}");
             return;
         }
         bool open = state.State == DaocProtocol.Packets.DoorState.Toggle ? !_doorsOpen.Contains(state.DoorId) : state.IsOpen;
@@ -154,7 +154,7 @@ public partial class WorldView
             _doorsBlockingAt[state.DoorId] = _seconds + left;   // and blocks again once fully closed
         }
         DoorSound(state, model, open);
-        GD.Print($"[world] door {state.DoorId} ({door}) {(open ? "opens" : "closes")}");
+        Log.Print($"[world] door {state.DoorId} ({door}) {(open ? "opens" : "closes")}");
     }
 
     // A Classic door without keyframes: nothing moves; it blocks open or closed outdoors, not at all while open in a dungeon,
@@ -242,7 +242,7 @@ public partial class WorldView
     // C→S 0x99 for a clicked door (the server answers with 0x99 to everyone near it).
     private void RequestDoor(uint id)
     {
-        GD.Print($"[world] door {id}: asking to open it");
+        Log.Print($"[world] door {id}: asking to open it");
         if (_session is null)
         {
             OnDoorChanged(new DaocProtocol.Packets.DoorState(id, DaocProtocol.Packets.DoorState.Toggle, 0, 0xFF));   // offline: just play it
