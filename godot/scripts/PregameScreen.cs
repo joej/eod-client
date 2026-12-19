@@ -44,6 +44,7 @@ public partial class PregameScreen : Control
     public LineEdit Password { get; private set; } = new();
     public CheckBox Save { get; private set; } = new();
     private PopupMenu _saved = null!;
+    private Button? _savedArrow;              // the Login field's drop-down arrow: the saved logins
 
     // The character page.
     private readonly Button?[] _slots = new Button?[10];
@@ -247,7 +248,6 @@ public partial class PregameScreen : Control
             frame with { Width = (int)w, Height = (int)h },
             label with { Id = "server_label", X = 14, Y = 20, Width = 96, Values = WithData(label, "Server:") },
             edit with { Id = "server", X = 116, Y = 16, Width = 196, Height = 30 },
-            button with { Id = "saved", Label = "Saved", X = 326, Y = 20 },
             label with { Id = "login_label", X = 14, Y = 60, Width = 96, Values = WithData(label, "Login:") },
             edit with { Id = "account", X = 116, Y = 56, Width = 196, Height = 30 },
             label with { Id = "password_label", X = 14, Y = 100, Width = 96, Values = WithData(label, "Password:") },
@@ -297,23 +297,42 @@ public partial class PregameScreen : Control
                 RemoveSavedLogin?.Invoke();
         };
         AddChild(_saved);
-        if (built.Get<Button>("saved") is { } saved)
-            saved.Pressed += () =>
-            {
-                Vector2 at = saved.GetScreenPosition() + new Vector2(0, saved.Size.Y * _canvas.Scale.Y);
-                _saved.Popup(new Rect2I((Vector2I)at, Vector2I.Zero));
-            };
+        // The saved logins open from an arrow at the right end of the Login field, where people look for remembered
+        // accounts (owner 2026-12-18: a "Saved" button read as a save action). The arrow is the drop-down arrow of
+        // Godot's own theme, so no font needs the glyph; the field's text stops short of it.
+        if (Account.GetThemeStylebox("normal") is StyleBoxFlat accountBox)
+            accountBox.ContentMarginRight = 28;
+        if (Account.GetThemeStylebox("focus") is StyleBoxFlat accountFocus)
+            accountFocus.ContentMarginRight = 28;
+        _savedArrow = new Button
+        {
+            Flat = true, FocusMode = FocusModeEnum.None, TooltipText = "Saved logins",
+            Icon = GetThemeIcon("arrow", "OptionButton"), IconAlignment = HorizontalAlignment.Center,
+            MouseDefaultCursorShape = CursorShape.PointingHand,
+        };
+        Account.AddChild(_savedArrow);
+        _savedArrow.SetAnchorsAndOffsetsPreset(LayoutPreset.RightWide);
+        _savedArrow.OffsetLeft = -26;
+        _savedArrow.Pressed += () =>
+        {
+            Vector2 scale = Account.GetGlobalTransformWithCanvas().Scale;
+            Vector2 at = Account.GetScreenPosition() + new Vector2(0, Account.Size.Y * scale.Y);
+            _saved.Popup(new Rect2I((Vector2I)at, new Vector2I((int)(Account.Size.X * scale.X), 0)));
+        };
     }
 
     private static IReadOnlyDictionary<string, string> WithData(UiControl c, string data) =>
         new Dictionary<string, string>(c.Values) { ["Data"] = data, ["Alignment.CenterHorizontally"] = "false" };
 
-    /// <summary>The saved logins for the Saved list ("account@host:port"), the last entry removing the one shown.</summary>
+    /// <summary>The saved logins for the Login field's list ("account@host:port"), the last entry removing the one shown.
+    /// With none saved, the field shows no arrow.</summary>
     public void SetSavedLogins(IEnumerable<string> names)
     {
         _saved.Clear();
         foreach (string n in names)
             _saved.AddItem(n);
+        if (_savedArrow is not null)
+            _savedArrow.Visible = _saved.ItemCount > 0;
         _saved.AddSeparator();
         _saved.AddItem("Forget this login");
     }
