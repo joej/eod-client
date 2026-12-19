@@ -353,6 +353,7 @@ public partial class WorldView : Node3D
 
     public override void _Ready()
     {
+        Input.MouseMode = Input.MouseModeEnum.Visible;   // a new view starts with the pointer shown (see _ExitTree)
         PositionAndObjectId p = _world.Position;
         Vector3 at = ToGodot(p.X, p.Y, p.Z);
         StartLighting();
@@ -864,7 +865,7 @@ public partial class WorldView : Node3D
             // window that kept the release: then there is no drag to start.
             if (!Input.IsMouseButtonPressed(MouseButton.Right))
                 _rightDown = false;
-            else if (rm.Position.DistanceTo(_rightFrom) > 4)
+            else if ((_rightMoved += rm.Relative.Length()) > 4)   // relative: a captured pointer's position doesn't move
             {
                 _lookActive = true;
                 Input.MouseMode = Input.MouseModeEnum.Captured;
@@ -1089,6 +1090,10 @@ public partial class WorldView : Node3D
     {
         ClientSettings.Changed -= OnSettingsChanged;
         UiScalePreview -= OnUiScalePreview;
+        // Mouse capture is global: a view left mid-drag (a region change while mouse-looking or dragging a window
+        // corner) would leave the next view, the loading screen and the character page with no pointer
+        // (owner 2026-12-18, SI to Avalon Marsh through the gate).
+        Input.MouseMode = Input.MouseModeEnum.Visible;
         StopLighting();
         // A zone still being built isn't in the tree, so nothing else frees it.
         if (_building is var (unfinished, _, _))
