@@ -783,7 +783,7 @@ public partial class WorldView
 
     // models/figures.csv and catacombs.csv (written by mpk figures; DaocAssets.Figures.FigureTable).
     private static Dictionary<int, DaocAssets.Figures.FigureRow> ReadFigureTable(string path) =>
-        Godot.FileAccess.FileExists(path) ? DaocAssets.Figures.FigureTable.Read(Godot.FileAccess.GetFileAsString(path)) : new();
+        Godot.FileAccess.FileExists(path) ? DaocAssets.Figures.FigureTable.Read(TextFiles.Read(path)) : new();
 
     // catacombs.csv's fig3 per model id: the race's options file number.
     internal static Dictionary<int, int> ReadCataFigures(string path) =>
@@ -801,7 +801,7 @@ public partial class WorldView
             _effectTable = new();
             string path = (_libraryPath ?? "").PathJoin("models").PathJoin("effects.csv");
             if (!string.IsNullOrEmpty(_libraryPath) && Godot.FileAccess.FileExists(path))
-                foreach (string line in Godot.FileAccess.GetFileAsString(path).Split('\n').Skip(1))
+                foreach (string line in TextFiles.Read(path).Split('\n').Skip(1))
                 {
                     string[] c = line.Trim().Split(',');
                     if (c.Length >= 4 && int.TryParse(c[0], out int id)
@@ -884,7 +884,7 @@ public partial class WorldView
             _questGlyphs = new();
             string path = lib.PathJoin("models").PathJoin("quest.csv");
             if (lib.Length > 0 && Godot.FileAccess.FileExists(path))
-                foreach (string line in Godot.FileAccess.GetFileAsString(path).Split('\n').Skip(1))
+                foreach (string line in TextFiles.Read(path).Split('\n').Skip(1))
                     if (line.Trim().Split(',') is { Length: >= 3 } c)
                         _questGlyphs[c[0]] = (c[1], c[2]);
         }
@@ -1209,7 +1209,7 @@ public partial class WorldView
         {
             string path = (_libraryPath ?? "").PathJoin("models").PathJoin("strides.csv");
             _strideTable = !string.IsNullOrEmpty(_libraryPath) && Godot.FileAccess.FileExists(path)
-                ? DaocAssets.Figures.FigureTable.ReadStrides(Godot.FileAccess.GetFileAsString(path)) : new();
+                ? DaocAssets.Figures.FigureTable.ReadStrides(TextFiles.Read(path)) : new();
         }
         return _strideTable.TryGetValue(model, out var row) ? (catacombs ? row.Catacombs ?? row.Classic : row.Classic ?? row.Catacombs) : null;
     }

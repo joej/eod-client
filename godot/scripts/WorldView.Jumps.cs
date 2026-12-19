@@ -27,7 +27,7 @@ public partial class WorldView
         string csv = parts.Dir.Length == 0 ? "" : parts.Dir.PathJoin("jumps.csv");
         if (csv.Length == 0 || !Godot.FileAccess.FileExists(csv))
             yield break;
-        parts.Jumps = ZoneJumps.ReadCsv(Godot.FileAccess.GetFileAsString(csv));
+        parts.Jumps = ZoneJumps.ReadCsv(TextFiles.Read(csv));
         if (parts.Jumps.Count == 0)
             yield break;
         var root = new Node3D { Name = "Jumps", Visible = false };

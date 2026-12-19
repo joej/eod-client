@@ -87,7 +87,7 @@ public partial class WorldView
         string csv = parts.Dir.Length == 0 ? "" : parts.Dir.PathJoin("atlantis.csv");
         if (ClientSettings.ClassicTerrain || csv.Length == 0 || !Godot.FileAccess.FileExists(csv))
             yield break;
-        string text = Godot.FileAccess.GetFileAsString(csv);
+        string text = TextFiles.Read(csv);
         List<AtlantisLayer> layers = AtlantisTerrain.ReadCsv(text);
         // The converter's last line: "flip,x,y", the zone's mirroring (SECTOR.DAT flip_x / flip_y).
         string[] flipRow = text.Split('\n').FirstOrDefault(l => l.StartsWith("flip,"))?.Trim().Split(',') ?? [];

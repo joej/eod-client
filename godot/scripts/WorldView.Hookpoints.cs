@@ -38,7 +38,7 @@ public partial class WorldView
         string path = (_libraryPath ?? "").PathJoin("keeps").PathJoin("hookpoints.csv");
         if (!Godot.FileAccess.FileExists(path))
             return _hookpointTable;
-        foreach (string line in Godot.FileAccess.GetFileAsString(path).Split('\n').Skip(1))
+        foreach (string line in TextFiles.Read(path).Split('\n').Skip(1))
         {
             string[] f = line.Trim().Split(',');
             if (f.Length < 6 || !int.TryParse(f[1], out int id))

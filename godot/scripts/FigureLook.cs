@@ -362,7 +362,7 @@ public static class FigureLook
         if (!cache.TryGetValue(path, out System.Text.Json.JsonElement? e))
         {
             e = Godot.FileAccess.FileExists(path)
-                ? System.Text.Json.JsonDocument.Parse(Godot.FileAccess.GetFileAsString(path)).RootElement : null;
+                ? System.Text.Json.JsonDocument.Parse(TextFiles.Read(path)).RootElement : null;
             cache[path] = e;
         }
         return e;
@@ -373,7 +373,7 @@ public static class FigureLook
         if (!Looks.TryGetValue(optionsPath, out System.Text.Json.JsonElement? opts))
         {
             opts = Godot.FileAccess.FileExists(optionsPath)
-                ? System.Text.Json.JsonDocument.Parse(Godot.FileAccess.GetFileAsString(optionsPath)).RootElement : null;
+                ? System.Text.Json.JsonDocument.Parse(TextFiles.Read(optionsPath)).RootElement : null;
             Looks[optionsPath] = opts;
         }
         return opts;

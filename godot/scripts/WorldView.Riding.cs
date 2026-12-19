@@ -54,7 +54,7 @@ public partial class WorldView
             _horseTable = [];
             string path = (_libraryPath ?? "").PathJoin("models").PathJoin("horses.csv");
             if (Godot.FileAccess.FileExists(path))
-                foreach (string line in Godot.FileAccess.GetFileAsString(path).Split('\n').Skip(1))
+                foreach (string line in TextFiles.Read(path).Split('\n').Skip(1))
                 {
                     string[] c = line.Trim().Split(',');
                     if (c.Length >= 3 && int.TryParse(c[0], out int h) && ushort.TryParse(c[1], out ushort m) && int.TryParse(c[2], out int coat))
@@ -71,7 +71,7 @@ public partial class WorldView
             _steedSlots = [];
             string path = (_libraryPath ?? "").PathJoin("models").PathJoin("steeds.csv");
             if (Godot.FileAccess.FileExists(path))
-                foreach (string line in Godot.FileAccess.GetFileAsString(path).Split('\n').Skip(1))
+                foreach (string line in TextFiles.Read(path).Split('\n').Skip(1))
                 {
                     string[] c = line.Trim().Split(',');
                     if (c.Length >= 2 && int.TryParse(c[0], out int m) && int.TryParse(c[1], out int slot))

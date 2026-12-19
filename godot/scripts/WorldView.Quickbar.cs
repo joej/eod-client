@@ -236,7 +236,7 @@ public partial class WorldView
     private IconTable LoadIconTable()
     {
         string dir = (_libraryPath ?? "").PathJoin("icons");
-        string Read(string f) => Godot.FileAccess.FileExists(dir.PathJoin(f)) ? Godot.FileAccess.GetFileAsString(dir.PathJoin(f)) : "";
+        string Read(string f) => Godot.FileAccess.FileExists(dir.PathJoin(f)) ? TextFiles.Read(dir.PathJoin(f)) : "";
         return IconTable.Parse(Read("icons.csv"), Read("spells.csv"), Read("styles.csv"), Read("objects.csv"));
     }
 

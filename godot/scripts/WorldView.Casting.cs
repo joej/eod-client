@@ -43,7 +43,7 @@ public partial class WorldView
         if (_spellCasts is null)
         {
             string path = (_libraryPath ?? "").PathJoin("icons").PathJoin("spells.csv");
-            _spellCasts = SpellCasts.Parse(Godot.FileAccess.FileExists(path) ? Godot.FileAccess.GetFileAsString(path) : "");
+            _spellCasts = SpellCasts.Parse(Godot.FileAccess.FileExists(path) ? TextFiles.Read(path) : "");
         }
         return _spellCasts.Find(spell);
     }

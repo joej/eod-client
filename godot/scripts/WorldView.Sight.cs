@@ -104,7 +104,7 @@ public partial class WorldView
         {
             string path = libraryDir.PathJoin(DaocAssets.Zone.TreeMap.OutFile);
             _treeModels = Godot.FileAccess.FileExists(path)
-                ? [.. Godot.FileAccess.GetFileAsString(path).Split('\n', System.StringSplitOptions.RemoveEmptyEntries | System.StringSplitOptions.TrimEntries)]
+                ? [.. TextFiles.Read(path).Split('\n', System.StringSplitOptions.RemoveEmptyEntries | System.StringSplitOptions.TrimEntries)]
                 : [];
             Log.Print($"[world] {_treeModels.Count} tree model(s) line of sight passes through{(_treeModels.Count == 0 ? $" (no {path}: make trees)" : "")}");
         }

@@ -53,7 +53,7 @@ public partial class WorldView
             if (_styleLooks is null)
             {
                 string path = (_libraryPath ?? "").PathJoin("icons").PathJoin("styles.csv");
-                _styleLooks = StyleLooks.Parse(Godot.FileAccess.FileExists(path) ? Godot.FileAccess.GetFileAsString(path) : "");
+                _styleLooks = StyleLooks.Parse(Godot.FileAccess.FileExists(path) ? TextFiles.Read(path) : "");
             }
             return _styleLooks;
         }
@@ -70,7 +70,7 @@ public partial class WorldView
             string dir = (_libraryPath ?? "").PathJoin("models").PathJoin("trails");
             string csv = dir.PathJoin("stylemap.csv");
             if (Godot.FileAccess.FileExists(csv))
-                foreach (string line in Godot.FileAccess.GetFileAsString(csv).Split('\n').Skip(1))
+                foreach (string line in TextFiles.Read(csv).Split('\n').Skip(1))
                 {
                     string[] c = line.TrimEnd('\r').Split(',');
                     if (c.Length >= 2 && int.TryParse(c[0], out int id))

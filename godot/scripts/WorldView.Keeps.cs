@@ -115,7 +115,7 @@ public partial class WorldView
             GD.PrintErr($"[keeps] {path}: no such file");
             return;
         }
-        string text = Godot.FileAccess.GetFileAsString(path);
+        string text = TextFiles.Read(path);
         var match = System.Text.RegularExpressions.Regex.Match(text, @"region (\d+)");
         int region = _world.Position.RegionId;
         if (match.Success && int.Parse(match.Groups[1].Value) != region)
@@ -222,7 +222,7 @@ public partial class WorldView
         if (_keepPieces is null)
         {
             string table = lib.PathJoin("keeps").PathJoin("pieces.csv");
-            _keepPieces = Godot.FileAccess.FileExists(table) ? KeepLayout.ReadPieces(Godot.FileAccess.GetFileAsString(table)) : [];
+            _keepPieces = Godot.FileAccess.FileExists(table) ? KeepLayout.ReadPieces(TextFiles.Read(table)) : [];
             Log.Print($"[keeps] {_keepPieces.Count} component types{(_keepPieces.Count == 0 ? " (run make keeps)" : "")}");
         }
         bool raised = (c.Flags & KeepComponentInfo.Raised) != 0;
@@ -270,9 +270,9 @@ public partial class WorldView
         if (_keepMaterials is null)
         {
             string table = lib.PathJoin("keeps").PathJoin("materials.csv");
-            _keepMaterials = Godot.FileAccess.FileExists(table) ? KeepMaterials.ReadCsv(Godot.FileAccess.GetFileAsString(table)) : [];
+            _keepMaterials = Godot.FileAccess.FileExists(table) ? KeepMaterials.ReadCsv(TextFiles.Read(table)) : [];
             string damageTable = lib.PathJoin("keeps").PathJoin("damage.csv");
-            _keepDamage = Godot.FileAccess.FileExists(damageTable) ? KeepMaterials.ReadDamageCsv(Godot.FileAccess.GetFileAsString(damageTable)) : [];
+            _keepDamage = Godot.FileAccess.FileExists(damageTable) ? KeepMaterials.ReadDamageCsv(TextFiles.Read(damageTable)) : [];
         }
         string? overlay = damage > 0 && _keepDamage!.TryGetValue(damage, out string? o) ? o : null;
         int column = KeepLayout.TierColumn(c.Height, c.KeepId, raised);

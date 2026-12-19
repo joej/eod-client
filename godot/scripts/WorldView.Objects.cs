@@ -44,7 +44,7 @@ public partial class WorldView
         {
             string table = lib.PathJoin("models").PathJoin("objects.csv");
             _objectModels = Godot.FileAccess.FileExists(table)
-                ? DaocAssets.Figures.WorldObjects.ReadTable(Godot.FileAccess.GetFileAsString(table)) : [];
+                ? DaocAssets.Figures.WorldObjects.ReadTable(TextFiles.Read(table)) : [];
             Log.Print($"[object] {_objectModels.Count} drawable object models{(_objectModels.Count == 0 ? " (run make objects)" : "")}");
         }
         if (!_objectModels.TryGetValue(model, out DaocAssets.Figures.ObjectModel entry))

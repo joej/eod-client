@@ -53,7 +53,7 @@ public partial class WorldView
         if (dir.Length == 0 || !Godot.FileAccess.FileExists(csv))
             return null;
         var kv = new System.Collections.Generic.Dictionary<string, string>();
-        foreach (string line in Godot.FileAccess.GetFileAsString(csv).Split('\n'))
+        foreach (string line in TextFiles.Read(csv).Split('\n'))
             if (line.IndexOf(',') is int comma and > 0)
                 kv[line[..comma]] = line[(comma + 1)..].Trim();
         if (kv.GetValueOrDefault("kind") != "dungeon")
@@ -91,7 +91,7 @@ public partial class WorldView
         string csv = parts.Dir.Length == 0 ? "" : parts.Dir.PathJoin("lights.csv");
         if (csv.Length == 0 || !Godot.FileAccess.FileExists(csv))
             yield break;
-        var lights = DaocAssets.Zone.ZoneLights.ReadCsv(Godot.FileAccess.GetFileAsString(csv));
+        var lights = DaocAssets.Zone.ZoneLights.ReadCsv(TextFiles.Read(csv));
         if (lights.Count == 0)
             yield break;
         var root = new Node3D { Name = "Lights" };
@@ -239,7 +239,7 @@ public partial class WorldView
         if (string.IsNullOrEmpty(zoneCsv) || !Godot.FileAccess.FileExists(zoneCsv))
             yield break;
 
-        var placements = DaocAssets.Zone.ZoneCheck.ReadManifest(Godot.FileAccess.GetFileAsString(zoneCsv));
+        var placements = DaocAssets.Zone.ZoneCheck.ReadManifest(TextFiles.Read(zoneCsv));
         var zoneRoot = new Node3D { Name = "Objects" };
         var used = new System.Collections.Generic.HashSet<string>();
         var placedRows = new Node3D?[placements.Count];   // each zone.csv row's placed model (doors.csv names rows)
@@ -309,7 +309,7 @@ public partial class WorldView
         if (!Godot.FileAccess.FileExists(glb) || !Godot.FileAccess.FileExists(csv))
             yield break;
 
-        var rows = DaocAssets.Zone.ZoneWater.ReadCsv(Godot.FileAccess.GetFileAsString(csv));
+        var rows = DaocAssets.Zone.ZoneWater.ReadCsv(TextFiles.Read(csv));
         if (ModelTexturing.LoadGlb(glb) is not Node3D water)   // the water shader textures it below
             yield break;
         yield return true;
@@ -368,7 +368,7 @@ public partial class WorldView
         if (!Godot.FileAccess.FileExists(csv))
             return null;
         var kv = new System.Collections.Generic.Dictionary<string, string>();
-        foreach (string line in Godot.FileAccess.GetFileAsString(csv).Split('\n').Skip(1))
+        foreach (string line in TextFiles.Read(csv).Split('\n').Skip(1))
         {
             int comma = line.IndexOf(',');
             if (comma > 0)
@@ -385,7 +385,7 @@ public partial class WorldView
         if (!Godot.FileAccess.FileExists(csv))
             return null;
         var kv = new System.Collections.Generic.Dictionary<string, string>();
-        foreach (string line in Godot.FileAccess.GetFileAsString(csv).Split('\n').Skip(1))
+        foreach (string line in TextFiles.Read(csv).Split('\n').Skip(1))
         {
             int comma = line.IndexOf(',');
             if (comma > 0)

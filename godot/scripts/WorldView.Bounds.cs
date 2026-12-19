@@ -21,7 +21,7 @@ public partial class WorldView
         string csv = parts.Dir.Length == 0 ? "" : parts.Dir.PathJoin("bounds.csv");
         if (csv.Length == 0 || !Godot.FileAccess.FileExists(csv))
             yield break;
-        parts.Bounds = ZoneBounds.ReadCsv(Godot.FileAccess.GetFileAsString(csv));
+        parts.Bounds = ZoneBounds.ReadCsv(TextFiles.Read(csv));
         yield return true;
     }
 

@@ -33,6 +33,28 @@ public static class InstallFiles
         }
     }
 
+    private static readonly UTF8Encoding StrictUtf8 = new(false, throwOnInvalidBytes: true);
+
+    /// <summary>Windows-1252, the install's text encoding (0x96 is an en dash, not Latin-1's control character).</summary>
+    public static Encoding Windows1252 { get; } = CodePagesEncodingProvider.Instance.GetEncoding(1252)!;
+
+    /// <summary>
+    /// Text that may be either ours (UTF-8) or copied from the install (Windows-1252): valid UTF-8 is read as UTF-8 (a
+    /// byte-order mark dropped), anything else as Windows-1252. Pure ASCII reads the same either way.
+    /// </summary>
+    public static string DecodeText(byte[] bytes)
+    {
+        try
+        {
+            string text = StrictUtf8.GetString(bytes);
+            return text.Length > 0 && text[0] == '\uFEFF' ? text[1..] : text;
+        }
+        catch (DecoderFallbackException)
+        {
+            return Windows1252.GetString(bytes);
+        }
+    }
+
     public static byte[] ReadAllBytes(string path) { Note(path); return File.ReadAllBytes(path); }
     public static string ReadAllText(string path) { Note(path); return File.ReadAllText(path); }
     public static string ReadAllText(string path, Encoding encoding) { Note(path); return File.ReadAllText(path, encoding); }

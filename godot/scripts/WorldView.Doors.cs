@@ -37,7 +37,7 @@ public partial class WorldView
         string csv = parts.Dir.PathJoin("doors.csv");
         if (parts.Dir.Length == 0 || !Godot.FileAccess.FileExists(csv))
             return;
-        foreach (DaocAssets.Zone.DungeonDoor door in DaocAssets.Zone.DungeonDoors.ReadCsv(Godot.FileAccess.GetFileAsString(csv)))
+        foreach (DaocAssets.Zone.DungeonDoor door in DaocAssets.Zone.DungeonDoors.ReadCsv(TextFiles.Read(csv)))
         {
             if (door.Row < 0 || door.Row >= placedRows.Length || placedRows[door.Row] is not Node3D model)
                 continue;

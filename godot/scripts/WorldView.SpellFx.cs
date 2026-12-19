@@ -62,7 +62,7 @@ public partial class WorldView
         if (_spellVisuals is null)
         {
             string path = (_libraryPath ?? "").PathJoin("icons").PathJoin("spells.csv");
-            _spellVisuals = SpellEffectTables.ParseSpells(Godot.FileAccess.FileExists(path) ? Godot.FileAccess.GetFileAsString(path) : "");
+            _spellVisuals = SpellEffectTables.ParseSpells(Godot.FileAccess.FileExists(path) ? TextFiles.Read(path) : "");
         }
         SpellVisual? v = _spellVisuals.GetValueOrDefault(spell);
         if (v is null)
@@ -77,7 +77,7 @@ public partial class WorldView
             _fxRows = [];
             string path = (_libraryPath ?? "").PathJoin("models").PathJoin("speffects.csv");
             if (Godot.FileAccess.FileExists(path))
-                foreach (string line in Godot.FileAccess.GetFileAsString(path).Split('\n').Skip(1))
+                foreach (string line in TextFiles.Read(path).Split('\n').Skip(1))
                 {
                     string[] c = line.TrimEnd('\r').Split(',');
                     if (c.Length < 9 || !int.TryParse(c[0], out int fxId) || c[1].Length == 0)

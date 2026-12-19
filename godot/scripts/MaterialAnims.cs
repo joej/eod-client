@@ -67,7 +67,7 @@ public static class MaterialAnims
             return;
         try
         {
-            using JsonDocument doc = JsonDocument.Parse(Godot.FileAccess.GetFileAsString(path));
+            using JsonDocument doc = JsonDocument.Parse(TextFiles.Read(path));
             var tracks = new List<Track>();
             foreach (JsonElement t in doc.RootElement.GetProperty("tracks").EnumerateArray())
             {

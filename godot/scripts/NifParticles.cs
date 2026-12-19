@@ -65,7 +65,7 @@ public static class NifParticles
         int added = 0;
         try
         {
-            using JsonDocument doc = JsonDocument.Parse(Godot.FileAccess.GetFileAsString(path));
+            using JsonDocument doc = JsonDocument.Parse(TextFiles.Read(path));
             var fire = new System.Collections.Generic.List<(Vector3 At, Color Colour, float Reach)>();
             foreach (JsonElement s in doc.RootElement.GetProperty("systems").EnumerateArray())
                 if (Build(s, textureDirs, fire) is GpuParticles3D p)
