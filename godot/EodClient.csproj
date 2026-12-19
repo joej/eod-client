@@ -1,9 +1,8 @@
-<Project Sdk="Godot.NET.Sdk/4.7.2">
+<Project Sdk="Godot.NET.Sdk/4.8.0">
   <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-  <!-- Matches the template Godot 4.7.2 writes for a new C# project. -->
+  <!-- Matches the template Godot 4.8 writes for a new C# project. -->
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
-    <TargetFramework Condition=" '$(GodotTargetPlatform)' == 'android' ">net9.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <RootNamespace>EodClient</RootNamespace>
   </PropertyGroup>
