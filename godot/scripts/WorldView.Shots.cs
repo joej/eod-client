@@ -83,7 +83,10 @@ public partial class WorldView
             SetProcessUnhandledKeyInput(false);
         }
         if (shotSet)
+        {
+            StartPerf(args, ResolveArgPath(args[dir + 1]));   // --perf SECONDS: measure each pose too (WorldView.Perf)
             _ = RunShotSet(ResolveArgPath(args[set + 1]), ResolveArgPath(args[dir + 1]));
+        }
         // --travel ZONE opens the travel window, types the zone number and goes (after 2 s and 5 s), to check
         // the window and the jump without a mouse.
         int travelArg = System.Array.IndexOf(args, "--travel");
@@ -838,6 +841,7 @@ public partial class WorldView
             string path = dir.PathJoin(name + ".png");
             Error err = img.SavePng(path);
             Log.Print(err == Error.Ok ? $"[shots] {name} -> {path}" : $"[shots] {name} failed: {err}");
+            await MeasurePose(name, dir);
         }
         Log.Print($"[shots] {poses.Count} shot(s) done");
         // Quit on the next frame, not from inside this async task: quitting mid-continuation aborted Godot on
