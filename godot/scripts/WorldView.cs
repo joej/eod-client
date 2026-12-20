@@ -1330,6 +1330,7 @@ public partial class WorldView : Node3D
         FireLight.Update(GetTree());   // Modern particles' firelights: shown or hidden, flickering
         Lap(3);
         NifParticles.UpdateTimelines(GetTree());   // particle systems that start, stop or show over their cycle
+        NifParticles.UpdateGlow(GetTree(), _camera);   // the glow pass only while a glowing system is in view
         Lap(4);
         NifParticles.UpdateTrails(GetTree());      // emitters moving on their own leave their particles behind
         Lap(5);

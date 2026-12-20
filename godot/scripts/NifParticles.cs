@@ -246,6 +246,8 @@ public static class NifParticles
         BlendKind kind = Blend(alphaFlags);
         quad.Material = Material(kind, texture);
         p.DrawPass1 = quad;
+        if (kind is BlendKind.Add or BlendKind.AddAll)
+            p.AddToGroup(GlowGroup, persistent: true);   // boosted above white with Modern: what the glow blooms (UpdateGlow)
         Timeline(p, s, life + lifeRandom, [.. bombs], pm.Gravity);
 
         // A glowing system (light added) of real size gives the model a firelight: its texture's colour times the ramp's.
@@ -523,10 +525,77 @@ public static class NifParticles
         if (_environment is not { } e || !GodotObject.IsInstanceValid(e))
             return;
         e.GlowEnabled = Modern;
+        _glowUntil = double.PositiveInfinity;   // until the next UpdateGlow decides
         e.GlowHdrThreshold = 1.0f;     // only what is brighter than white: the boosted flames
         e.GlowIntensity = 0.9f;
         e.GlowBloom = 0f;
         e.GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Additive;
+    }
+
+    /// <summary>Additive particle systems: with Modern particles their cards are drawn brighter than white for the glow.</summary>
+    public const string GlowGroup = "particle_glow";
+
+    private static double _glowCheckAt, _glowUntil = double.PositiveInfinity;
+
+    /// <summary>The world benchmark's glow variants set the glow by hand: UpdateGlow leaves it alone meanwhile.</summary>
+    public static bool HoldGlow;
+
+    // The smallest glowing system that counts: its card's size over its distance (radians, about 5 pixels at 1920 across).
+    private const float MinGlowShare = 0.005f;
+
+    /// <summary>
+    /// The environment's glow only while a glowing particle system is on screen (checked 4 times a second, kept on a
+    /// second after the last one leaves the view). Glow is a full-screen pass costing about 0.7 ms a frame (world
+    /// benchmark, 2026-12-20), and without boosted cards in view it changed under 2% of the pixels, nearly all by one
+    /// level: nothing else in the world is brighter than white.
+    /// </summary>
+    public static void UpdateGlow(SceneTree tree, Camera3D camera)
+    {
+        if (_environment is not { } e || !GodotObject.IsInstanceValid(e) || !Modern || HoldGlow)
+            return;
+        double now = Time.GetTicksMsec() / 1000.0;
+        if (now < _glowCheckAt)
+            return;
+        _glowCheckAt = now + 0.25;
+        if (AnyGlowInView(tree, camera))
+            _glowUntil = now + 1.0;
+        else if (double.IsPositiveInfinity(_glowUntil))
+            _glowUntil = now + 1.0;   // just switched on (ApplyGlow): give it its second
+        bool on = now < _glowUntil;
+        if (e.GlowEnabled != on)
+            e.GlowEnabled = on;
+    }
+
+    private static bool AnyGlowInView(SceneTree tree, Camera3D camera)
+    {
+        Godot.Collections.Array<Plane> frustum = camera.GetFrustum();
+        Vector3 eye = camera.GlobalPosition;
+        foreach (Node n in tree.GetNodesInGroup(GlowGroup))
+        {
+            if (n is not GpuParticles3D p || !p.IsVisibleInTree())
+                continue;
+            // The space its particles can fill, as a sphere, against the view's planes (normals point out of the view).
+            Aabb box = p.VisibilityAabb;
+            Transform3D t = p.GlobalTransform;
+            Vector3 centre = t * box.GetCenter();
+            float radius = (t.Basis.Scale * box.Size).Length() * 0.5f;
+            // Too small on screen to bloom visibly: cards a few pixels across (chimney and forge flames 600 m off at Prydwen
+            // Keep; with glow on and off there no pixel changed by more than a step). The card, not the space its particles
+            // may travel in, is what's drawn.
+            float card = p.DrawPass1 is QuadMesh q ? q.Size.Length() * t.Basis.Scale.X : radius;
+            if (card < MinGlowShare * centre.DistanceTo(eye))
+                continue;
+            bool inside = true;
+            foreach (Plane plane in frustum)
+                if (plane.DistanceTo(centre) > radius)
+                {
+                    inside = false;
+                    break;
+                }
+            if (inside)
+                return true;
+        }
+        return false;
     }
 
     /// <summary>Whether Modern particles are on (the setting, or --modern-particles).</summary>

@@ -72,7 +72,11 @@ public partial class WorldView
             ("fxaa", () => Smooth(ClientSettings.SmoothingKind.Fxaa), () => Smooth(null)),
             ("smoothoff", () => Smooth(ClientSettings.SmoothingKind.Off), () => Smooth(null)),
             // The full-screen glow Modern particles turn on (NifParticles.ApplyGlow), for the flames brighter than white.
-            ("noglow", () => _environment.GlowEnabled = false, () => _environment.GlowEnabled = NifParticles.ModernOn),
+            ("noglow", () => { NifParticles.HoldGlow = true; _environment.GlowEnabled = false; },
+                () => { NifParticles.HoldGlow = false; _environment.GlowEnabled = NifParticles.ModernOn; }),
+            ("glowon", () => { NifParticles.HoldGlow = true; _environment.GlowEnabled = NifParticles.ModernOn; },
+                () => NifParticles.HoldGlow = false),
+            ("glowlinear", () => RenderingServer.EnvironmentGlowSetUseBicubicUpscale(false), () => RenderingServer.EnvironmentGlowSetUseBicubicUpscale(true)),
             ("halfres", () => root.Scaling3DScale = 0.5f, () => ClientSettings.ApplyRenderScale(root)),
             // The 3D resolution setting's steps, with its FSR 1 upscaling and with plain bilinear (what FSR costs).
             ("fsr75", () => Scale3d(0.75f, true), () => ClientSettings.ApplyRenderScale(root)),
@@ -108,6 +112,8 @@ public partial class WorldView
         };
         // The empty scene's own cost, split further: with the interface hidden, without MSAA, without the sky, and all three
         // with the sun off too ("bare": what a frame costs with nothing in it).
+        bool glow = _environment.GlowEnabled;
+        Viewport.ScreenSpaceAAEnum ssaa = root.ScreenSpaceAA;
         CanvasLayer[] huds = FindChildren("*", nameof(CanvasLayer), true, false).OfType<CanvasLayer>().Where(c => c.Visible).ToArray();
         void Empty(bool on) { Show(Parts(z => z.Root), !on); _entityRoot.Visible = !on; }
         void Hud(bool on) { foreach (CanvasLayer c in huds) c.Visible = on; }
@@ -124,6 +130,9 @@ public partial class WorldView
             ("empty_nosun", () => { Empty(true); _sun.Visible = false; }, () => { Empty(false); _sun.Visible = true; }),
             ("empty_nofog", () => { Empty(true); _environment.FogEnabled = false; }, () => { Empty(false); _environment.FogEnabled = _fogShare > 0; }),
             ("empty_noshadow", () => { Empty(true); _sun.ShadowEnabled = false; }, () => { Empty(false); _sun.ShadowEnabled = SunShadowsOn; }),
+            ("empty_noglow", () => { Empty(true); NifParticles.HoldGlow = true; _environment.GlowEnabled = false; },
+                () => { Empty(false); NifParticles.HoldGlow = false; _environment.GlowEnabled = glow; }),
+            ("empty_nofxaa", () => { Empty(true); root.ScreenSpaceAA = Viewport.ScreenSpaceAAEnum.Disabled; }, () => { Empty(false); root.ScreenSpaceAA = ssaa; }),
             ("nosun", () => _sun.Visible = false, () => _sun.Visible = true),
             ("bare", () => { Empty(true); Hud(false); root.Msaa3D = Viewport.Msaa.Disabled; _environment.BackgroundMode = Godot.Environment.BGMode.Color;
                     _environment.FogEnabled = false; _sun.Visible = false; },
@@ -133,13 +142,13 @@ public partial class WorldView
         string[] args = OS.GetCmdlineUserArgs();
         int only = System.Array.IndexOf(args, "--perf-variants");
         string[]? wanted = only >= 0 && only + 1 < args.Length ? args[only + 1].Split(',') : null;
-        Log.Print(Inv($"[perf] {name}: sun visible {_sun.Visible}, shadows {_sun.ShadowEnabled}, fog {_environment.FogEnabled}, far plane {_camera.Far:0} m"));
+        Log.Print(Inv($"[perf] {name}: sun visible {_sun.Visible}, shadows {_sun.ShadowEnabled}, fog {_environment.FogEnabled}, glow {_environment.GlowEnabled}, far plane {_camera.Far:0} m"));
         foreach (var (variant, off, on) in variants)
         {
             if (wanted is not null && !wanted.Contains(variant))
                 continue;
             off();
-            if (variant is "nomsaa" or "msaa2x" or "msaa4x" or "fxaa" or "trees_cut" or "fsr75" or "fsr67" or "bilinear75")   // choices that change the look: compare it too
+            if (variant is "nomsaa" or "msaa2x" or "msaa4x" or "fxaa" or "trees_cut" or "fsr75" or "fsr67" or "bilinear75" or "noglow" or "glowon")   // choices that change the look: compare it too
             {
                 for (int k = 0; k < 4; k++)
                     await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
