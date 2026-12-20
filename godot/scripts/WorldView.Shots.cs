@@ -620,6 +620,14 @@ public partial class WorldView
             {
                 for (ushort id = 60000; _entities.ContainsKey(id); id++)
                     OnObjectRemoved(id, DaocProtocol.Packets.RemoveObject.WithDeathEffect);
+                // A position update for the first of them 1 s later, as the server sometimes sends after a kill: it must not
+                // bring back a capsule (the late-update rule, WorldView.Entities); a second one 6 s later does (a new object).
+                foreach (double late in new[] { 1.0, 6.0 })
+                    GetTree().CreateTimer(late).Timeout += () =>
+                    {
+                        OnObjectMoved(new DaocProtocol.Packets.ObjectUpdate(0, 0, 0, 0, (ushort)_world.Position.Z, 60000, 0, 0, 0, 0));
+                        Log.Print($"[corpse] update {late:0} s after removal: entity 60000 {(_entities.ContainsKey(60000) ? "back (capsule)" : "absent")}");
+                    };
                 foreach (double after in new[] { 0.0, 1, 10, 19, 21 })
                     GetTree().CreateTimer(after).Timeout += () =>
                         Log.Print($"[corpse] +{after:0} s: {_corpses.Count} corpses, entities 60000+: {_entities.Keys.Count(k => k >= 60000)}");

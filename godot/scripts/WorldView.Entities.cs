@@ -114,6 +114,13 @@ public partial class WorldView
             TurnTo(e, yaw, blend: true);   // NPCs always turn over 500 ms
             e.LastUpdate = _seconds;
         }
+        else if (_removedAt.TryGetValue(u.ObjectId, out double removed) && _seconds - removed < LateUpdateSeconds)
+        {
+            // An update that arrived just after the server removed the object (a creature it has just killed: owner,
+            // 2026-12-20, a grey capsule beside the dead crab). Not a new object: no capsule and no create request,
+            // which the server would answer for whatever gets that id next (the capsule became a crab far away).
+            Log.Print($"[entity] {u.ObjectId}: an update {_seconds - removed:0.0} s after its removal: ignored");
+        }
         else
         {
             // An update for something we never saw spawn (we entered mid-session, or the create
@@ -269,8 +276,13 @@ public partial class WorldView
         public double Settled;        // _seconds the settle began
     }
 
+    // When the server last removed each id (0xA2): a position update for it within LateUpdateSeconds is a late one.
+    private readonly Dictionary<ushort, double> _removedAt = new();
+    private const double LateUpdateSeconds = 5;
+
     private void OnObjectRemoved(ushort objectId, ushort type)
     {
+        _removedAt[objectId] = _seconds;
         // Retail (remove-object note): only types 0, 1 and 2; type 1 finds no player (nor a corpse: ours are out of _entities
         // already), type 2 finds only players.
         bool isPlayer = _entities.TryGetValue(objectId, out Entity? found) && found.IsPlayer;

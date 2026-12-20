@@ -186,12 +186,17 @@ public partial class WorldView
         catch (System.Exception e) { GD.PrintErr($"[target] {what} failed: {e.Message}"); }
     }
 
-    // A target that leaves view (removed by the server) is no longer shown; the server drops it too.
+    // A target that leaves view (removed by the server) is no longer shown, and the server is told (0xB0 #0): OpenDAoC keeps
+    // a dead NPC as the player's target and, when the same creature respawns, re-targets it for us (0xF6 after its 0xDA,
+    // ClientService.CreateNpcForPlayerInternal); the owner's target came back on a respawned crab (2026-12-20). That the
+    // retail client sends 0xB0 here is inferred: it sends one on every change of target (RE/76).
     private void ForgetTarget(ushort id)
     {
         if (id != _target)
             return;
         _target = 0;
+        _statsDirty = true;
+        SendTarget(0, examine: false);
         Log.Print($"[target] #{id} removed by the server: target cleared");
         // Retail also stops attacking (daoc-re's targeting note): the client's own stop, 0x74's second byte 1.
         if (_attacking)
