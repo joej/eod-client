@@ -3,7 +3,7 @@
 // WorldView: the Manuscript look (Settings → Look; --look classic|manuscript overrides the setting, for paired shots).
 // A quad held in front of the camera repaints the opaque scene with pigments, ink outlines and vellum
 // (shaders/manuscript.gdshader). It can be switched at any time: the quad shows or hides, and cut-outs already in the world
-// change their edges (ManuscriptLook.SetCutOutEdges).
+// change their edges (ManuscriptLook.SetCutOutEdges), as they do when Edge smoothing turns MSAA on or off.
 
 using System.Collections.Generic;
 using Godot;
@@ -43,11 +43,12 @@ public partial class WorldView
             return;
         bool on = _lookArg ?? ClientSettings.ManuscriptLook;
         _manuscript.Visible = on;
-        if (on == ManuscriptLook.Active && _lookSet)
+        if (on == ManuscriptLook.Active && ManuscriptLook.Msaa == _lookMsaa && _lookSet)
             return;
         _lookSet = true;
+        _lookMsaa = ManuscriptLook.Msaa;
         ManuscriptLook.Active = on;
-        Log.Print($"[world] look: {(on ? "manuscript" : "classic")}");
+        Log.Print($"[world] look: {(on ? "manuscript" : "classic")}, cut-out edges {(on || !_lookMsaa ? "plain" : "alpha to coverage")}");
         // Cut-outs already in the world change their edges (ManuscriptLook.SetCutOutEdges); new ones are made that way.
         var changed = new HashSet<BaseMaterial3D>();
         foreach (Node n in FindChildren("*", nameof(MeshInstance3D), true, false))
@@ -69,6 +70,7 @@ public partial class WorldView
     }
 
     private bool _lookSet;
+    private bool _lookMsaa;
 
     // Changes a material's cut-out edges for the look; true when it changed (now or earlier in this pass), so a classic
     // surface takes the regenerated shader.

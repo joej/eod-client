@@ -96,6 +96,7 @@ public static class ClientSettings
 
     public static void ApplySmoothing(Viewport viewport, SmoothingKind kind)
     {
+        EodClient.ManuscriptLook.Msaa = kind is SmoothingKind.Msaa2x or SmoothingKind.Msaa4x;   // cut-out edges follow (WorldView.UpdateManuscript)
         viewport.Msaa3D = kind switch
         {
             SmoothingKind.Msaa2x => Viewport.Msaa.Msaa2X,

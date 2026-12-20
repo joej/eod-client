@@ -131,6 +131,7 @@ public partial class SettingsDialog : AcceptDialog
         {
             ClientSettings.Smoothing = (ClientSettings.SmoothingKind)smoothing.GetItemId((int)index);
             ClientSettings.ApplySmoothing(GetTree().Root);   // the game window's, not this dialog's
+            ClientSettings.NotifyChanged(display: false);    // cut-out edges follow MSAA
         };
         grid.AddChild(smoothing);
 

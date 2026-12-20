@@ -45,8 +45,13 @@ public static class ManuscriptLook
     /// <summary>The Manuscript look is showing (set by WorldView).</summary>
     public static bool Active { get; set; }
 
+    /// <summary>The window draws with MSAA (Settings → Edge smoothing 2x or 4x; set by ClientSettings.ApplySmoothing). Alpha
+    /// to coverage smooths cut-out edges only with MSAA; without it the cut-outs would still be drawn in Godot's slower
+    /// transparent pass and lose instancing, for nothing (2-3 ms a frame with trees, tools/perf.sh 2026-12-20).</summary>
+    public static bool Msaa { get; set; } = true;
+
     /// <summary>
-    /// A cut-out material's edges: alpha to coverage normally, a plain cut with the Manuscript look. Godot draws a cut-out
+    /// A cut-out material's edges: alpha to coverage with MSAA, a plain cut without it or with the Manuscript look. Godot draws a cut-out
     /// with alpha to coverage in the transparent pass, after the screen copy the look repaints, so trees and walls with
     /// cut-outs would stay unpainted. Remembers that the material had it, to give it back; <c>fresh</c>: a cut-out just
     /// made, which gets the edges by default.
@@ -61,7 +66,7 @@ public static class ManuscriptLook
                 return false;   // a plain cut-out of its own
             b.SetMeta(CoverageMeta, true);
         }
-        BaseMaterial3D.AlphaAntiAliasing want = Active ? BaseMaterial3D.AlphaAntiAliasing.Off : BaseMaterial3D.AlphaAntiAliasing.AlphaToCoverage;
+        BaseMaterial3D.AlphaAntiAliasing want = Active || !Msaa ? BaseMaterial3D.AlphaAntiAliasing.Off : BaseMaterial3D.AlphaAntiAliasing.AlphaToCoverage;
         if (b.AlphaAntialiasingMode == want)
             return false;
         b.AlphaAntialiasingMode = want;

@@ -140,7 +140,7 @@ public static class ModelTexturing
                 // Sharp at shallow angles (the ground under a chase camera) rather than blurred.
                 copy.TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic;
                 // Cut-out foliage: with MSAA, alpha to coverage smooths the leaves' cut edges instead
-                // of leaving them stair-stepped and shimmering (not with the Manuscript look: ManuscriptLook.SetCutOutEdges).
+                // of leaving them stair-stepped and shimmering (only with MSAA, not with the Manuscript look: ManuscriptLook.SetCutOutEdges).
                 if (copy.Transparency == BaseMaterial3D.TransparencyEnum.AlphaScissor)
                     ManuscriptLook.SetCutOutEdges(copy, fresh: true);
                 ApplyLayers(copy, material, dirs, cache);
