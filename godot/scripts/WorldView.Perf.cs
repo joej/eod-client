@@ -65,9 +65,25 @@ public partial class WorldView
             ("noterrain", () => Show(Parts(z => z.Terrain), false), () => Show(Parts(z => z.Terrain), true)),
             ("noobjects", () => Show(Parts(z => z.Objects), false), () => Show(Parts(z => z.Objects), true)),
             ("nowater", () => Show(Parts(z => z.Water), false), () => Show(Parts(z => z.Water), true)),
-            ("empty", () => { Show(Parts(z => z.Root), false); _entityRoot.Visible = false; },
+            ("empty", () => { Show(Parts(z => z.Root), false); _entityRoot.Visible = false; ListDrawn(name); },
                 () => { Show(Parts(z => z.Root), true); _entityRoot.Visible = true; }),
         };
+        // The empty scene's own cost, split further: with the interface hidden, without MSAA, without the sky, and all three
+        // with the sun off too ("bare": what a frame costs with nothing in it).
+        CanvasLayer[] huds = FindChildren("*", nameof(CanvasLayer), true, false).OfType<CanvasLayer>().Where(c => c.Visible).ToArray();
+        void Empty(bool on) { Show(Parts(z => z.Root), !on); _entityRoot.Visible = !on; }
+        void Hud(bool on) { foreach (CanvasLayer c in huds) c.Visible = on; }
+        System.Action sky = () => _environment.BackgroundMode = _environment.Sky is null ? Godot.Environment.BGMode.Color : Godot.Environment.BGMode.Sky;
+        variants =
+        [
+            .. variants,
+            ("empty_nohud", () => { Empty(true); Hud(false); }, () => { Empty(false); Hud(true); }),
+            ("empty_nomsaa", () => { Empty(true); root.Msaa3D = Viewport.Msaa.Disabled; }, () => { Empty(false); root.Msaa3D = msaa; }),
+            ("empty_nosky", () => { Empty(true); _environment.BackgroundMode = Godot.Environment.BGMode.Color; }, () => { Empty(false); sky(); }),
+            ("bare", () => { Empty(true); Hud(false); root.Msaa3D = Viewport.Msaa.Disabled; _environment.BackgroundMode = Godot.Environment.BGMode.Color;
+                    _environment.FogEnabled = false; _sun.Visible = false; },
+                () => { Empty(false); Hud(true); root.Msaa3D = msaa; sky(); _environment.FogEnabled = _fogShare > 0; _sun.Visible = true; }),
+        ];
         foreach (var (variant, off, on) in variants)
         {
             off();
@@ -83,8 +99,8 @@ public partial class WorldView
         double cpu = 0, gpu = 0, process = 0, draws = 0, objects = 0, prims = 0;
         ulong last = Time.GetTicksUsec();
         double until = Time.GetTicksMsec() / 1000.0 + _perfSeconds;
-        // Two frames first, so the saved shot's frame doesn't count.
-        for (int k = 0; k < 2; k++)
+        // Ten frames first, so the saved shot's frame and a switch's one-off stall (MSAA buffers, shader compiles) don't count.
+        for (int k = 0; k < 10; k++)
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         last = Time.GetTicksUsec();
         while (Time.GetTicksMsec() / 1000.0 < until)
@@ -141,6 +157,55 @@ public partial class WorldView
         if (listRepeats)
             System.IO.File.AppendAllLines(dir.PathJoin("perf-repeats.tsv"),
             repeats.Take(25).Select(kv => $"{name}\t{kv.Value}\t{MeshLabel(kv.Key)}"));
+    }
+
+    // --list-drawn: ListDrawn with every zone and entity hidden, then shown again.
+    private void ListDrawnEmpty(string pose)
+    {
+        foreach (ZoneParts z in _zones.Values)
+            z.Root.Visible = false;
+        _entityRoot.Visible = false;
+        ListDrawn(pose);
+        foreach (ZoneParts z in _zones.Values)
+            z.Root.Visible = true;
+        _entityRoot.Visible = true;
+    }
+
+    // What still draws with every zone and entity hidden: visible geometry anywhere in the tree, grouped by where it hangs
+    // (the first two levels below the tree's root, then the node's type), and every SubViewport with its update mode.
+    private void ListDrawn(string pose)
+    {
+        var groups = new SortedDictionary<string, int>();
+        var stack = new Stack<Node>();
+        stack.Push(GetTree().Root);
+        while (stack.Count > 0)
+        {
+            Node node = stack.Pop();
+            if (node is Node3D n3 && !n3.Visible)
+                continue;
+            if (node is CanvasItem ci && !ci.Visible)
+                continue;
+            if (node is SubViewport sv)
+                Log.Print($"[perf] {pose}: SubViewport {sv.GetPath()} update {sv.RenderTargetUpdateMode} size {sv.Size}");
+            if (node is CanvasItem && node.GetClass() is string cls)
+            {
+                string[] cp = node.GetPath().ToString().Split('/', System.StringSplitOptions.RemoveEmptyEntries);
+                string ck = "2D " + string.Join('/', cp.Take(System.Math.Min(4, cp.Length - 1)));
+                groups[ck] = groups.GetValueOrDefault(ck) + 1;
+            }
+            if (node is GeometryInstance3D or Light3D or Decal or ReflectionProbe or VoxelGI)
+            {
+                string path = node.GetPath().ToString();
+                string[] parts = path.Split('/', System.StringSplitOptions.RemoveEmptyEntries);
+                string key = string.Join('/', parts.Take(System.Math.Min(5, parts.Length - 1))) + " : " + node.GetClass()
+                    + (node is MeshInstance3D { Mesh: Mesh m } ? " " + MeshLabel(m) : "");
+                groups[key] = groups.GetValueOrDefault(key) + 1;
+            }
+            foreach (Node child in node.GetChildren())
+                stack.Push(child);
+        }
+        foreach (var (key, count) in groups.OrderByDescending(kv => kv.Value).Take(40))
+            Log.Print($"[perf] {pose}: still shown {count} x {key}");
     }
 
     // A mesh's name for the repeats list: its resource name, else its file, else the first surface's material.

@@ -836,6 +836,8 @@ public partial class WorldView
             await WaitForZones();   // the zones around the pose, streamed in
             for (int k = 0; k < 4; k++)
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            if (System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--list-drawn") >= 0)
+                ListDrawnEmpty(name);   // works headless (no frame needed)
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             Image img = GetViewport().GetTexture().GetImage();
             string path = dir.PathJoin(name + ".png");
