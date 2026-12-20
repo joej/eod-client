@@ -38,7 +38,7 @@ public partial class WorldView
         DirAccess.MakeDirRecursiveAbsolute(dir);
         _perfTsv = dir.PathJoin("perf.tsv");
         System.IO.File.WriteAllText(_perfTsv, "pose\tframes\tfps\tavg_ms\tp50_ms\tp95_ms\tp99_ms\tmax_ms\trender_cpu_ms\tgpu_ms\t" +
-            "process_ms\tdraw_calls\tobjects\tprimitives\tvideo_mb\tnodes\tmesh_instances\tdistinct_meshes\trepeated_instances\n");
+            "process_peak_ms\tworld_ms\tdraw_calls\tobjects\tprimitives\tvideo_mb\tnodes\tmesh_instances\tdistinct_meshes\trepeated_instances\n");
         System.IO.File.WriteAllText(dir.PathJoin("perf-repeats.tsv"), "pose\tcount\tmesh\n");
         Log.Print(Inv($"[perf] {s:0.#} s per pose, vsync off"));
     }
@@ -70,6 +70,13 @@ public partial class WorldView
             ("onlytrees", () => ShowObjects(IsTreeModel), () => ShowObjects(_ => true)),
             ("far150", () => ShowObjects(n => n.GlobalPosition.DistanceTo(_camera.GlobalPosition) <= 150), () => ShowObjects(_ => true)),
             ("far300", () => ShowObjects(n => n.GlobalPosition.DistanceTo(_camera.GlobalPosition) <= 300), () => ShowObjects(_ => true)),
+            ("shadow120", () => _sun.DirectionalShadowMaxDistance = 120, () => _sun.DirectionalShadowMaxDistance = 250),
+            ("shadow2split", () => _sun.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits,
+                () => _sun.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits),
+            ("shadow120_2split", () => (_sun.DirectionalShadowMaxDistance, _sun.DirectionalShadowMode) = (120, DirectionalLight3D.ShadowMode.Parallel2Splits),
+                () => (_sun.DirectionalShadowMaxDistance, _sun.DirectionalShadowMode) = (250, DirectionalLight3D.ShadowMode.Parallel4Splits)),
+            ("trees250", () => ShowObjects(n => !IsTreeModel(n) || n.GlobalPosition.DistanceTo(_camera.GlobalPosition) <= 250), () => ShowObjects(_ => true)),
+            ("trees400", () => ShowObjects(n => !IsTreeModel(n) || n.GlobalPosition.DistanceTo(_camera.GlobalPosition) <= 400), () => ShowObjects(_ => true)),
             ("nowater", () => Show(Parts(z => z.Water), false), () => Show(Parts(z => z.Water), true)),
             ("empty", () => { Show(Parts(z => z.Root), false); _entityRoot.Visible = false; ListDrawn(name); },
                 () => { Show(Parts(z => z.Root), true); _entityRoot.Visible = true; }),
@@ -120,12 +127,14 @@ public partial class WorldView
         Rid vp = GetViewport().GetViewportRid();
         var ms = new List<double>();
         double cpu = 0, gpu = 0, process = 0, draws = 0, objects = 0, prims = 0;
+        long worldFrom = 0;
         ulong last = Time.GetTicksUsec();
         double until = Time.GetTicksMsec() / 1000.0 + _perfSeconds;
         // Ten frames first, so the saved shot's frame and a switch's one-off stall (MSAA buffers, shader compiles) don't count.
         for (int k = 0; k < 10; k++)
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         last = Time.GetTicksUsec();
+        worldFrom = _worldTicks;
         while (Time.GetTicksMsec() / 1000.0 < until)
         {
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
@@ -134,6 +143,8 @@ public partial class WorldView
             last = now;
             cpu += RenderingServer.ViewportGetMeasuredRenderTimeCpu(vp) + RenderingServer.GetFrameSetupTimeCpu();
             gpu += RenderingServer.ViewportGetMeasuredRenderTimeGpu(vp);
+            // The engine's process time is the slowest frame of the last second (Main::iteration's process_max), not this
+            // frame's: a peak. world_ms below is this view's own callbacks, per frame.
             process += Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000;
             draws += Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame);
             objects += Performance.GetMonitor(Performance.Monitor.RenderTotalObjectsInFrame);
@@ -142,6 +153,7 @@ public partial class WorldView
         if (ms.Count == 0)
             return;
         int n = ms.Count;
+        double worldMs = (_worldTicks - worldFrom) * 1000.0 / System.Diagnostics.Stopwatch.Frequency / n;
         double[] sorted = ms.OrderBy(v => v).ToArray();
         double P(double q) => sorted[Mathf.Clamp((int)(q * n), 0, n - 1)];
         double avg = ms.Average();
@@ -172,10 +184,10 @@ public partial class WorldView
         int repeated = repeats.Sum(kv => kv.Value);
 
         Log.Print(Inv($"[perf] {name}: fps {1000 / avg:0.0}, frame ms avg {avg:0.00} p95 {P(0.95):0.00} p99 {P(0.99):0.00} max {sorted[^1]:0.00}; ") +
-            Inv($"render cpu {cpu / n:0.00}, gpu {gpu / n:0.00}, process {process / n:0.00}; draws {draws / n:0}, objects {objects / n:0}, ") +
+            Inv($"render cpu {cpu / n:0.00}, gpu {gpu / n:0.00}, process peak {process / n:0.00}, world {worldMs:0.00}; draws {draws / n:0}, objects {objects / n:0}, ") +
             Inv($"primitives {prims / n / 1000:0}k, video {videoMb:0} MB; mesh instances {instances} ({byMesh.Count} meshes, {repeated} repeated)"));
         System.IO.File.AppendAllText(_perfTsv!, Inv($"{name}\t{n}\t{1000 / avg:0.0}\t{avg:0.00}\t{P(0.5):0.00}\t{P(0.95):0.00}\t{P(0.99):0.00}\t") +
-            Inv($"{sorted[^1]:0.00}\t{cpu / n:0.00}\t{gpu / n:0.00}\t{process / n:0.00}\t{draws / n:0}\t{objects / n:0}\t{prims / n:0}\t") +
+            Inv($"{sorted[^1]:0.00}\t{cpu / n:0.00}\t{gpu / n:0.00}\t{process / n:0.00}\t{worldMs:0.00}\t{draws / n:0}\t{objects / n:0}\t{prims / n:0}\t") +
             Inv($"{videoMb:0}\t{nodes:0}\t{instances}\t{byMesh.Count}\t{repeated}\n"));
         if (listRepeats)
             System.IO.File.AppendAllLines(dir.PathJoin("perf-repeats.tsv"),

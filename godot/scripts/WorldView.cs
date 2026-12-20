@@ -1182,7 +1182,24 @@ public partial class WorldView : Node3D
     // Movement + the ground raycast run in the PHYSICS frame: DirectSpaceState.IntersectRay is only
     // valid there, and from _Process it intermittently returns no hit — which left the body walking
     // horizontally off a downslope instead of following the ground (the symptom on real terrain).
+    // The world's own CPU time in its frame and physics callbacks, summed (the benchmark's world_ms: WorldView.Perf).
+    private long _worldTicks;
+
     public override void _PhysicsProcess(double delta)
+    {
+        long from = System.Diagnostics.Stopwatch.GetTimestamp();
+        PhysicsFrame(delta);
+        _worldTicks += System.Diagnostics.Stopwatch.GetTimestamp() - from;
+    }
+
+    public override void _Process(double delta)
+    {
+        long from = System.Diagnostics.Stopwatch.GetTimestamp();
+        Frame(delta);
+        _worldTicks += System.Diagnostics.Stopwatch.GetTimestamp() - from;
+    }
+
+    private void PhysicsFrame(double delta)
     {
         WalkToTarget();
         FollowStep();
@@ -1254,7 +1271,7 @@ public partial class WorldView : Node3D
         }
     }
 
-    public override void _Process(double delta)
+    private void Frame(double delta)
     {
         UpdateLighting();
         UpdateHud();
