@@ -51,6 +51,11 @@ public partial class WorldView
         if (!_perfSplit)
             return;
         Viewport root = GetViewport();
+        void Scale3d(float scale, bool fsr)
+        {
+            root.Scaling3DMode = fsr ? Viewport.Scaling3DModeEnum.Fsr : Viewport.Scaling3DModeEnum.Bilinear;
+            root.Scaling3DScale = scale;
+        }
         Viewport.Msaa msaa = root.Msaa3D;   // the project's setting (4x)
         Node3D?[] Parts(System.Func<ZoneParts, Node3D?> f) => _zones.Values.Select(f).ToArray();
         void Show(Node3D?[] nodes, bool on) { foreach (Node3D? n in nodes) if (n is not null) n.Visible = on; }
@@ -68,7 +73,11 @@ public partial class WorldView
             ("smoothoff", () => Smooth(ClientSettings.SmoothingKind.Off), () => Smooth(null)),
             // The full-screen glow Modern particles turn on (NifParticles.ApplyGlow), for the flames brighter than white.
             ("noglow", () => _environment.GlowEnabled = false, () => _environment.GlowEnabled = NifParticles.ModernOn),
-            ("halfres", () => root.Scaling3DScale = 0.5f, () => root.Scaling3DScale = 1f),
+            ("halfres", () => root.Scaling3DScale = 0.5f, () => ClientSettings.ApplyRenderScale(root)),
+            // The 3D resolution setting's steps, with its FSR 1 upscaling and with plain bilinear (what FSR costs).
+            ("fsr75", () => Scale3d(0.75f, true), () => ClientSettings.ApplyRenderScale(root)),
+            ("fsr67", () => Scale3d(0.67f, true), () => ClientSettings.ApplyRenderScale(root)),
+            ("bilinear75", () => Scale3d(0.75f, false), () => ClientSettings.ApplyRenderScale(root)),
             ("noterrain", () => Show(Parts(z => z.Terrain), false), () => Show(Parts(z => z.Terrain), true)),
             ("noobjects", () => Show(Parts(z => z.Objects), false), () => Show(Parts(z => z.Objects), true)),
             ("notrees", () => ShowObjects(n => !IsTreeModel(n)), () => ShowObjects(_ => true)),
@@ -130,7 +139,7 @@ public partial class WorldView
             if (wanted is not null && !wanted.Contains(variant))
                 continue;
             off();
-            if (variant is "nomsaa" or "msaa2x" or "msaa4x" or "fxaa" or "trees_cut")   // choices that change the look: compare it too
+            if (variant is "nomsaa" or "msaa2x" or "msaa4x" or "fxaa" or "trees_cut" or "fsr75" or "fsr67" or "bilinear75")   // choices that change the look: compare it too
             {
                 for (int k = 0; k < 4; k++)
                     await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);

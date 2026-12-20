@@ -41,38 +41,61 @@ public static class ClientSettings
         set => Save("tree_distance", value);
     }
 
+    /// <summary>The 3D scene's resolution as a share of the window's, scaled up with AMD FSR 1 (the interface stays at full
+    /// resolution). The frame is pixel-bound: at 3440×1440 full screen the GPU takes 17 ms a frame, and 63% brings it to
+    /// 9 ms (crowd benchmark, 2026-12-20). Below 100% is ours: the original client drew at the window's size.</summary>
+    public static readonly (string Label, float Scale)[] RenderScales =
+        [("100% (full)", 1f), ("85%", 0.85f), ("75%", 0.75f), ("67%", 0.67f), ("50%", 0.5f)];
+
+    public static int RenderScale
+    {
+        get => System.Math.Clamp(Load().GetValue("graphics", "render_scale", 0).AsInt32(), 0, RenderScales.Length - 1);
+        set => Save("render_scale", value);
+    }
+
+    /// <summary>Applies <see cref="RenderScale"/> to a viewport (the window's): FSR 1 upscaling below 100%.</summary>
+    public static void ApplyRenderScale(Viewport viewport)
+    {
+        float scale = RenderScales[RenderScale].Scale;
+        viewport.Scaling3DMode = scale < 1f ? Viewport.Scaling3DModeEnum.Fsr : Viewport.Scaling3DModeEnum.Bilinear;
+        viewport.Scaling3DScale = scale;
+    }
+
     /// <summary>The settings that trade frame time for looks, together (Settings → Graphics). The look's style switches
     /// (classic or modern lighting, particles, doors, the Manuscript look) aren't part of it: they're a choice of look, not
     /// of speed. Sun shadows apply only with modern lighting.</summary>
-    public sealed record GraphicsSet(SmoothingKind Smoothing, bool SunShadows, int TreeDistance, int ViewDistance)
+    public sealed record GraphicsSet(SmoothingKind Smoothing, bool SunShadows, int TreeDistance, int ViewDistance, int RenderScale = 0)
     {
-        public string Encode() => $"{Smoothing},{(SunShadows ? 1 : 0)},{TreeDistance},{ViewDistance}";
+        public string Encode() => $"{Smoothing},{(SunShadows ? 1 : 0)},{TreeDistance},{ViewDistance},{RenderScale}";
 
+        // A set saved before the 3D resolution existed has 4 fields: full resolution.
         public static GraphicsSet? Decode(string s)
         {
             string[] f = s.Split(',');
-            return f.Length == 4 && System.Enum.TryParse(f[0], out SmoothingKind k) && int.TryParse(f[1], out int shadows)
+            int scale = 0;
+            return f.Length is 4 or 5 && System.Enum.TryParse(f[0], out SmoothingKind k) && int.TryParse(f[1], out int shadows)
                 && int.TryParse(f[2], out int trees) && int.TryParse(f[3], out int view)
                 && trees >= 0 && trees < TreeDistances.Length && view >= 0 && view < ViewDistances.Length
-                ? new GraphicsSet(k, shadows != 0, trees, view) : null;
+                && (f.Length == 4 || int.TryParse(f[4], out scale) && scale >= 0 && scale < RenderScales.Length)
+                ? new GraphicsSet(k, shadows != 0, trees, view, scale) : null;
         }
     }
 
     /// <summary>The built-in sets (ours). Balanced is the defaults, so a new player starts on it. Measured on the benchmark
     /// poses (tools/perf.sh, 2026-12-20): MSAA 4x costs 3-9 ms a frame over FXAA, sun shadows 2-3 ms, trees to 250 m
-    /// save up to 2 ms on a wide view.</summary>
+    /// save up to 2 ms on a wide view; the 3D at 75% roughly halves the GPU's pixel work.</summary>
     public static readonly (string Name, GraphicsSet Set)[] GraphicsPresets =
     [
-        ("Performance", new(SmoothingKind.Off, false, 3, 0)),
+        ("Performance", new(SmoothingKind.Off, false, 3, 0, 2)),
         ("Balanced", new(SmoothingKind.Fxaa, true, 0, 0)),
         ("Best visual", new(SmoothingKind.Msaa4x, true, 0, 2)),
     ];
 
     private const string GraphicsSetsSection = "graphics_sets";
 
-    public static GraphicsSet CurrentGraphics => new(Smoothing, SunShadows, TreeDistance, ViewDistance);
+    public static GraphicsSet CurrentGraphics => new(Smoothing, SunShadows, TreeDistance, ViewDistance, RenderScale);
 
-    /// <summary>Sets all four at once (the caller applies smoothing and raises <see cref="Changed"/>).</summary>
+    /// <summary>Sets them all at once (the caller applies smoothing and raises <see cref="Changed"/>).</summary>
     public static void SetGraphics(GraphicsSet g)
     {
         ConfigFile cfg = Load();
@@ -80,6 +103,7 @@ public static class ClientSettings
         cfg.SetValue("graphics", "sun_shadows", g.SunShadows);
         cfg.SetValue("graphics", "tree_distance", g.TreeDistance);
         cfg.SetValue("graphics", "view_distance", g.ViewDistance);
+        cfg.SetValue("graphics", "render_scale", g.RenderScale);
         cfg.Save(Path);
     }
 
@@ -161,7 +185,11 @@ public static class ClientSettings
     }
 
     /// <summary>Applies <see cref="Smoothing"/> to a viewport (the window's, for the world).</summary>
-    public static void ApplySmoothing(Viewport viewport) => ApplySmoothing(viewport, Smoothing);
+    public static void ApplySmoothing(Viewport viewport)
+    {
+        ApplySmoothing(viewport, Smoothing);
+        ApplyRenderScale(viewport);   // the window's other 3D drawing setting, applied with it
+    }
 
     public static void ApplySmoothing(Viewport viewport, SmoothingKind kind)
     {

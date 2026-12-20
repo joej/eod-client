@@ -43,7 +43,7 @@ public partial class SettingsDialog : AcceptDialog
     }
 
     private const int SavedIdBase = 100, CustomId = 999;
-    private OptionButton _graphics = null!, _smoothing = null!, _trees = null!, _view = null!;
+    private OptionButton _graphics = null!, _smoothing = null!, _trees = null!, _view = null!, _scale = null!;
     private CheckBox _shadows = null!;
     private Button _deleteSet = null!;
 
@@ -90,6 +90,7 @@ public partial class SettingsDialog : AcceptDialog
         _shadows.SetPressedNoSignal(ClientSettings.SunShadows);
         _trees.Select(ClientSettings.TreeDistance);
         _view.Select(ClientSettings.ViewDistance);
+        _scale.Select(ClientSettings.RenderScale);
         FillGraphics();
     }
 
@@ -196,7 +197,7 @@ public partial class SettingsDialog : AcceptDialog
         _graphics = new OptionButton
         {
             CustomMinimumSize = new Vector2(150, 0),
-            TooltipText = "Sets edge smoothing, sun shadows, trees and view distance together. Change any of them and it becomes Custom; Save keeps that mix under a name.",
+            TooltipText = "Sets edge smoothing, sun shadows, trees, view distance and 3D resolution together. Change any of them and it becomes Custom; Save keeps that mix under a name.",
         };
         _graphics.ItemSelected += index =>
         {
@@ -291,6 +292,24 @@ public partial class SettingsDialog : AcceptDialog
             FillGraphics();
         };
         grid.AddChild(_view);
+
+        // The 3D scene's resolution, scaled up to the window (the interface stays sharp); applied at once.
+        grid.AddChild(new Label { Text = "3D resolution" });
+        _scale = new OptionButton
+        {
+            CustomMinimumSize = new Vector2(260, 0),
+            TooltipText = "Draws the world at part of the window's resolution and scales it up (AMD FSR 1); menus and text stay sharp. " +
+                "Lower is much faster on large or high-resolution screens, a little softer.",
+        };
+        for (int k = 0; k < ClientSettings.RenderScales.Length; k++)
+            _scale.AddItem(ClientSettings.RenderScales[k].Label, k);
+        _scale.ItemSelected += index =>
+        {
+            ClientSettings.RenderScale = (int)index;
+            ClientSettings.ApplyRenderScale(GetTree().Root);   // the game window's
+            FillGraphics();
+        };
+        grid.AddChild(_scale);
         SyncGraphicsRows();
 
         // Retail's ground option: its layered "Atlantis" terrain (the default) or the classic baked tiles. Zones built
