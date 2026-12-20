@@ -82,6 +82,7 @@ public partial class CharacterScreen : Control
         // A login-sized window; the world gets the player's window mode (ClientSettings) when entered.
         ClientSettings.ApplyLoginWindow();
         ClientSettings.ApplyFrameCap();
+        ClientSettings.ApplySmoothing(GetViewport());
         // The player's own moves and resizes of the window are remembered for the next start (ClientSettings.WindowPlace):
         // on a resize, once a second for a move (Godot has no move signal), and on quit.
         GetWindow().SizeChanged += ClientSettings.RememberWindow;

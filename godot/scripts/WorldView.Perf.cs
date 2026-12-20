@@ -61,6 +61,8 @@ public partial class WorldView
             ("nosky", () => _environment.BackgroundMode = Godot.Environment.BGMode.Color,
                 () => _environment.BackgroundMode = _environment.Sky is null ? Godot.Environment.BGMode.Color : Godot.Environment.BGMode.Sky),
             ("nomsaa", () => root.Msaa3D = Viewport.Msaa.Disabled, () => root.Msaa3D = msaa),
+            ("msaa2x", () => ClientSettings.ApplySmoothing(root, ClientSettings.SmoothingKind.Msaa2x), () => ClientSettings.ApplySmoothing(root)),
+            ("fxaa", () => ClientSettings.ApplySmoothing(root, ClientSettings.SmoothingKind.Fxaa), () => ClientSettings.ApplySmoothing(root)),
             ("halfres", () => root.Scaling3DScale = 0.5f, () => root.Scaling3DScale = 1f),
             ("noterrain", () => Show(Parts(z => z.Terrain), false), () => Show(Parts(z => z.Terrain), true)),
             ("noobjects", () => Show(Parts(z => z.Objects), false), () => Show(Parts(z => z.Objects), true)),
@@ -98,6 +100,12 @@ public partial class WorldView
             if (wanted is not null && !wanted.Contains(variant))
                 continue;
             off();
+            if (variant is "nomsaa" or "msaa2x" or "fxaa")   // the edge-smoothing choices, to compare their look too
+            {
+                for (int k = 0; k < 4; k++)
+                    await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                GetViewport().GetTexture().GetImage().SavePng(dir.PathJoin($"{name}-{variant}.png"));
+            }
             await MeasureOne(name + ":" + variant, dir, listRepeats: false);
             on();
         }

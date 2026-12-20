@@ -116,6 +116,24 @@ public partial class SettingsDialog : AcceptDialog
         };
         grid.AddChild(frames);
 
+        // Edge smoothing, applied at once.
+        grid.AddChild(new Label { Text = "Edge smoothing" });
+        var smoothing = new OptionButton
+        {
+            CustomMinimumSize = new Vector2(260, 0),
+            TooltipText = "MSAA smooths every edge (4x is the sharpest and costs the most); FXAA is cheap but softens textures a little.",
+        };
+        foreach (var (kind, label) in new[] { (ClientSettings.SmoothingKind.Off, "Off"), (ClientSettings.SmoothingKind.Fxaa, "FXAA"),
+                     (ClientSettings.SmoothingKind.Msaa2x, "MSAA 2x"), (ClientSettings.SmoothingKind.Msaa4x, "MSAA 4x") })
+            smoothing.AddItem(label, (int)kind);
+        smoothing.Select(smoothing.GetItemIndex((int)ClientSettings.Smoothing));
+        smoothing.ItemSelected += index =>
+        {
+            ClientSettings.Smoothing = (ClientSettings.SmoothingKind)smoothing.GetItemId((int)index);
+            ClientSettings.ApplySmoothing(GetTree().Root);   // the game window's, not this dialog's
+        };
+        grid.AddChild(smoothing);
+
         // Retail's ground option: its layered "Atlantis" terrain (the default) or the classic baked tiles. Zones built
         // after the change use it (the next zone you enter, or a restart for the one you're in).
         grid.AddChild(new Label { Text = "Terrain" });

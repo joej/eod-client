@@ -68,6 +68,31 @@ public static class ClientSettings
             DisplayServer.WindowSetVsyncMode(cap == 0 ? DisplayServer.VSyncMode.Enabled : DisplayServer.VSyncMode.Disabled);
     }
 
+    /// <summary>Edge smoothing (anti-aliasing) of the 3D view. MSAA samples every edge several times (4x is what the project
+    /// shipped with; on a wide view it costs up to 5 ms a frame, tools/perf.sh); FXAA blurs edges after the frame (cheap,
+    /// softer textures).</summary>
+    public enum SmoothingKind { Off, Fxaa, Msaa2x, Msaa4x }
+
+    public static SmoothingKind Smoothing
+    {
+        get => System.Enum.TryParse(Load().GetValue("graphics", "smoothing", "").AsString(), out SmoothingKind k) ? k : SmoothingKind.Msaa4x;
+        set => Save("smoothing", value.ToString());
+    }
+
+    /// <summary>Applies <see cref="Smoothing"/> to a viewport (the window's, for the world).</summary>
+    public static void ApplySmoothing(Viewport viewport) => ApplySmoothing(viewport, Smoothing);
+
+    public static void ApplySmoothing(Viewport viewport, SmoothingKind kind)
+    {
+        viewport.Msaa3D = kind switch
+        {
+            SmoothingKind.Msaa2x => Viewport.Msaa.Msaa2X,
+            SmoothingKind.Msaa4x => Viewport.Msaa.Msaa4X,
+            _ => Viewport.Msaa.Disabled,
+        };
+        viewport.ScreenSpaceAA = kind == SmoothingKind.Fxaa ? Viewport.ScreenSpaceAAEnum.Fxaa : Viewport.ScreenSpaceAAEnum.Disabled;
+    }
+
     /// <summary>Window size in pixels (what is rendered), e.g. 1600×900; null = fit the screen.
     /// Set with --window WxH (tools/play.sh play --window 1600x900); --window max clears it.</summary>
     public static Vector2I? WindowSize
