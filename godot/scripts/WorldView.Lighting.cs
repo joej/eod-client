@@ -24,11 +24,40 @@ public partial class WorldView
         ClassicLighting.On = !modern;
         Log.Print($"[world] lighting: {(modern ? "modern" : "classic")}");
         if (!ClassicLighting.On)
+        {
+            StartModernPlayerLight(args);
             return;
+        }
         GetTree().NodeAdded += QueueForLight;
         RenderingServer.GlobalShaderParameterSet("classic_units_per_metre", 1f / RegionMetresPerUnit);
         // Until a sky file sets them (none in a dungeon): the default environment's grey ambient and a white sun overhead.
         PushClassicLight(new Color(0.6f, 0.6f, 0.6f), Colors.White, Vector3.Up);
+    }
+
+    // Modern lighting's version of the client's own light at the player (Classic adds 2 / (0.006 d) per vertex): a white
+    // omni light at the same height, so the ground around the player is lit as with Classic (D2, 2026-12-20: without it
+    // the grass near the player was about 10% darker than Classic's; away from the player the two already matched).
+    // Energy and range: the fit to Classic on the grass around the player at Prydwen (9:34 and 11:00: 93,80,64 against
+    // Classic's 94,79,57; poses away from the player unchanged). --player-light ENERGY RANGE overrides them (0 = none).
+    private OmniLight3D? _modernPlayerLight;
+    private float _playerLightEnergy = ModernPlayerLightEnergy, _playerLightRange = ModernPlayerLightRange;
+    private const float ModernPlayerLightEnergy = 1f, ModernPlayerLightRange = 20f;   // metres
+
+    private void StartModernPlayerLight(string[] args)
+    {
+        int at = System.Array.IndexOf(args, "--player-light");
+        if (at >= 0 && at + 2 < args.Length
+            && float.TryParse(args[at + 1], System.Globalization.CultureInfo.InvariantCulture, out float e)
+            && float.TryParse(args[at + 2], System.Globalization.CultureInfo.InvariantCulture, out float r))
+            (_playerLightEnergy, _playerLightRange) = (e, r);
+        if (_playerLightEnergy <= 0)
+            return;
+        _modernPlayerLight = new OmniLight3D
+        {
+            Name = "PlayerLight", LightColor = Colors.White, LightEnergy = _playerLightEnergy, LightSpecular = 0f,
+            OmniRange = _playerLightRange, OmniAttenuation = 1f, ShadowEnabled = false,
+        };
+        AddChild(_modernPlayerLight);
     }
 
     private void StopLighting()
@@ -50,6 +79,8 @@ public partial class WorldView
         // (not built: ours lights it fully).
         if (ClassicLighting.On && _body is not null)
             RenderingServer.GlobalShaderParameterSet("classic_player", _body.GlobalPosition + Vector3.Up * (PlayerLightHeight * RegionMetresPerUnit));
+        if (_modernPlayerLight is not null && _body is not null)
+            _modernPlayerLight.GlobalPosition = _body.GlobalPosition + Vector3.Up * (PlayerLightHeight * RegionMetresPerUnit);
         if (_toLight.Count == 0)
             return;
         foreach (MeshInstance3D mi in _toLight)
