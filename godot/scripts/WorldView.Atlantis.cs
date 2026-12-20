@@ -53,23 +53,39 @@ public partial class WorldView
                 float shade_v = textureLod(shade, (cell_v + 0.5) / vec2(textureSize(shade, 0)), 0.0).r;
                 CLASSIC_VERTEX(vec3(shade_v), vec3(0.0625))
             }
+            // A layer's colour here. A layer drawn once (num tiles 1) is a picture of the whole zone: each patch takes its
+            // 1/8 x 1/8 of it. Sampled with explicit gradients (the tile UV's, scaled as the layer's), so the mip level is the
+            // same whether or not neighbouring pixels skip the layer.
+            vec3 layer_colour(int i, vec2 local, vec2 dx, vec2 dy) {
+                vec2 scale = zone_wide[i] == 1 ? vec2(0.125) : tiles[i];
+                vec2 uv = zone_wide[i] == 1 ? clamp((patch_at + local) / 8.0, vec2(0.0005), vec2(0.9995))
+                    : clamped[i] == 1 ? clamp(local, vec2(0.001), vec2(0.999)) * tiles[i] : local * tiles[i];
+                return textureGrad(layers, vec3(uv, float(tex_index[i])), dx * scale, dy * scale).rgb;
+            }
             void fragment() {
                 // The tile's UVs, mirrored back where the zone mirrors its classic tiles (flip_x / flip_y).
                 vec2 local = mix(UV, vec2(1.0) - UV, flip);
-                vec3 colour = vec3(0.0);
-                bool based = false;
+                vec2 dx = dFdx(local), dy = dFdy(local);
+                // Layer 0, then lerp(colour, layer i, its mask weight) for each further layer, worked from the top down:
+                // the same sum, but a layer with no weight here, or under layers that already cover the pixel, is never
+                // fetched (up to 12 layers and their masks per pixel; the ground was the frame's biggest part).
+                int base = -1;
                 for (int i = 0; i < count; i++) {
+                    if (tex_index[i] >= 0) { base = i; break; }
+                }
+                vec3 colour = vec3(0.0);
+                float remaining = 1.0;
+                for (int i = count - 1; i > base && remaining > 0.001; i--) {
                     if (tex_index[i] < 0) continue;
-                    // A layer drawn once (num tiles 1) is a picture of the whole zone: each patch takes its 1/8 x 1/8 of it.
-                    vec2 uv = zone_wide[i] == 1 ? clamp((patch_at + local) / 8.0, vec2(0.0005), vec2(0.9995))
-                        : clamped[i] == 1 ? clamp(local, vec2(0.001), vec2(0.999)) * tiles[i] : local * tiles[i];
-                    vec3 c = texture(layers, vec3(uv, float(tex_index[i]))).rgb;
-                    if (!based) { colour = c; based = true; continue; }
                     // The mask in the tile's own orientation: flipped vertically, the snow in Vale of Mularn broke off
                     // hard at every patch border (2026-11-09); as here, the patches meet.
-                    float w = texture(masks, vec3(local, float(mask_index[i])))[channel[i]];
-                    colour = mix(colour, c, w);
+                    float w = textureLod(masks, vec3(local, float(mask_index[i])), 0.0)[channel[i]];
+                    if (w <= 0.0) continue;
+                    colour += layer_colour(i, local, dx, dy) * (w * remaining);
+                    remaining *= 1.0 - w;
                 }
+                if (base >= 0 && remaining > 0.001)
+                    colour += layer_colour(base, local, dx, dy) * remaining;
                 // The ground shading: texel i sits on heightmap cell i (32 cells per patch), as a vertex colour would.
                 #ifndef CLASSIC_LIGHT
                 vec2 cell = (patch_at + local) * 32.0;

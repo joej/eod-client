@@ -58,6 +58,24 @@ public partial class WorldView
         }
         Viewport.Msaa msaa = root.Msaa3D;   // the project's setting (4x)
         Node3D?[] Parts(System.Func<ZoneParts, Node3D?> f) => _zones.Values.Select(f).ToArray();
+        var flatSaved = new Dictionary<GeometryInstance3D, Material?>();
+        var flat = new StandardMaterial3D { AlbedoColor = new Color(0.4f, 0.45f, 0.3f), Roughness = 1f };
+        void FlatTerrain(Node3D?[] roots, bool on)
+        {
+            if (!on)
+            {
+                foreach ((GeometryInstance3D g, Material? m) in flatSaved)
+                    if (IsInstanceValid(g))
+                        g.MaterialOverride = m;
+                flatSaved.Clear();
+                return;
+            }
+            foreach (Node3D? r in roots)
+                if (r is not null)
+                    foreach (Node n in r.FindChildren("*", nameof(GeometryInstance3D), true, false))
+                        if (n is GeometryInstance3D g)
+                            (flatSaved[g], g.MaterialOverride) = (g.MaterialOverride, flat);
+        }
         void Show(Node3D?[] nodes, bool on) { foreach (Node3D? n in nodes) if (n is not null) n.Visible = on; }
         var variants = new (string Name, System.Action Off, System.Action On)[]
         {
@@ -83,6 +101,8 @@ public partial class WorldView
             ("fsr67", () => Scale3d(0.67f, true), () => ClientSettings.ApplyRenderScale(root)),
             ("bilinear75", () => Scale3d(0.75f, false), () => ClientSettings.ApplyRenderScale(root)),
             ("noterrain", () => Show(Parts(z => z.Terrain), false), () => Show(Parts(z => z.Terrain), true)),
+            // The ground with a plain material: what its triangles cost, apart from its layered shading.
+            ("terrain_flat", () => FlatTerrain(Parts(z => z.Terrain), true), () => FlatTerrain(Parts(z => z.Terrain), false)),
             ("noobjects", () => Show(Parts(z => z.Objects), false), () => Show(Parts(z => z.Objects), true)),
             ("notrees", () => ShowObjects(n => !IsTreeModel(n)), () => ShowObjects(_ => true)),
             ("onlytrees", () => ShowObjects(IsTreeModel), () => ShowObjects(_ => true)),
