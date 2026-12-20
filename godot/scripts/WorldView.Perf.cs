@@ -65,6 +65,9 @@ public partial class WorldView
             ("msaa2x", () => Smooth(ClientSettings.SmoothingKind.Msaa2x), () => Smooth(null)),
             ("msaa4x", () => Smooth(ClientSettings.SmoothingKind.Msaa4x), () => Smooth(null)),
             ("fxaa", () => Smooth(ClientSettings.SmoothingKind.Fxaa), () => Smooth(null)),
+            ("smoothoff", () => Smooth(ClientSettings.SmoothingKind.Off), () => Smooth(null)),
+            // The full-screen glow Modern particles turn on (NifParticles.ApplyGlow), for the flames brighter than white.
+            ("noglow", () => _environment.GlowEnabled = false, () => _environment.GlowEnabled = NifParticles.ModernOn),
             ("halfres", () => root.Scaling3DScale = 0.5f, () => root.Scaling3DScale = 1f),
             ("noterrain", () => Show(Parts(z => z.Terrain), false), () => Show(Parts(z => z.Terrain), true)),
             ("noobjects", () => Show(Parts(z => z.Objects), false), () => Show(Parts(z => z.Objects), true)),
@@ -148,6 +151,7 @@ public partial class WorldView
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         last = Time.GetTicksUsec();
         worldFrom = _worldTicks;
+        _sectionTicks = new long[FrameSections.Length];
         while (Time.GetTicksMsec() / 1000.0 < until)
         {
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
@@ -167,6 +171,11 @@ public partial class WorldView
             return;
         int n = ms.Count;
         double worldMs = (_worldTicks - worldFrom) * 1000.0 / System.Diagnostics.Stopwatch.Frequency / n;
+        long[] sections = _sectionTicks;
+        _sectionTicks = null;
+        Log.Print($"[perf] {name} world per frame: " + string.Join(", ", sections
+            .Select((t, k) => (Ms: t * 1000.0 / System.Diagnostics.Stopwatch.Frequency / n, Name: FrameSections[k]))
+            .Where(x => x.Ms >= 0.05).OrderByDescending(x => x.Ms).Select(x => $"{x.Name} {x.Ms:0.00}")) + " ms");
         double[] sorted = ms.OrderBy(v => v).ToArray();
         double P(double q) => sorted[Mathf.Clamp((int)(q * n), 0, n - 1)];
         double avg = ms.Average();

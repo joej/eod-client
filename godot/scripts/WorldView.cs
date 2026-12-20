@@ -1279,32 +1279,65 @@ public partial class WorldView : Node3D
         }
     }
 
+    // Per-section CPU time of Frame, summed while the benchmark measures (WorldView.Perf: the world_ms breakdown).
+    internal static readonly string[] FrameSections = ["lighting", "stats panel", "sky+lamps", "firelights", "particle timelines", "particle trails", "spell fx+trails", "far anims", "material anims", "doors", "sound", "chat+windows", "camera", "streaming", "network", "entities+map", "connection+riders", "status text", "hud", "quickbars", "compass", "xp bar", "menu bar", "clock"];
+    private long[]? _sectionTicks;
+    private long _lap;
+
+    private void Lap(int section)
+    {
+        if (_sectionTicks is null)
+            return;
+        long now = System.Diagnostics.Stopwatch.GetTimestamp();
+        _sectionTicks[section] += now - _lap;
+        _lap = now;
+    }
+
     private void Frame(double delta)
     {
+        _lap = System.Diagnostics.Stopwatch.GetTimestamp();
         UpdateLighting();
+        Lap(0);
         UpdateHud();
+        Lap(18);
         UpdateQuickbars();
+        Lap(19);
         UpdateCompass();
+        Lap(20);
         UpdateXp();
+        Lap(21);
         UpdateMenuBar();
+        Lap(22);
         UpdateClock();
+        Lap(23);
         UpdateStatsPanel();
+        Lap(1);
         UpdateSkyTime();
         UpdateLamps(delta);
+        Lap(2);
         FireLight.Update(GetTree());   // Modern particles' firelights: shown or hidden, flickering
+        Lap(3);
         NifParticles.UpdateTimelines(GetTree());   // particle systems that start, stop or show over their cycle
+        Lap(4);
         NifParticles.UpdateTrails(GetTree());      // emitters moving on their own leave their particles behind
+        Lap(5);
         UpdateSpellFx();
         UpdateTrails((float)delta);
+        Lap(6);
         FarAnims.Update(GetTree(), _body.GlobalPosition, RegionMetresPerUnit);   // moving parts pause beyond their far distance
+        Lap(7);
         MaterialAnims.Update(GetTree());   // fades, colour changes, scrolling textures, blinking parts
+        Lap(8);
         UpdateDoors();
+        Lap(9);
         UpdateSound(delta);
+        Lap(10);
         UpdateChat();
         UpdateMerchantRange();
         UpdateTrainerRange();
         UpdatePetWindow();
         UpdateSiegeWindow();
+        Lap(11);
         _highlight.AlbedoColor = new Color(1f, 0f, 1f, 0.15f + 0.15f * Mathf.Sin((float)_seconds * 4f));
         if (_shotAt >= 0 && _seconds >= _shotAt)
         {
@@ -1315,8 +1348,10 @@ public partial class WorldView : Node3D
             UpdateChaseCamera(delta);
         else
             UpdateDebugCamera(delta);
+        Lap(12);
         _seconds += delta;
         Stream(delta);
+        Lap(13);
         // First what the session passed over while entering the world or moving us (the NPCs announced
         // then), then the connection's own queue.
         if (_draining && _session is not null)
@@ -1326,6 +1361,7 @@ public partial class WorldView : Node3D
         while (_draining && _session?.AwaitingReply != true && _connection is not null && _connection.TryReceive(out ServerPacket packet))
             _bridge.Dispatch(packet);
         _packets = _bridge.PacketCount;
+        Lap(14);
         long interpFrom = CrowdMeasuring ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
         InterpolateEntities(delta);
         if (CrowdMeasuring)
@@ -1336,6 +1372,7 @@ public partial class WorldView : Node3D
         UpdateDeathPanel();
         UpdateBorderLabels();
         UpdateMap();
+        Lap(15);
 
         // Retail gives up after 15 s with nothing from the server ("stopped receiving"); the server answers our 0xA3 pings
         // every 5 s, so silence that long means the link is gone (siege note part 3, question 18).
@@ -1363,6 +1400,7 @@ public partial class WorldView : Node3D
         }
 
         UpdateRiders();   // after everything has moved: riders onto their saddles (WorldView.Riding)
+        Lap(16);
 
         // The status text is for reading, not animation: rebuilt 4 times a second, and not while F12 hides it.
         if (!_dev.PanelsVisible || _seconds < _nextStatus)
@@ -1384,5 +1422,6 @@ public partial class WorldView : Node3D
                   $"{Keys(ControlAction.AutoRun)} auto-run, wheel zoom, left-drag pan   ·   {Keys(ControlAction.AttackMode)} attack   ·   {Keys(ControlAction.TargetEnemy)} enemy, {Keys(ControlAction.TargetFriend)} friend   ·   F9 free-fly, Ctrl+F9 or Num - shot"
                 : "free-fly: WASD move, Q/E down/up, right-drag look, Shift sprint   ·   F9 chase, Ctrl+F9 or Num - screenshot")
             + $"\nF12 panels · Shift+F12 render mode · Alt+F12 view distance · Ctrl+F12 packet log · Shift+F9 travel · Alt+click inspect (Esc clears) · {Keys(ControlAction.Map)} map";
+        Lap(17);
     }
 }

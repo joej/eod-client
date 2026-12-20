@@ -861,10 +861,31 @@ public static class ClientSettings
         cfg.Save(Path);
     }
 
+    // The settings, parsed once and kept: every getter reads them, some every frame (the quickbars' 30 slots read the file
+    // 30 times a frame, 3.3 ms, before this). Callers change the shared copy and save it, so it stays what the file holds;
+    // the file is read again only when its modification time changes (another client on the same machine saved it), which
+    // is looked at twice a second at most. The time has 1-second resolution, so a save by another process in the same
+    // second as our last read is seen only at its next change.
+    private static ConfigFile? _cached;
+    private static ulong _cachedTime;
+
+    private static ulong _checkedAtMs;
+
     private static ConfigFile Load()
     {
-        var cfg = new ConfigFile();
-        cfg.Load(Path);   // missing file = defaults
-        return cfg;
+        // The file's time is looked at no more than twice a second (it's two file-system calls; some settings are read
+        // dozens of times a frame).
+        ulong nowMs = Time.GetTicksMsec();
+        if (_cached is not null && nowMs - _checkedAtMs < 500)
+            return _cached;
+        _checkedAtMs = nowMs;
+        ulong time = Godot.FileAccess.FileExists(Path) ? Godot.FileAccess.GetModifiedTime(Path) : 0;
+        if (_cached is null || time != _cachedTime)
+        {
+            var cfg = new ConfigFile();
+            cfg.Load(Path);   // missing file = defaults
+            (_cached, _cachedTime) = (cfg, time);
+        }
+        return _cached;
     }
 }
