@@ -35,7 +35,19 @@ public partial class WorldView
     private int _clipSwitchesBefore, _gc0, _gc1, _gc2;
 
     private readonly record struct CrowdFrame(double DeltaMs, double InterpMs, double GroundMs, int Physics, int Clips,
-        int Gc0, int Gc1, int Gc2, double RenderCpuMs, bool Retarget, double Draws);
+        int Gc0, int Gc1, int Gc2, double RenderCpuMs, bool Retarget, double Draws,
+        double WorldMs = 0, double GpuMs = 0, int Canvas = 0, int Surface = 0, int Draw = 0, int Mesh = 0);
+
+    // Pipeline compilations so far (Godot's counters run up): canvas, surface cache, while drawing, mesh loading. A
+    // compilation while drawing is a stutter the first time a shader variant is needed.
+    private (int Canvas, int Surface, int Draw, int Mesh) _pipelines;
+    private long _crowdWorldLast;
+
+    private static (int, int, int, int) Pipelines() => (
+        (int)Performance.GetMonitor(Performance.Monitor.PipelineCompilationsCanvas),
+        (int)Performance.GetMonitor(Performance.Monitor.PipelineCompilationsSurface),
+        (int)Performance.GetMonitor(Performance.Monitor.PipelineCompilationsDraw),
+        (int)Performance.GetMonitor(Performance.Monitor.PipelineCompilationsMesh));
 
     private readonly List<CrowdFrame> _crowdFrames = new();
     private long _crowdWorldFrom, _crowdAllocFrom;
@@ -119,16 +131,22 @@ public partial class WorldView
                     (_physicsBytes, _physicsTicks) = (0, 0);
                     _crowdWorldFrom = _worldTicks;
                     (_crowdAllocFrom, _crowdPauseFrom) = (System.GC.GetTotalAllocatedBytes(), System.GC.GetTotalPauseDuration());
+                    _pipelines = Pipelines();
+                    _crowdWorldLast = _worldTicks;
                 }
                 (_crowdFrameInterp, _crowdFrameGround, _crowdFramePhysics) = (0, 0, 0);
                 return;
             }
             int g0 = System.GC.CollectionCount(0), g1 = System.GC.CollectionCount(1), g2 = System.GC.CollectionCount(2);
             double tick = 1000.0 / Stopwatch.Frequency;
+            (int Canvas, int Surface, int Draw, int Mesh) now = Pipelines();
             _crowdFrames.Add(new CrowdFrame(delta * 1000, _crowdFrameInterp * tick, _crowdFrameGround * tick, _crowdFramePhysics,
                 s_clipSwitches - _clipSwitchesBefore, g0 - _gc0, g1 - _gc1, g2 - _gc2,
                 RenderingServer.ViewportGetMeasuredRenderTimeCpu(vp) + RenderingServer.GetFrameSetupTimeCpu(),
-                retarget || _crowdFrameRetarget, Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)));
+                retarget || _crowdFrameRetarget, Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame),
+                (_worldTicks - _crowdWorldLast) * tick, RenderingServer.ViewportGetMeasuredRenderTimeGpu(vp), now.Canvas - _pipelines.Canvas, now.Surface - _pipelines.Surface,
+                now.Draw - _pipelines.Draw, now.Mesh - _pipelines.Mesh));
+            (_pipelines, _crowdWorldLast) = (now, _worldTicks);
             (_gc0, _gc1, _gc2, _clipSwitchesBefore) = (g0, g1, g2, s_clipSwitches);
         }
         else if (_seconds >= _crowdMeasureUntil && _crowdMeasureUntil > 0)
@@ -205,12 +223,17 @@ public partial class WorldView
                 Inv($"ground {g.Average(r => r.Work.GroundMs):0.00} over {g.Average(r => r.Work.Physics):0.0} physics steps, ") +
                 Inv($"clip switches {g.Average(r => r.Work.Clips):0.0}, render cpu {g.Average(r => r.Work.RenderCpuMs):0.00}; ") +
                 Inv($"with gc0 {g.Count(r => r.Work.Gc0 > 0)}, gc1 {g.Count(r => r.Work.Gc1 > 0)}, gc2 {g.Count(r => r.Work.Gc2 > 0)}, ") +
-                Inv($"retarget {g.Count(r => r.Work.Retarget)}"));
+                Inv($"retarget {g.Count(r => r.Work.Retarget)}; ") +
+                Inv($"world {g.Average(r => r.Work.WorldMs):0.00}, gpu {g.Average(r => r.Work.GpuMs):0.00}; pipelines compiled in {g.Count(r => r.Work.Canvas + r.Work.Surface + r.Work.Draw + r.Work.Mesh > 0)}"));
         }
         Group(Inv($"slow (> {slowAbove:0.0} ms)"), rows.Where(r => r.Ms > slowAbove).ToList());
         Group("normal", rows.Where(r => r.Ms <= slowAbove).ToList());
         foreach (var (rowMs, w) in rows.OrderByDescending(r => r.Ms).Take(12))
             Log.Print(Inv($"[bench]   {rowMs:0.0} ms: update {w.InterpMs:0.00}, ground {w.GroundMs:0.00} / {w.Physics} steps, clips {w.Clips}, ") +
-                Inv($"render cpu {w.RenderCpuMs:0.00}, gc {w.Gc0}/{w.Gc1}/{w.Gc2}{(w.Retarget ? ", retarget" : "")}"));
+                Inv($"render cpu {w.RenderCpuMs:0.00}, gc {w.Gc0}/{w.Gc1}/{w.Gc2}{(w.Retarget ? ", retarget" : "")}, ") +
+                Inv($"world {w.WorldMs:0.00}, gpu {w.GpuMs:0.00}, ") +
+                Inv($"pipelines canvas/surface/draw/mesh {w.Canvas}/{w.Surface}/{w.Draw}/{w.Mesh}"));
+        (int c, int sf, int d, int m) = Pipelines();
+        Log.Print(Inv($"[bench] pipelines compiled in all (canvas/surface/draw/mesh): {c}/{sf}/{d}/{m}"));
     }
 }
