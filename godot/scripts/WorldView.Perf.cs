@@ -79,6 +79,15 @@ public partial class WorldView
             ("trees250", () => TreeRangeAll(250), ApplyTreeDistance),
             ("trees400", () => TreeRangeAll(400), ApplyTreeDistance),
             ("trees600", () => TreeRangeAll(600), ApplyTreeDistance),
+            // What makes a tree cost: its cut-outs drawn as plain cuts (no alpha to coverage, which puts them in the
+            // transparent pass and smooths nothing without MSAA), drawn opaque (no cut at all), or unshaded.
+            ("trees_cut", () => TreeMaterials("cut", b => b.Transparency == BaseMaterial3D.TransparencyEnum.AlphaScissor
+                && b.AlphaAntialiasingMode != BaseMaterial3D.AlphaAntiAliasing.Off
+                && (b.AlphaAntialiasingMode = BaseMaterial3D.AlphaAntiAliasing.Off) == BaseMaterial3D.AlphaAntiAliasing.Off), RestoreTreeMaterials),
+            ("trees_opaque", () => TreeMaterials("opaque", b => b.Transparency != BaseMaterial3D.TransparencyEnum.Disabled
+                && (b.Transparency = BaseMaterial3D.TransparencyEnum.Disabled) == BaseMaterial3D.TransparencyEnum.Disabled), RestoreTreeMaterials),
+            ("trees_unshaded", () => TreeMaterials("unshaded", b => (b.ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded) == BaseMaterial3D.ShadingModeEnum.Unshaded),
+                RestoreTreeMaterials),
             ("nowater", () => Show(Parts(z => z.Water), false), () => Show(Parts(z => z.Water), true)),
             ("empty", () => { Show(Parts(z => z.Root), false); _entityRoot.Visible = false; ListDrawn(name); },
                 () => { Show(Parts(z => z.Root), true); _entityRoot.Visible = true; }),
@@ -113,7 +122,7 @@ public partial class WorldView
             if (wanted is not null && !wanted.Contains(variant))
                 continue;
             off();
-            if (variant is "nomsaa" or "msaa2x" or "fxaa")   // the edge-smoothing choices, to compare their look too
+            if (variant is "nomsaa" or "msaa2x" or "fxaa" or "trees_cut")   // choices that change the look: compare it too
             {
                 for (int k = 0; k < 4; k++)
                     await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
@@ -204,6 +213,49 @@ public partial class WorldView
                 foreach (Node c in z.Objects.GetChildren())
                     if (c is Node3D n)
                         n.Visible = show(n);
+    }
+
+    private readonly System.Collections.Generic.List<(MeshInstance3D Mesh, int Surface, Material? Before)> _treeMaterialsBefore = [];
+
+    // Gives every tree surface a changed copy of its material (the classic-lit version when Classic lighting is on);
+    // change returns false to leave a material as it is. Logs how many surfaces and distinct materials changed.
+    private void TreeMaterials(string what, System.Func<BaseMaterial3D, bool> change)
+    {
+        var copies = new System.Collections.Generic.Dictionary<BaseMaterial3D, Material?>();
+        int surfaces = 0, total = 0;
+        foreach (Node tree in GetTree().GetNodesInGroup(TreeGroup))
+            foreach (Node n in tree.FindChildren("*", "MeshInstance3D", true, false))
+            {
+                var mi = (MeshInstance3D)n;
+                if (mi.Mesh is null)
+                    continue;
+                for (int s = 0; s < mi.Mesh.GetSurfaceCount(); s++)
+                {
+                    total++;
+                    if (ClassicLighting.Source(mi.GetActiveMaterial(s)) is not { } src)
+                        continue;
+                    if (!copies.TryGetValue(src, out Material? copy))
+                    {
+                        var b = (BaseMaterial3D)src.Duplicate();
+                        copy = change(b) ? ClassicLighting.Wrap(b) : null;
+                        copies[src] = copy;
+                    }
+                    if (copy is null)
+                        continue;
+                    _treeMaterialsBefore.Add((mi, s, mi.GetSurfaceOverrideMaterial(s)));
+                    mi.SetSurfaceOverrideMaterial(s, copy);
+                    surfaces++;
+                }
+            }
+        Log.Print($"[perf] trees {what}: {surfaces} of {total} surface(s), {copies.Values.Count(c => c is not null)} of {copies.Count} material(s) changed");
+    }
+
+    private void RestoreTreeMaterials()
+    {
+        foreach (var (mi, s, before) in _treeMaterialsBefore)
+            if (GodotObject.IsInstanceValid(mi))
+                mi.SetSurfaceOverrideMaterial(s, before);
+        _treeMaterialsBefore.Clear();
     }
 
     private void TreeRangeAll(float metres)
