@@ -68,6 +68,14 @@ public partial class WorldView
         _crowdMove = args.Contains("--crowd-move");
         DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
         Engine.MaxFps = 0;
+        // --scale3d X: the 3D scene drawn at X of the window's resolution and scaled up (the interface stays sharp), so a large
+        // screen can be measured at a window's GPU load.
+        int sc = System.Array.IndexOf(args, "--scale3d");
+        if (sc >= 0 && sc + 1 < args.Length && float.TryParse(args[sc + 1], System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out float scale3d) && scale3d is > 0.1f and <= 1f)
+            GetViewport().Scaling3DScale = scale3d;
+        Log.Print(Inv($"[bench] screens: ") + string.Join(", ", Enumerable.Range(0, DisplayServer.GetScreenCount()).Select(k =>
+            Inv($"{k} {DisplayServer.ScreenGetSize(k).X}x{DisplayServer.ScreenGetSize(k).Y} {DisplayServer.ScreenGetRefreshRate(k):0} Hz"))));
         // Frame times follow the display on macOS even with vsync off, so the render's own CPU time is measured too.
         RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
 
@@ -204,6 +212,9 @@ public partial class WorldView
         double P(double q) => ms[Mathf.Clamp((int)(q * ms.Length), 0, ms.Length - 1)];
         double avg = ms.Average();
         int loaded = Enumerable.Range(0, _crowdCount).Count(k => _entities.ContainsKey((ushort)(CrowdFirstId + k)));
+        int on = DisplayServer.WindowGetCurrentScreen();
+        Log.Print(Inv($"[bench] window: screen {on} ({DisplayServer.ScreenGetRefreshRate(on):0} Hz), {DisplayServer.WindowGetMode()}, ") +
+            Inv($"{DisplayServer.WindowGetSize().X}x{DisplayServer.WindowGetSize().Y}, 3D at {GetViewport().Scaling3DScale:0.00}"));
         Log.Print(string.Concat(
             Inv($"[bench] npcs {_crowdCount} (present {loaded}) {(_crowdMove ? "walking" : "standing")}: frames {ms.Length}, fps {1000 / avg:0.0}, "),
             Inv($"frame ms avg {avg:0.00} p50 {P(0.5):0.00} p95 {P(0.95):0.00} p99 {P(0.99):0.00} max {ms[^1]:0.00}; "),

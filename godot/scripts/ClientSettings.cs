@@ -703,6 +703,15 @@ public static class ClientSettings
         if (DisplayServer.GetName() == "headless")
             return;
         WindowKind kind = WindowMode;
+        // --window-mode windowed|borderless|fullscreen and --window-screen N (dev, e.g. benchmarks on a given monitor): for
+        // this run only, the saved setting is left alone.
+        string[] args = OS.GetCmdlineUserArgs();
+        int at = System.Array.IndexOf(args, "--window-mode");
+        if (at >= 0 && at + 1 < args.Length && System.Enum.TryParse(args[at + 1], true, out WindowKind forced))
+            (kind, _forcedMode) = (forced, true);
+        at = System.Array.IndexOf(args, "--window-screen");
+        _forcedScreen = at >= 0 && at + 1 < args.Length && int.TryParse(args[at + 1], out int screen) && screen >= 0
+            && screen < DisplayServer.GetScreenCount() ? screen : null;
         TrackWindow = false;   // our own moves below aren't the player's
         try
         {
@@ -711,13 +720,32 @@ public static class ClientSettings
         finally
         {
             // Once the window has settled (a frame later), moves and resizes are the player's.
-            Callable.From(() => TrackWindow = true).CallDeferred();
+            // A window placed by --window-mode/--window-screen is this run's only: never saved as the player's.
+            if (_forcedScreen is null && !_forcedMode)
+                Callable.From(() => TrackWindow = true).CallDeferred();
         }
     }
 
+    private static bool _forcedMode;
+    private static int? _forcedScreen;   // --window-screen: this run only, beats the remembered screen and window place
+
     private static void ApplyMode(WindowKind kind)
     {
-        if (kind != WindowKind.Windowed && RememberedScreen() is int remembered && remembered != DisplayServer.WindowGetCurrentScreen())
+        if (_forcedScreen is int forced)
+        {
+            // Moved while windowed (a full-screen window doesn't change monitors), then put in its mode there.
+            DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
+            DisplayServer.WindowSetCurrentScreen(forced);
+            if (kind == WindowKind.Windowed)
+            {
+                Rect2I usable = DisplayServer.ScreenGetUsableRect(forced);
+                Vector2I now = DisplayServer.WindowGetSize();
+                now = new Vector2I(System.Math.Min(now.X, usable.Size.X), System.Math.Min(now.Y, usable.Size.Y));
+                DisplayServer.WindowSetPosition(usable.Position + (usable.Size - now) / 2);
+                return;
+            }
+        }
+        else if (kind != WindowKind.Windowed && RememberedScreen() is int remembered && remembered != DisplayServer.WindowGetCurrentScreen())
             DisplayServer.WindowSetCurrentScreen(remembered);
         if (kind == WindowKind.Fullscreen)
         {
