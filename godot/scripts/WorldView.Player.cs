@@ -325,31 +325,64 @@ public partial class WorldView
     // steep faces and alpha cut-out surfaces (leaves) to the first floor.
     private float? FloorBelow(Vector3 at)
     {
-        var exclude = new Godot.Collections.Array<Rid>();
-        foreach (Node n in _body.FindChildren("*", "CollisionObject3D", true, false))
-            exclude.Add(((CollisionObject3D)n).GetRid());
+        RayCast3D ray = PlayerProbe();
         Vector3 from = at + new Vector3(0, StepUp, 0), to = at - new Vector3(0, MaxFallSearch, 0);
         for (int tries = 0; tries < 12; tries++)
         {
-            var ray = PhysicsRayQueryParameters3D.Create(from, to);
-            ray.CollisionMask = ~NotSolid;   // NPCs' pick shapes and water aren't floors
-            ray.Exclude = exclude;
-            ray.HitBackFaces = true;
-            Godot.Collections.Dictionary hit = GetWorld3D().DirectSpaceState.IntersectRay(ray);
-            if (hit.Count == 0)
+            if (!Cast(ray, from, to, ~NotSolid, backFaces: true))   // NPCs' pick shapes and water aren't floors
                 return null;
-            Vector3 point = hit["position"].AsVector3();
-            Vector3 normal = hit["normal"].AsVector3();
-            GodotObject collider = hit["collider"].AsGodotObject();
+            Vector3 point = ray.GetCollisionPoint();
+            Vector3 normal = ray.GetCollisionNormal();
+            GodotObject collider = ray.GetCollider();
             bool terrain = collider is CollisionObject3D co && (co.CollisionLayer & TerrainLayer) != 0;
             if (terrain || (Mathf.Abs(normal.Y) >= MinFloorNormal && !Leaves(collider)))
             {
                 _terrainNormal = terrain ? (normal.Y < 0 ? -normal : normal) : null;   // the steep-slope rule's ground
                 return point.Y;
             }
-            exclude.Add(hit["rid"].AsRid());
+            ray.AddExceptionRid(ray.GetColliderRid());
         }
         return null;
+    }
+
+    // The player's probes share one ray node (no query object or result dictionary per ray: they run every physics step,
+    // and that garbage cost a 15-20 ms collection now and then). Each use starts with the player's own colliders excluded.
+    private RayCast3D? _playerProbe;
+
+    private RayCast3D PlayerProbe()
+    {
+        if (_playerProbe is null)
+        {
+            _playerProbe = new RayCast3D
+            {
+                Name = "PlayerProbe", Enabled = false, ExcludeParent = false, CollideWithAreas = false, CollideWithBodies = true,
+                TopLevel = true,
+            };
+            AddChild(_playerProbe);
+        }
+        _playerProbe.ClearExceptions();
+        ExcludeColliders(_playerProbe, _body);
+        return _playerProbe;
+    }
+
+    // Every collision object at or under a node, walked by index (no arrays made).
+    private static void ExcludeColliders(RayCast3D ray, Node node)
+    {
+        if (node is CollisionObject3D co)
+            ray.AddExceptionRid(co.GetRid());
+        for (int i = 0, n = node.GetChildCount(); i < n; i++)
+            ExcludeColliders(ray, node.GetChild(i));
+    }
+
+    // Casts the ray from `from` to `to` (its exceptions kept); whether it hit.
+    private static bool Cast(RayCast3D ray, Vector3 from, Vector3 to, uint mask, bool backFaces)
+    {
+        ray.CollisionMask = mask;
+        ray.HitBackFaces = backFaces;
+        ray.GlobalTransform = new Transform3D(Basis.Identity, from);
+        ray.TargetPosition = to - from;
+        ray.ForceRaycastUpdate();
+        return ray.IsColliding();
     }
 
     // Leaves, which are neither floor nor ceiling (ours): outdoors, a cut-out surface of a tree model (library/trees.txt,
@@ -360,11 +393,16 @@ public partial class WorldView
         !_inDungeon && collider is Node n && n.HasMeta(TreeMeta) && CutOut(collider);
 
     // A model surface drawn with an alpha cut-out: its collider's mesh uses alpha scissor.
-    private static bool CutOut(GodotObject collider) =>
-        collider is Node n && n.GetParent() is MeshInstance3D mi
-        && Enumerable.Range(0, mi.GetSurfaceOverrideMaterialCount()).Any(i =>
-            ClassicLighting.Source(mi.GetActiveMaterial(i))?.Transparency is BaseMaterial3D.TransparencyEnum.AlphaScissor
-                or BaseMaterial3D.TransparencyEnum.Alpha);
+    private static bool CutOut(GodotObject collider)
+    {
+        if (collider is not Node n || n.GetParent() is not MeshInstance3D mi)
+            return false;
+        for (int i = 0, count = mi.GetSurfaceOverrideMaterialCount(); i < count; i++)
+            if (ClassicLighting.Source(mi.GetActiveMaterial(i))?.Transparency is BaseMaterial3D.TransparencyEnum.AlphaScissor
+                or BaseMaterial3D.TransparencyEnum.Alpha)
+                return true;
+        return false;
+    }
 
     // Retail's ceiling check (daoc-re's player-collision note): straight up from 64 units above where the step started,
     // at the new spot; a surface less than 90 units (2.25 m) above the new feet undoes the step. Lower geometry is the wall
@@ -374,28 +412,21 @@ public partial class WorldView
         float from = start.Y + StepUp, to = end.Y + CeilingClearance;
         if (to <= from)
             return false;
-        var exclude = new Godot.Collections.Array<Rid>();
-        foreach (Node n in _body.FindChildren("*", "CollisionObject3D", true, false))
-            exclude.Add(((CollisionObject3D)n).GetRid());
+        RayCast3D ray = PlayerProbe();
         for (int tries = 0; tries < 8; tries++)
         {
-            var ray = PhysicsRayQueryParameters3D.Create(new Vector3(end.X, from, end.Z), new Vector3(end.X, to, end.Z));
-            ray.CollisionMask = ~(NotSolid | TerrainLayer);
-            ray.Exclude = exclude;
-            ray.HitBackFaces = true;
-            Godot.Collections.Dictionary hit = GetWorld3D().DirectSpaceState.IntersectRay(ray);
-            if (hit.Count == 0)
+            if (!Cast(ray, new Vector3(end.X, from, end.Z), new Vector3(end.X, to, end.Z), ~(NotSolid | TerrainLayer), backFaces: true))
                 return false;
-            GodotObject collider = hit["collider"].AsGodotObject();
+            GodotObject collider = ray.GetCollider();
             if (Leaves(collider) || !_inDungeon && collider is Node n && _entityRoot.IsAncestorOf(n))
             {
-                exclude.Add(hit["rid"].AsRid());
+                ray.AddExceptionRid(ray.GetColliderRid());
                 continue;
             }
             if (_seconds - _ceilingLogAt > 2)
             {
                 _ceilingLogAt = _seconds;
-                Log.Print($"[world] ceiling {(hit["position"].AsVector3().Y - end.Y) / RegionMetresPerUnit:0} units above: step refused ({(collider as Node)?.Name})");
+                Log.Print($"[world] ceiling {(ray.GetCollisionPoint().Y - end.Y) / RegionMetresPerUnit:0} units above: step refused ({(collider as Node)?.Name})");
             }
             return true;
         }
@@ -405,10 +436,8 @@ public partial class WorldView
     // The terrain surface above a point (the character got under the ground), or null.
     private float? TerrainAbove(Vector3 at)
     {
-        var ray = PhysicsRayQueryParameters3D.Create(new Vector3(at.X, 400f, at.Z), at);
-        ray.CollisionMask = TerrainLayer;
-        Godot.Collections.Dictionary hit = GetWorld3D().DirectSpaceState.IntersectRay(ray);
-        return hit.Count > 0 ? hit["position"].AsVector3().Y : null;
+        RayCast3D ray = PlayerProbe();
+        return Cast(ray, new Vector3(at.X, 400f, at.Z), at, TerrainLayer, backFaces: false) ? ray.GetCollisionPoint().Y : null;
     }
 
     private float _dropPending;               // --drop: metres to lift the character after spawning
@@ -618,10 +647,7 @@ public partial class WorldView
     private float? WaterSurface(Vector3 at)
     {
         float above = _inDungeon ? 6f : 400f;
-        var ray = PhysicsRayQueryParameters3D.Create(at + new Vector3(0, above, 0), at - new Vector3(0, 30f, 0));
-        ray.CollisionMask = WaterLayer;
-        ray.HitBackFaces = true;
-        Godot.Collections.Dictionary hit = GetWorld3D().DirectSpaceState.IntersectRay(ray);
-        return hit.Count == 0 ? null : hit["position"].AsVector3().Y;
+        RayCast3D ray = PlayerProbe();
+        return Cast(ray, at + new Vector3(0, above, 0), at - new Vector3(0, 30f, 0), WaterLayer, backFaces: true) ? ray.GetCollisionPoint().Y : null;
     }
 }

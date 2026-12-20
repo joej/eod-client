@@ -93,7 +93,7 @@ public partial class WorldView
         return true;
     }
 
-    private const string TreeMeta = "eod_tree";
+    private static readonly StringName TreeMeta = "eod_tree";   // a string name made once: checked by the player's probes every step
     private const int MaxTreesPassed = 16;
     private static System.Collections.Generic.HashSet<string>? _treeModels;
 
