@@ -38,6 +38,7 @@ public partial class WorldView
         int Gc0, int Gc1, int Gc2, double RenderCpuMs, bool Retarget, double Draws);
 
     private readonly List<CrowdFrame> _crowdFrames = new();
+    private long _crowdWorldFrom;
 
     private void StartCrowdBench(string[] args)
     {
@@ -112,6 +113,8 @@ public partial class WorldView
                 {
                     (_gc0, _gc1, _gc2) = (System.GC.CollectionCount(0), System.GC.CollectionCount(1), System.GC.CollectionCount(2));
                     _clipSwitchesBefore = s_clipSwitches;
+                    _sectionTicks = new long[FrameSections.Length];   // the world's frame, part by part (WorldView.Lap)
+                    _crowdWorldFrom = _worldTicks;
                 }
                 (_crowdFrameInterp, _crowdFrameGround, _crowdFramePhysics) = (0, 0, 0);
                 return;
@@ -128,6 +131,14 @@ public partial class WorldView
         {
             _crowdMeasureUntil = -1;
             ReportCrowdBench();
+            if (_sectionTicks is { } sections && _crowdFrames.Count > 0)
+            {
+                double perFrame = 1000.0 / Stopwatch.Frequency / _crowdFrames.Count;
+                Log.Print(Inv($"[bench] world per frame {(_worldTicks - _crowdWorldFrom) * perFrame:0.00} ms: ") + string.Join(", ", sections
+                    .Select((t, k) => (Ms: t * perFrame, Name: FrameSections[k])).Where(x => x.Ms >= 0.05)
+                    .OrderByDescending(x => x.Ms).Select(x => Inv($"{x.Name} {x.Ms:0.00}"))) + " ms (the rest: physics steps)");
+                _sectionTicks = null;
+            }
             CleanQuit.Quit(GetTree());
         }
         (_crowdFrameInterp, _crowdFrameGround, _crowdFramePhysics, _crowdFrameRetarget) = (0, 0, 0, false);

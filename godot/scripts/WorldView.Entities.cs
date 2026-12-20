@@ -1006,13 +1006,28 @@ public partial class WorldView
         }
     }
 
+    // One ray node, moved for each probe: DirectSpaceState.IntersectRay makes a query object and a result dictionary per
+    // call (Godot objects with finalizers), and with a few hundred NPCs walking that was enough garbage for a collection
+    // every second or so, each stalling a frame by ~20 ms (tools crowd benchmark, 2026-12-20). Same hits: bodies only,
+    // no back faces, nothing from inside.
+    private RayCast3D? _groundCaster;
+
     private float? GroundRay(Vector3 from, Vector3 to, uint mask)
     {
-        var ray = PhysicsRayQueryParameters3D.Create(from, to);
-        ray.CollisionMask = mask;
-        ray.HitBackFaces = false;   // not a bridge's underside
-        Godot.Collections.Dictionary hit = GetWorld3D().DirectSpaceState.IntersectRay(ray);
-        return hit.Count > 0 ? hit["position"].AsVector3().Y : null;
+        if (_groundCaster is null)
+        {
+            _groundCaster = new RayCast3D
+            {
+                Name = "GroundCaster", Enabled = false, ExcludeParent = false, HitBackFaces = false,   // not a bridge's underside
+                CollideWithAreas = false, CollideWithBodies = true, TopLevel = true,
+            };
+            AddChild(_groundCaster);
+        }
+        _groundCaster.CollisionMask = mask;
+        _groundCaster.GlobalTransform = new Transform3D(Basis.Identity, from);
+        _groundCaster.TargetPosition = to - from;
+        _groundCaster.ForceRaycastUpdate();
+        return _groundCaster.IsColliding() ? _groundCaster.GetCollisionPoint().Y : null;
     }
 
     // An update's position, set as sent (retail doesn't blend positions); a grounded entity keeps its height until the
