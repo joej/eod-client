@@ -80,12 +80,23 @@ public partial class WorldView
             ("empty_nohud", () => { Empty(true); Hud(false); }, () => { Empty(false); Hud(true); }),
             ("empty_nomsaa", () => { Empty(true); root.Msaa3D = Viewport.Msaa.Disabled; }, () => { Empty(false); root.Msaa3D = msaa; }),
             ("empty_nosky", () => { Empty(true); _environment.BackgroundMode = Godot.Environment.BGMode.Color; }, () => { Empty(false); sky(); }),
+            ("empty_nosun", () => { Empty(true); _sun.Visible = false; }, () => { Empty(false); _sun.Visible = true; }),
+            ("empty_nofog", () => { Empty(true); _environment.FogEnabled = false; }, () => { Empty(false); _environment.FogEnabled = _fogShare > 0; }),
+            ("empty_noshadow", () => { Empty(true); _sun.ShadowEnabled = false; }, () => { Empty(false); _sun.ShadowEnabled = SunShadowsOn; }),
+            ("nosun", () => _sun.Visible = false, () => _sun.Visible = true),
             ("bare", () => { Empty(true); Hud(false); root.Msaa3D = Viewport.Msaa.Disabled; _environment.BackgroundMode = Godot.Environment.BGMode.Color;
                     _environment.FogEnabled = false; _sun.Visible = false; },
                 () => { Empty(false); Hud(true); root.Msaa3D = msaa; sky(); _environment.FogEnabled = _fogShare > 0; _sun.Visible = true; }),
         ];
+        // --perf-variants a,b,c: only those variants.
+        string[] args = OS.GetCmdlineUserArgs();
+        int only = System.Array.IndexOf(args, "--perf-variants");
+        string[]? wanted = only >= 0 && only + 1 < args.Length ? args[only + 1].Split(',') : null;
+        Log.Print($"[perf] {name}: sun visible {_sun.Visible}, shadows {_sun.ShadowEnabled}, fog {_environment.FogEnabled}");
         foreach (var (variant, off, on) in variants)
         {
+            if (wanted is not null && !wanted.Contains(variant))
+                continue;
             off();
             await MeasureOne(name + ":" + variant, dir, listRepeats: false);
             on();
