@@ -437,7 +437,13 @@ public partial class WorldView
         else
         {
             _environment.BackgroundMode = Godot.Environment.BGMode.Sky;
-            _environment.Sky = new Sky { SkyMaterial = mat };
+            // The sky's reflection map is rebuilt every frame (its clouds move with TIME): 1.6 ms at Godot's 256 px. Classic
+            // lighting never reads it (no ambient or specular light; shots at 256 and 32 px match), so it gets the smallest.
+            _environment.Sky = new Sky
+            {
+                SkyMaterial = mat,
+                RadianceSize = ClassicLighting.On ? Sky.RadianceSizeEnum.Size32 : Sky.RadianceSizeEnum.Size256,
+            };
         }
         _sun.ShadowEnabled = SunShadowsOn;
         _environment.AmbientLightSource = Godot.Environment.AmbientSource.Color;

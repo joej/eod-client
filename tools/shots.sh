@@ -30,6 +30,7 @@ read -r _ x y z _ < <(grep -v '^\s*#' "$POSES" | grep -v '^\s*$' | head -1)
 cd "$REPO"
 # "# keeps: FILE" in the poses file replays a keep packet file (`mpk keeps`): keeps the server would send.
 KEEPS=$(sed -n 's/^#[[:space:]]*keeps:[[:space:]]*\([^[:space:]]*\).*/\1/p' "$POSES" | head -1)
-"$GODOT" --path godot -- --offline "$x" "$y" "$z" "$REGION" --zone "$Z/zone.csv" --library "$PRIV/library" \
-    --terrain "$Z/terrain.glb" ${KEEPS:+--keeps "$REPO/$KEEPS"} --shots "$POSES" --shots-out "$OUT" ${SHOTS_ARGS:-} 2>&1 | grep -E '^\[shots\]|^\[keeps\]|^\[perf\]|ERROR' | grep -vE 'leaked at exit|Pages in use|never freed' || true
+# SHOTS_GODOT_ARGS="--debug": engine options (with --perf, --debug adds the GPU time of each render pass).
+"$GODOT" --path godot ${SHOTS_GODOT_ARGS:-} -- --offline "$x" "$y" "$z" "$REGION" --zone "$Z/zone.csv" --library "$PRIV/library" \
+    --terrain "$Z/terrain.glb" ${KEEPS:+--keeps "$REPO/$KEEPS"} --shots "$POSES" --shots-out "$OUT" ${SHOTS_ARGS:-} </dev/null 2>&1 | grep -E '^\[shots\]|^\[keeps\]|^\[perf\]|ERROR' | grep -vE 'leaked at exit|Pages in use|never freed' || true
 echo "shots -> $OUT"

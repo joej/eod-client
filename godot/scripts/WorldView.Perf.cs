@@ -40,7 +40,14 @@ public partial class WorldView
         System.IO.File.WriteAllText(_perfTsv, "pose\tframes\tfps\tavg_ms\tp50_ms\tp95_ms\tp99_ms\tmax_ms\trender_cpu_ms\tgpu_ms\t" +
             "process_peak_ms\tworld_ms\tdraw_calls\tobjects\tprimitives\tvideo_mb\tnodes\tmesh_instances\tdistinct_meshes\trepeated_instances\n");
         System.IO.File.WriteAllText(dir.PathJoin("perf-repeats.tsv"), "pose\tcount\tmesh\n");
-        Log.Print(Inv($"[perf] {s:0.#} s per pose, vsync off"));
+        // Run with Godot's --debug and the visual profiler times each render pass on the GPU (perf-passes.tsv).
+        _perfPasses = EngineDebugger.IsActive() && EngineDebugger.HasProfiler("visual");
+        if (_perfPasses)
+        {
+            EngineDebugger.ProfilerEnable("visual", true);
+            System.IO.File.WriteAllText(dir.PathJoin("perf-passes.tsv"), "pose\tpass\tgpu_ms\n");
+        }
+        Log.Print(Inv($"[perf] {s:0.#} s per pose, vsync off{(_perfPasses ? ", GPU time per pass" : "")}"));
     }
 
     private async System.Threading.Tasks.Task MeasurePose(string name, string dir)
@@ -58,6 +65,15 @@ public partial class WorldView
         }
         Viewport.Msaa msaa = root.Msaa3D;   // the project's setting (4x)
         Node3D?[] Parts(System.Func<ZoneParts, Node3D?> f) => _zones.Values.Select(f).ToArray();
+        void SkyMode(Sky.RadianceSizeEnum? size, Sky.ProcessModeEnum? mode)
+        {
+            if (_environment.Sky is not { } sky)
+                return;
+            if (size is { } z)
+                sky.RadianceSize = z;
+            if (mode is { } m)
+                sky.ProcessMode = m;
+        }
         var flatSaved = new Dictionary<GeometryInstance3D, Material?>();
         var flat = new StandardMaterial3D { AlbedoColor = new Color(0.4f, 0.45f, 0.3f), Roughness = 1f };
         void FlatTerrain(Node3D?[] roots, bool on)
@@ -100,6 +116,12 @@ public partial class WorldView
             ("fsr75", () => Scale3d(0.75f, true), () => ClientSettings.ApplyRenderScale(root)),
             ("fsr67", () => Scale3d(0.67f, true), () => ClientSettings.ApplyRenderScale(root)),
             ("bilinear75", () => Scale3d(0.75f, false), () => ClientSettings.ApplyRenderScale(root)),
+            ("sky64", () => SkyMode(Sky.RadianceSizeEnum.Size64, null), () => SkyMode(Sky.RadianceSizeEnum.Size256, null)),
+            ("sky256", () => SkyMode(Sky.RadianceSizeEnum.Size256, null), () => { }),   // changes nothing: the noise floor
+            ("sky32", () => SkyMode(Sky.RadianceSizeEnum.Size32, null), () => SkyMode(Sky.RadianceSizeEnum.Size256, null)),
+            ("skyincr", () => SkyMode(null, Sky.ProcessModeEnum.Incremental), () => SkyMode(null, Sky.ProcessModeEnum.Automatic)),
+            ("norefl", () => _environment.ReflectedLightSource = Godot.Environment.ReflectionSource.Disabled,
+                () => _environment.ReflectedLightSource = Godot.Environment.ReflectionSource.Bg),
             ("noterrain", () => Show(Parts(z => z.Terrain), false), () => Show(Parts(z => z.Terrain), true)),
             // The ground with a plain material: what its triangles cost, apart from its layered shading.
             ("terrain_flat", () => FlatTerrain(Parts(z => z.Terrain), true), () => FlatTerrain(Parts(z => z.Terrain), false)),
@@ -168,7 +190,7 @@ public partial class WorldView
             if (wanted is not null && !wanted.Contains(variant))
                 continue;
             off();
-            if (variant is "nomsaa" or "msaa2x" or "msaa4x" or "fxaa" or "trees_cut" or "fsr75" or "fsr67" or "bilinear75" or "noglow" or "glowon")   // choices that change the look: compare it too
+            if (variant is "nomsaa" or "msaa2x" or "msaa4x" or "fxaa" or "trees_cut" or "fsr75" or "fsr67" or "bilinear75" or "noglow" or "glowon" or "sky64" or "sky32" or "sky256")   // choices that change the look: compare it too
             {
                 for (int k = 0; k < 4; k++)
                     await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
@@ -179,8 +201,32 @@ public partial class WorldView
         }
     }
 
+    private bool _perfPasses;
+
+    // GPU time between each captured timestamp and the next, added up by the first one's name (the frame the device last
+    // finished; the names are the renderer's own: "Render Opaque Pass", "Tonemap", ...).
+    private static void AddPasses(Dictionary<string, double> passes, ref ulong lastFrame)
+    {
+        RenderingDevice? rd = RenderingServer.GetRenderingDevice();
+        if (rd is null || rd.GetCapturedTimestampsFrame() == lastFrame)
+            return;
+        lastFrame = rd.GetCapturedTimestampsFrame();
+        uint count = rd.GetCapturedTimestampsCount();
+        for (uint k = 0; k + 1 < count; k++)
+        {
+            string pass = rd.GetCapturedTimestampName(k);
+            if (pass.StartsWith("vp_") || pass.StartsWith('<') || pass.StartsWith('>'))
+                continue;   // viewport markers and nesting brackets: their span covers the passes inside
+            passes[pass] = passes.GetValueOrDefault(pass)
+                + (rd.GetCapturedTimestampGpuTime(k + 1) - rd.GetCapturedTimestampGpuTime(k)) / 1e6;   // nanoseconds
+        }
+    }
+
     private async System.Threading.Tasks.Task MeasureOne(string name, string dir, bool listRepeats = true)
     {
+        var passes = new Dictionary<string, double>();
+        ulong passFrame = 0;
+        int passFrames = 0;
         Rid vp = GetViewport().GetViewportRid();
         var ms = new List<double>();
         double cpu = 0, gpu = 0, process = 0, draws = 0, objects = 0, prims = 0;
@@ -207,6 +253,20 @@ public partial class WorldView
             draws += Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame);
             objects += Performance.GetMonitor(Performance.Monitor.RenderTotalObjectsInFrame);
             prims += Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame);
+            if (_perfPasses)
+            {
+                ulong before = passFrame;
+                AddPasses(passes, ref passFrame);
+                if (passFrame != before)
+                    passFrames++;
+            }
+        }
+        if (passFrames > 0)
+        {
+            var top = passes.Select(kv => (Pass: kv.Key, Ms: kv.Value / passFrames)).Where(x => x.Ms >= 0.02)
+                .OrderByDescending(x => x.Ms).ToList();
+            Log.Print($"[perf] {name} gpu by pass: " + string.Join(", ", top.Take(12).Select(x => Inv($"{x.Pass} {x.Ms:0.00}"))) + " ms");
+            System.IO.File.AppendAllLines(dir.PathJoin("perf-passes.tsv"), top.Select(x => Inv($"{name}\t{x.Pass}\t{x.Ms:0.000}")));
         }
         if (ms.Count == 0)
             return;
