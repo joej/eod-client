@@ -66,6 +66,10 @@ public partial class WorldView
             ("halfres", () => root.Scaling3DScale = 0.5f, () => root.Scaling3DScale = 1f),
             ("noterrain", () => Show(Parts(z => z.Terrain), false), () => Show(Parts(z => z.Terrain), true)),
             ("noobjects", () => Show(Parts(z => z.Objects), false), () => Show(Parts(z => z.Objects), true)),
+            ("notrees", () => ShowObjects(n => !IsTreeModel(n)), () => ShowObjects(_ => true)),
+            ("onlytrees", () => ShowObjects(IsTreeModel), () => ShowObjects(_ => true)),
+            ("far150", () => ShowObjects(n => n.GlobalPosition.DistanceTo(_camera.GlobalPosition) <= 150), () => ShowObjects(_ => true)),
+            ("far300", () => ShowObjects(n => n.GlobalPosition.DistanceTo(_camera.GlobalPosition) <= 300), () => ShowObjects(_ => true)),
             ("nowater", () => Show(Parts(z => z.Water), false), () => Show(Parts(z => z.Water), true)),
             ("empty", () => { Show(Parts(z => z.Root), false); _entityRoot.Visible = false; ListDrawn(name); },
                 () => { Show(Parts(z => z.Root), true); _entityRoot.Visible = true; }),
@@ -94,7 +98,7 @@ public partial class WorldView
         string[] args = OS.GetCmdlineUserArgs();
         int only = System.Array.IndexOf(args, "--perf-variants");
         string[]? wanted = only >= 0 && only + 1 < args.Length ? args[only + 1].Split(',') : null;
-        Log.Print($"[perf] {name}: sun visible {_sun.Visible}, shadows {_sun.ShadowEnabled}, fog {_environment.FogEnabled}");
+        Log.Print(Inv($"[perf] {name}: sun visible {_sun.Visible}, shadows {_sun.ShadowEnabled}, fog {_environment.FogEnabled}, far plane {_camera.Far:0} m"));
         foreach (var (variant, off, on) in variants)
         {
             if (wanted is not null && !wanted.Contains(variant))
@@ -177,6 +181,19 @@ public partial class WorldView
             System.IO.File.AppendAllLines(dir.PathJoin("perf-repeats.tsv"),
             repeats.Take(25).Select(kv => $"{name}\t{kv.Value}\t{MeshLabel(kv.Key)}"));
     }
+
+    // The placed objects (zone.csv rows, under each zone's Objects) shown or hidden by a test on the placed model.
+    private void ShowObjects(System.Func<Node3D, bool> show)
+    {
+        foreach (ZoneParts z in _zones.Values)
+            if (z.Objects is not null)
+                foreach (Node c in z.Objects.GetChildren())
+                    if (c is Node3D n)
+                        n.Visible = show(n);
+    }
+
+    private bool IsTreeModel(Node3D placed) => placed.HasMeta("glb")
+        && (_treeModels ?? []).Contains(System.IO.Path.GetFileNameWithoutExtension(placed.GetMeta("glb").AsString()).ToLowerInvariant());
 
     // --list-drawn: ListDrawn with every zone and entity hidden, then shown again.
     private void ListDrawnEmpty(string pose)
