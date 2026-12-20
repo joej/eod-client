@@ -68,14 +68,14 @@ public static class ClientSettings
             DisplayServer.WindowSetVsyncMode(cap == 0 ? DisplayServer.VSyncMode.Enabled : DisplayServer.VSyncMode.Disabled);
     }
 
-    /// <summary>Edge smoothing (anti-aliasing) of the 3D view. MSAA samples every edge several times (4x is what the project
+    /// <summary>Edge smoothing (anti-aliasing) of the 3D view; FXAA by default (owner, 2026-12-20). MSAA samples every edge several times (4x is what the project
     /// shipped with; on a wide view it costs up to 5 ms a frame, tools/perf.sh); FXAA blurs edges after the frame (cheap,
     /// softer textures).</summary>
     public enum SmoothingKind { Off, Fxaa, Msaa2x, Msaa4x }
 
     public static SmoothingKind Smoothing
     {
-        get => System.Enum.TryParse(Load().GetValue("graphics", "smoothing", "").AsString(), out SmoothingKind k) ? k : SmoothingKind.Msaa4x;
+        get => System.Enum.TryParse(Load().GetValue("graphics", "smoothing", "").AsString(), out SmoothingKind k) ? k : SmoothingKind.Fxaa;
         set => Save("smoothing", value.ToString());
     }
 
