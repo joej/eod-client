@@ -23,7 +23,7 @@ public static class MaterialAnims
     public const string Group = "material_anim";
 
     /// <summary>Meta on a model whose tracks all run as scenery (a dungeon room), not only its anim… ones.</summary>
-    public const string AllTracksMeta = "material_all_tracks";
+    public static readonly StringName AllTracksMeta = "material_all_tracks";
 
     private sealed record Track(string Node, string Kind, int Target, float[] Times, float[][] Values, int Cycle, float Start, float Stop,
         bool InAnim, bool RestHidden, int Set = 0)
@@ -85,7 +85,7 @@ public static class MaterialAnims
             if (tracks.Count == 0)
                 return;
             Models.Add([.. tracks]);
-            model.SetMeta("material_anims", Models.Count - 1);
+            model.SetMeta(MetaNames.MaterialAnims, Models.Count - 1);
             foreach (Track t in tracks.Where(t => t.RestHidden))
                 if (model.FindChild(t.Node, true, false) is MeshInstance3D hidden)
                     hidden.Visible = false;   // until its controller shows it (from the first frame on)
@@ -101,11 +101,11 @@ public static class MaterialAnims
     /// on materials of its own.</summary>
     public static void Restart(Node3D model, float rate = 1)
     {
-        if (!model.HasMeta("material_anims"))
+        if (!model.HasMeta(MetaNames.MaterialAnims))
             return;
-        model.SetMeta("anim_born", Time.GetTicksMsec() / 1000.0);
-        model.SetMeta("anim_rate", rate);
-        Track[] tracks = Models[(int)model.GetMeta("material_anims")];
+        model.SetMeta(MetaNames.AnimBorn, Time.GetTicksMsec() / 1000.0);
+        model.SetMeta(MetaNames.AnimRate, rate);
+        Track[] tracks = Models[(int)model.GetMeta(MetaNames.MaterialAnims)];
         foreach (string name in tracks.Select(t => t.Node).Distinct())
             if (model.FindChild(name, true, false) is MeshInstance3D mi && mi.Mesh is { } mesh)
                 for (int s = 0; s < mesh.GetSurfaceCount(); s++)
@@ -121,10 +121,10 @@ public static class MaterialAnims
     /// </summary>
     public static float? PoseBrightest(Node3D model)
     {
-        if (!model.HasMeta("material_anims"))
+        if (!model.HasMeta(MetaNames.MaterialAnims))
             return null;
         Restart(model);
-        Track[] tracks = Models[(int)model.GetMeta("material_anims")];
+        Track[] tracks = Models[(int)model.GetMeta(MetaNames.MaterialAnims)];
         float end = tracks.Max(t => t.Cycle == 1 ? 2 * (t.Stop - t.Start) : t.Stop - t.Start);
         float best = 0, bestScore = float.MinValue;
         for (int i = 0; i <= 64; i++)
@@ -148,16 +148,16 @@ public static class MaterialAnims
         double now = Time.GetTicksMsec() / 1000.0;
         foreach (Node n in tree.GetNodesInGroup(Group))
         {
-            if (n is not Node3D model || !model.HasMeta("material_anims") || !model.IsVisibleInTree())
+            if (n is not Node3D model || !model.HasMeta(MetaNames.MaterialAnims) || !model.IsVisibleInTree())
                 continue;
-            int i = (int)model.GetMeta("material_anims");
+            int i = (int)model.GetMeta(MetaNames.MaterialAnims);
             if (i < 0 || i >= Models.Count)
                 continue;
-            float t = model.HasMeta("anim_born")
-                ? (float)(now - model.GetMeta("anim_born").AsDouble()) * (float)model.GetMeta("anim_rate").AsDouble()
+            float t = model.HasMeta(MetaNames.AnimBorn)
+                ? (float)(now - model.GetMeta(MetaNames.AnimBorn).AsDouble()) * (float)model.GetMeta(MetaNames.AnimRate).AsDouble()
                 : (float)now;
             Track[] tracks = Models[i];
-            bool effect = model.HasMeta("anim_born") || model.HasMeta(AllTracksMeta);
+            bool effect = model.HasMeta(MetaNames.AnimBorn) || model.HasMeta(AllTracksMeta);
             if (!effect && model.GetMeta(FarAnims.FrozenMeta, false).AsBool())
                 continue;   // scenery beyond its far distance (FarAnims): its tracks don't advance
             if (!Meshes.TryGetValue(model, out MeshInstance3D?[]? meshes))

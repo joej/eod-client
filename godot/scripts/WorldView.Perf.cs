@@ -107,6 +107,9 @@ public partial class WorldView
         [
             .. variants,
             ("empty_nohud", () => { Empty(true); Hud(false); }, () => { Empty(false); Hud(true); }),
+            // The whole scene as a player sees it: without the dev panels (F12), and without any interface at all.
+            ("nodev", () => _dev.PanelsVisible = false, () => _dev.PanelsVisible = true),
+            ("nohud", () => Hud(false), () => Hud(true)),
             ("empty_nomsaa", () => { Empty(true); root.Msaa3D = Viewport.Msaa.Disabled; }, () => { Empty(false); root.Msaa3D = msaa; }),
             ("empty_nosky", () => { Empty(true); _environment.BackgroundMode = Godot.Environment.BGMode.Color; }, () => { Empty(false); sky(); }),
             ("empty_nosun", () => { Empty(true); _sun.Visible = false; }, () => { Empty(false); _sun.Visible = true; }),

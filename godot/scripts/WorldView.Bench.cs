@@ -38,7 +38,8 @@ public partial class WorldView
         int Gc0, int Gc1, int Gc2, double RenderCpuMs, bool Retarget, double Draws);
 
     private readonly List<CrowdFrame> _crowdFrames = new();
-    private long _crowdWorldFrom;
+    private long _crowdWorldFrom, _crowdAllocFrom;
+    private System.TimeSpan _crowdPauseFrom;
 
     private void StartCrowdBench(string[] args)
     {
@@ -114,7 +115,10 @@ public partial class WorldView
                     (_gc0, _gc1, _gc2) = (System.GC.CollectionCount(0), System.GC.CollectionCount(1), System.GC.CollectionCount(2));
                     _clipSwitchesBefore = s_clipSwitches;
                     _sectionTicks = new long[FrameSections.Length];   // the world's frame, part by part (WorldView.Lap)
+                    _sectionBytes = new long[FrameSections.Length];
+                    (_physicsBytes, _physicsTicks) = (0, 0);
                     _crowdWorldFrom = _worldTicks;
+                    (_crowdAllocFrom, _crowdPauseFrom) = (System.GC.GetTotalAllocatedBytes(), System.GC.GetTotalPauseDuration());
                 }
                 (_crowdFrameInterp, _crowdFrameGround, _crowdFramePhysics) = (0, 0, 0);
                 return;
@@ -131,6 +135,17 @@ public partial class WorldView
         {
             _crowdMeasureUntil = -1;
             ReportCrowdBench();
+            // The garbage made while measuring and the collector's pauses (what the slow frames with a collection hold).
+            {
+                double secs = _crowdMeasureFromSeconds();
+                long alloc = System.GC.GetTotalAllocatedBytes() - _crowdAllocFrom;
+                double pauseMs = (System.GC.GetTotalPauseDuration() - _crowdPauseFrom).TotalMilliseconds;
+                System.GCMemoryInfo last = System.GC.GetGCMemoryInfo(System.GCKind.Any);
+                Log.Print(Inv($"[bench] garbage {alloc / 1048576.0 / secs:0.0} MB/s over {secs:0} s; collector paused {pauseMs:0} ms in all; ") +
+                    Inv($"last collection gen {last.Generation}, pause {(last.PauseDurations.Length > 0 ? last.PauseDurations[0].TotalMilliseconds : 0):0.0} ms, ") +
+                    Inv($"heap {last.HeapSizeBytes / 1048576.0:0} MB, promoted {last.PromotedBytes / 1048576.0:0.0} MB, finalizable {last.FinalizationPendingCount}; ") +
+                    $"server {System.Runtime.GCSettings.IsServerGC}, latency {System.Runtime.GCSettings.LatencyMode}");
+            }
             if (_sectionTicks is { } sections && _crowdFrames.Count > 0)
             {
                 double perFrame = 1000.0 / Stopwatch.Frequency / _crowdFrames.Count;
@@ -138,11 +153,21 @@ public partial class WorldView
                     .Select((t, k) => (Ms: t * perFrame, Name: FrameSections[k])).Where(x => x.Ms >= 0.05)
                     .OrderByDescending(x => x.Ms).Select(x => Inv($"{x.Name} {x.Ms:0.00}"))) + " ms (the rest: physics steps)");
                 _sectionTicks = null;
+                if (_sectionBytes is { } bytes)
+                {
+                    double perSecond = 1.0 / 1024 / _crowdMeasureFromSeconds();
+                    Log.Print(Inv($"[bench] garbage KB/s by part: physics {_physicsBytes * perSecond:0}, ") + string.Join(", ", bytes
+                        .Select((b, k) => (Kb: b * perSecond, Name: FrameSections[k])).Where(x => x.Kb >= 1)
+                        .OrderByDescending(x => x.Kb).Select(x => Inv($"{x.Name} {x.Kb:0}"))));
+                    _sectionBytes = null;
+                }
             }
             CleanQuit.Quit(GetTree());
         }
         (_crowdFrameInterp, _crowdFrameGround, _crowdFramePhysics, _crowdFrameRetarget) = (0, 0, 0, false);
     }
+
+    private double _crowdMeasureFromSeconds() => 20;   // the measured window (StartCrowdBench: 20 s after settling)
 
     private static string Inv(System.FormattableString f) => System.FormattableString.Invariant(f);
 

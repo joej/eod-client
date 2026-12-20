@@ -495,15 +495,29 @@ public partial class WorldView
     }
 
     // A figure's clip, looping; a no-op for a capsule or a clip the figure lacks.
+    // Clip names as Godot string names, made once: passing a plain string to HasAnimation converts it to a new StringName
+    // (a Godot object with a finalizer) on every call, every frame for every figure, and those were most of the crowd's
+    // garbage (crowd benchmark, 2026-12-20).
+    private static readonly Dictionary<string, StringName> s_clipNames = new();
+
+    private static StringName ClipName(string clip)
+    {
+        if (!s_clipNames.TryGetValue(clip, out StringName? name))
+            s_clipNames[clip] = name = new StringName(clip);
+        return name;
+    }
+
+    private static bool HasClip(AnimationPlayer player, string clip) => player.HasAnimation(ClipName(clip));
+
     private static void PlayClip(Entity e, string clip, float rate = 1f)
     {
-        if (e.Player is null || !e.Player.HasAnimation(clip))
+        if (e.Player is null || !HasClip(e.Player, clip))
             return;
         e.Player.SpeedScale = rate;
         if (e.Clip == clip)
             return;
-        SetLoop(e.Player.GetAnimation(clip), Animation.LoopModeEnum.Linear);
-        e.Player.Play(clip, customBlend: 0.2);
+        SetLoop(e.Player.GetAnimation(ClipName(clip)), Animation.LoopModeEnum.Linear);
+        e.Player.Play(ClipName(clip), customBlend: 0.2);
         e.Clip = clip;
         s_clipSwitches++;   // counted for the crowd benchmark (WorldView.Bench)
     }
@@ -754,8 +768,8 @@ public partial class WorldView
     // converted before the combat clips existed has neither and keeps its idle).
     private static string Idle(AnimationPlayer? player, bool combat, string combatIdle) =>
         !combat || player is null ? "idle"
-        : player.HasAnimation(combatIdle) ? combatIdle
-        : player.HasAnimation("combat_idle") ? "combat_idle" : "idle";
+        : HasClip(player, combatIdle) ? combatIdle
+        : HasClip(player, "combat_idle") ? "combat_idle" : "idle";
 
     // A player's Catacombs figure in full: its look (face, hair), its armour and cloak, then what it holds
     // and wears on its head. The look first, so a helm taken off gives the hair back.
@@ -1178,13 +1192,12 @@ public partial class WorldView
         if (e.ObjectModel != 0)
         {
             // A boat or siege weapon: its move clip while it moves (oars, wheels), else its idle (a one-frame pose).
-            PlayClip(e, e.Moved && player.HasAnimation("move") ? "move" : "idle");
+            PlayClip(e, e.Moved && HasClip(player, "move") ? "move" : "idle");
             return;
         }
-        string Has(params string[] clips) => clips.FirstOrDefault(c => player.HasAnimation(c)) ?? clips[^1];
         if (e.Riding is { } riding)
         {
-            if (player.HasAnimation(riding.Clip))
+            if (HasClip(player, riding.Clip))
                 PlayClip(e, riding.Clip);   // the ride clip whatever it does (WorldView.Riding)
             return;
         }
@@ -1197,13 +1210,13 @@ public partial class WorldView
                 PlayHeld(e, "jump");
                 return;
             case PlayerPosture.Climb:
-                PlayClip(e, Has("ladder", "idle"), e.Moved || e.ZSpeed != 0 ? 1f : 0f);
+                PlayClip(e, First(player, "ladder", "idle"), e.Moved || e.ZSpeed != 0 ? 1f : 0f);
                 return;
             case PlayerPosture.Swim:
                 if (!e.Moved && e.Strafe == 0)
-                    PlayClip(e, Has("swim_idle", "crawl", "idle"));
+                    PlayClip(e, First(player, "swim_idle", "crawl", "idle"));
                 else
-                    PlayClip(e, e.MoveSpeed < 0 ? Has("swim_back", "swim", "crawl", "walk") : Has("swim", "crawl", "walk"));
+                    PlayClip(e, e.MoveSpeed < 0 ? First(player, "swim_back", "swim", "crawl", "walk") : First(player, "swim", "crawl", "walk"));
                 return;
         }
         float units = e.MoveSpeed, runAbove = _speedPercent > 0 ? _speedPercent : 100;
@@ -1213,19 +1226,26 @@ public partial class WorldView
             : e.GroundY is float floor && e.Node.Position.Y - floor > 8 * RegionMetresPerUnit;
         float air = airborne ? 0f : 1f;
         DaocAssets.Figures.Strides? s = e.Strides;
-        float Rate(float speed, float lo, float hi, int stride, float fallback) =>
-            air * Mathf.Clamp(speed, lo, hi) / (e.SizeScale * (stride > 0 ? stride : fallback));
         if (!e.Moved && e.Strafe == 0)
             PlayClip(e, Idle(player, e.InCombat, e.CombatIdle));
         else if (units > runAbove)
-            PlayClip(e, "run", Rate(units, 50, 300, s?.Run ?? 0, 150));
+            PlayClip(e, "run", Rate(e, air, units, 50, 300, s?.Run ?? 0, 150));
         else if (units > 0)
-            PlayClip(e, "walk", Rate(units, 50, 99999, s?.Walk ?? 0, 75));
+            PlayClip(e, "walk", Rate(e, air, units, 50, 99999, s?.Walk ?? 0, 75));
         else if (units < 0)
-            PlayClip(e, Has("back", "walk"), Rate(-units, 50, 99999, s?.Back ?? 0, 75));
+            PlayClip(e, First(player, "back", "walk"), Rate(e, air, -units, 50, 99999, s?.Back ?? 0, 75));
         else
-            PlayClip(e, Has(e.Strafe < 0 ? "strafe_left" : "strafe_right", "walk"), Rate(80, 80, 80, s?.Strafe ?? 0, 75));
+            PlayClip(e, First(player, e.Strafe < 0 ? "strafe_left" : "strafe_right", "walk"), Rate(e, air, 80, 80, 80, s?.Strafe ?? 0, 75));
     }
+
+    // A walk/run/back/strafe clip's rate: the speed clamped, over the figure's stride (its size included).
+    private static float Rate(Entity e, float air, float speed, float lo, float hi, int stride, float fallback) =>
+        air * Mathf.Clamp(speed, lo, hi) / (e.SizeScale * (stride > 0 ? stride : fallback));
+
+    // The first of these clips the figure has, else the last (no array or closure per call: this runs per figure per frame).
+    private static string First(AnimationPlayer p, string a, string b) => HasClip(p, a) ? a : b;
+    private static string First(AnimationPlayer p, string a, string b, string c) => HasClip(p, a) ? a : First(p, b, c);
+    private static string First(AnimationPlayer p, string a, string b, string c, string d) => HasClip(p, a) ? a : First(p, b, c, d);
 
     // models/strides.csv (mpk strides), read once: each model id's figure strides, classic and Catacombs.
     private Dictionary<int, (DaocAssets.Figures.Strides? Classic, DaocAssets.Figures.Strides? Catacombs)>? _strideTable;

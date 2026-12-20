@@ -17,8 +17,8 @@ namespace EodClient;
 public static class FarAnims
 {
     public const string Group = "far_anim";
-    public const string FrozenMeta = "anim_frozen";
-    private const string FarMeta = "anim_far_units", FrozenAtMeta = "anim_frozen_at";
+    public static readonly StringName FrozenMeta = "anim_frozen";
+    private static readonly StringName FarMeta = "anim_far_units", FrozenAtMeta = "anim_frozen_at";
     private const float DefaultFarUnits = 8000;
     private static double _next;
 
@@ -28,7 +28,7 @@ public static class FarAnims
     {
         bool anims = scene.FindChildren("*", "AnimationPlayer", true, false).FirstOrDefault() is AnimationPlayer p
             && p.HasAnimation(DaocAssets.Nif.NifAnimation.Anims);
-        if (!anims && !scene.HasMeta("material_anims"))
+        if (!anims && !scene.HasMeta(MetaNames.MaterialAnims))
             return;
         float far = DefaultFarUnits;
         if (state.Json.TryGetValue("animations", out Variant list) && list.VariantType == Variant.Type.Array)
@@ -51,7 +51,7 @@ public static class FarAnims
         _next = now + 0.25;
         foreach (Node n in tree.GetNodesInGroup(Group))
         {
-            if (n is not Node3D model || model.HasMeta("anim_born"))   // an effect: not paused
+            if (n is not Node3D model || model.HasMeta(MetaNames.AnimBorn))   // an effect: not paused
                 continue;
             float far = model.HasMeta(FarMeta) ? (float)model.GetMeta(FarMeta).AsDouble() : DefaultFarUnits;
             bool frozen = model.GetMeta(FrozenMeta, false).AsBool();

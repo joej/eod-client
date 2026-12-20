@@ -62,8 +62,16 @@ public sealed record ZoneSoundRegion(string Name, bool ZoneWide, float FadeTime,
     public bool IsMusic => SoundType == AmbientMusic;
 
     /// <summary>Whether a zone-local point is in the region (in a shape, outside every xShape).</summary>
-    public bool Contains(float x, float y) =>
-        (ZoneWide || Shapes.Any(s => s.Contains(x, y))) && !Silent.Any(s => s.Contains(x, y));
+    public bool Contains(float x, float y) => (ZoneWide || AnyContains(Shapes, x, y)) && !AnyContains(Silent, x, y);
+
+    // Plain loops: the client asks this for every region every frame, and a lambda over x and y would be garbage each time.
+    private static bool AnyContains(IReadOnlyList<ZoneSoundShape> shapes, float x, float y)
+    {
+        for (int i = 0; i < shapes.Count; i++)
+            if (shapes[i].Contains(x, y))
+                return true;
+        return false;
+    }
 }
 
 /// <summary>

@@ -82,7 +82,7 @@ public static class FireLight
     }
 
     private const float GlowEnergy = 1f;   // ours, a small sconce's glow: 3-5 lit the stone far brighter than the flame suggests (owner)
-    private const string EnergyMeta = "eod_energy";
+    private static readonly StringName EnergyMeta = "eod_energy";
 
     /// <summary>Every firelight in the tree: shown under Modern particles, each flickering from its own phase.</summary>
     public static void Update(SceneTree tree)

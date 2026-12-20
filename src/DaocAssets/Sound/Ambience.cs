@@ -30,6 +30,8 @@ public sealed class Ambience(IReadOnlyList<ZoneSoundRegion> regions, Random? rng
     private readonly Dictionary<(int, int), double> _nextTurn = [];
     private readonly Dictionary<(int, int), float> _bedGain = [];
     private double _time;
+    // Returned by Step and Loops and refilled by the next call (no garbage per frame: the client steps every frame).
+    private readonly List<AmbientShot> _shots = [], _loops = [];
 
     public IReadOnlyList<ZoneSoundRegion> Regions => regions;
 
@@ -42,13 +44,14 @@ public sealed class Ambience(IReadOnlyList<ZoneSoundRegion> regions, Random? rng
     /// <summary>
     /// Advances by <paramref name="dt"/> seconds with the listener at zone-local (x, y), game time hhmm, weather 1 clear /
     /// 2 rain / 3 snow, under water or not, and music playing or not. <paramref name="stillPlaying"/> says whether a
-    /// random line's previous sound still plays. Returns the random lines that play now.
+    /// random line's previous sound still plays. Returns the random lines that play now: a list the next call refills.
     /// </summary>
     public List<AmbientShot> Step(double dt, float x, float y, int hhmm, int weather, bool underwater, bool musicPlaying,
         Func<int, int, bool>? stillPlaying = null)
     {
         _time += dt;
-        var shots = new List<AmbientShot>();
+        List<AmbientShot> shots = _shots;
+        shots.Clear();
         for (int r = 0; r < regions.Count; r++)
         {
             ZoneSoundRegion region = regions[r];
@@ -97,11 +100,17 @@ public sealed class Ambience(IReadOnlyList<ZoneSoundRegion> regions, Random? rng
         return shots;
     }
 
-    /// <summary>The loop lines that sound now, with their level (the line's fade × its volume).</summary>
-    public IEnumerable<AmbientShot> Loops()
+    /// <summary>
+    /// The loop lines that sound now, in region and line order, with their level (the line's fade × its volume): a list
+    /// the next call refills.
+    /// </summary>
+    public IReadOnlyList<AmbientShot> Loops()
     {
-        foreach (((int r, int l), float g) in _bedGain.OrderBy(kv => kv.Key))
-            yield return new AmbientShot(r, l, g * regions[r].Sounds[l].Level);
+        _loops.Clear();
+        foreach (((int r, int l), float g) in _bedGain)
+            _loops.Add(new AmbientShot(r, l, g * regions[r].Sounds[l].Level));
+        _loops.Sort(static (a, b) => a.Region != b.Region ? a.Region.CompareTo(b.Region) : a.Line.CompareTo(b.Line));
+        return _loops;
     }
 
     private static bool Plays(ZoneSoundLine line, int hhmm, int weather, bool underwater) =>

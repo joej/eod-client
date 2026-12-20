@@ -286,14 +286,15 @@ public partial class WorldView
         int hhmm = SkyMillisOfDay() is uint ms ? (int)(ms / 3_600_000 * 100 + ms / 60_000 % 60) : 1200;
         const int clear = 1;
         const bool underwater = false;
-        bool StillPlaying(int r, int l) => _ambientShots.TryGetValue((r, l), out GameAudio.Voice? last) && !last.Finished;
-        foreach (AmbientShot shot in _ambience.Step(delta, x - zone.X, y - zone.Y, hhmm, clear, underwater, MusicHeard(audio), StillPlaying))
+        _stillPlaying ??= StillPlaying;
+        foreach (AmbientShot shot in _ambience.Step(delta, x - zone.X, y - zone.Y, hhmm, clear, underwater, MusicHeard(audio), _stillPlaying))
         {
             ZoneSoundRegion region = _ambience.Regions[shot.Region];
             if (PlayAmbient(audio, region, shot, loop: false) is GameAudio.Voice v)
                 _ambientShots[(shot.Region, shot.Line)] = v;
         }
-        var heard = new HashSet<(int, int)>();
+        HashSet<(int, int)> heard = _heardLoops;
+        heard.Clear();
         foreach (AmbientShot loop in _ambience.Loops())
         {
             heard.Add((loop.Region, loop.Line));
@@ -307,12 +308,24 @@ public partial class WorldView
             }
             v.FadeTo(loop.Volume, 0.1f);
         }
-        foreach (((int, int) key, GameAudio.Voice v) in _ambientLoops.Where(kv => !heard.Contains(kv.Key)).ToList())
+        _silentLoops.Clear();
+        foreach ((int, int) key in _ambientLoops.Keys)
+            if (!heard.Contains(key))
+                _silentLoops.Add(key);
+        foreach ((int, int) key in _silentLoops)
         {
-            v.Stop(0.1f);   // the bed has already faded to nothing
+            _ambientLoops[key].Stop(0.1f);   // the bed has already faded to nothing
             _ambientLoops.Remove(key);
         }
     }
+
+    // Kept between frames so the sound update makes no garbage each frame.
+    private Func<int, int, bool>? _stillPlaying;
+    private readonly HashSet<(int, int)> _heardLoops = new();
+    private readonly List<(int, int)> _silentLoops = new();
+
+    // Whether a random line's last sound still plays.
+    private bool StillPlaying(int region, int line) => _ambientShots.TryGetValue((region, line), out GameAudio.Voice? last) && !last.Finished;
 
     // fade_on_mp3: music from the music channel (not the ambience's own sound_type 2 parts).
     private static bool MusicHeard(GameAudio audio) => audio.MusicPlaying;

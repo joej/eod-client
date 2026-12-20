@@ -41,7 +41,7 @@ public static class NifParticles
     private const float CullDistance = 2048 * 0.025f;   // metres
     private const float SoftDistance = 0.4f;             // metres over which a Modern card fades into what it meets
 
-    private const string FireMeta = "firelight";
+    private static readonly StringName FireMeta = "firelight";
 
     /// <summary>
     /// Gives a world model (a zone's or a keep's object) its firelight, when its particles glow (Modern particles). Not
@@ -381,7 +381,7 @@ public static class NifParticles
         var timing = new Timing(F(s, "emit_start"), F(s, "emit_stop"), F(s, "start"), F(s, "stop"),
             Clamped((int)F(s, "flags")), vis, vs, ve, visOnce, bombs, gravity);
         TimingList.Add(timing);
-        p.SetMeta("timing", TimingList.Count - 1);
+        p.SetMeta(MetaNames.Timing, TimingList.Count - 1);
         if (timing.Varies || timing.Once)
             p.AddToGroup(TimelineGroup, persistent: true);
         if (!timing.Once && !(timing with { Bombs = [] }).Varies)
@@ -392,7 +392,7 @@ public static class NifParticles
     private static readonly System.Collections.Generic.List<Timing> TimingList = new();
 
     private static Timing? TimingOf(GpuParticles3D p) =>
-        p.HasMeta("timing") && (int)p.GetMeta("timing") is int i && i >= 0 && i < TimingList.Count ? TimingList[i] : null;
+        p.HasMeta(MetaNames.Timing) && (int)p.GetMeta(MetaNames.Timing) is int i && i >= 0 && i < TimingList.Count ? TimingList[i] : null;
 
     /// <summary>Starts every particle system under <paramref name="root"/> from its beginning (an effect, which the caller
     /// removes after its Duration): each by its own cycle (a looping system keeps emitting meanwhile, a clamped one plays
@@ -402,8 +402,8 @@ public static class NifParticles
         foreach (Node n in root.FindChildren("*", "GPUParticles3D", true, false))
             if (n is GpuParticles3D p)
             {
-                p.SetMeta("born", Time.GetTicksMsec() / 1000.0);
-                p.SetMeta("rate", rate);
+                p.SetMeta(MetaNames.Born, Time.GetTicksMsec() / 1000.0);
+                p.SetMeta(MetaNames.Rate, rate);
                 p.Preprocess = 0;
                 p.Emitting = false;
                 if (!p.IsInGroup(TimelineGroup))
@@ -412,7 +412,7 @@ public static class NifParticles
     }
 
     public const string TrailGroup = "particle_trail";
-    private const string TrailMoverMeta = "trail_mover", TrailDirectionMeta = "trail_direction", TrailOwnerMeta = "trail_owner";
+    private static readonly StringName TrailMoverMeta = "trail_mover", TrailDirectionMeta = "trail_direction", TrailOwnerMeta = "trail_owner";
 
     /// <summary>
     /// Every system whose emitter moves on its own: its particles stay in its own frame (so the ones already born stay
@@ -463,9 +463,9 @@ public static class NifParticles
         {
             if (n is not GpuParticles3D p || TimingOf(p) is not Timing tm)
                 continue;
-            if (!p.HasMeta("born"))
-                p.SetMeta("born", now);
-            float age = (float)(now - p.GetMeta("born").AsDouble()) * (p.HasMeta("rate") ? (float)p.GetMeta("rate") : 1f);
+            if (!p.HasMeta(MetaNames.Born))
+                p.SetMeta(MetaNames.Born, now);
+            float age = (float)(now - p.GetMeta(MetaNames.Born).AsDouble()) * (p.HasMeta(MetaNames.Rate) ? (float)p.GetMeta(MetaNames.Rate) : 1f);
             bool once = tm.Once;
             float t = once ? tm.Start + age : tm.Start + Mathf.PosMod(age, tm.Cycle);
             bool emit = tm.EmitsAt(t) && (!once || t <= tm.Stop + 0.001f || tm.Stop <= tm.Start);

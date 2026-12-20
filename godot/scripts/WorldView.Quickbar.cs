@@ -428,7 +428,15 @@ public partial class WorldView
                 string entry = Entry(i);
                 _slots[i].Show(entry, _view.EntryPicture(entry));
             }
+            _entriesAt = -1;   // read the page's entries again at the next refresh
         }
+
+        // The page's entries and their skill names, read from the settings 4 times a second rather than every frame (each
+        // read builds the slot's key and settings strings: garbage the collector later stalls on). A change made here
+        // (ShowPage) is read at once; one made by another client within a quarter second.
+        private readonly string[] _entries = new string[BarSlots];
+        private readonly string?[] _skills = new string?[BarSlots];
+        private long _entriesAt = -1;
 
         private void Choose(int slot)
         {
@@ -468,12 +476,21 @@ public partial class WorldView
             bool over = Window.GetGlobalRect().HasPoint(Window.GetViewport().GetMousePosition());
             foreach (Label a in _arrows)
                 a.Modulate = new Color(1, 1, 1, over ? 1f : 0.25f);
+            bool read = _entriesAt < 0 || now - _entriesAt >= 250;
+            if (read)
+                _entriesAt = now;
             for (int i = 0; i < BarSlots; i++)
             {
-                string entry = Entry(i);
-                if (_slots[i].Entry != entry || (_slots[i].Icon is null && entry.Length > 0))
-                    _slots[i].Show(entry, _view.EntryPicture(entry));
-                double wait = entry.StartsWith("skill:") ? _view._bridge.Skills.CooldownLeft(entry[6..], now) : 0;
+                if (read)
+                {
+                    string entry = Entry(i);
+                    if (entry != _entries[i])
+                        (_entries[i], _skills[i]) = (entry, entry.StartsWith("skill:") ? entry[6..] : null);
+                    // A slot without its icon yet looks again (the skill list may have arrived since).
+                    if (_slots[i].Entry != entry || (_slots[i].Icon is null && entry.Length > 0))
+                        _slots[i].Show(entry, _view.EntryPicture(entry));
+                }
+                double wait = _skills[i] is { } skill ? _view._bridge.Skills.CooldownLeft(skill, now) : 0;
                 _slots[i].Cooldown(wait);
             }
         }

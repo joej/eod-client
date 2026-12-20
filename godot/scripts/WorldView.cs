@@ -1196,8 +1196,12 @@ public partial class WorldView : Node3D
     public override void _PhysicsProcess(double delta)
     {
         long from = System.Diagnostics.Stopwatch.GetTimestamp();
+        long bytes = _sectionBytes is null ? 0 : System.GC.GetAllocatedBytesForCurrentThread();
         PhysicsFrame(delta);
-        _worldTicks += System.Diagnostics.Stopwatch.GetTimestamp() - from;
+        long took = System.Diagnostics.Stopwatch.GetTimestamp() - from;
+        _worldTicks += took;
+        if (_sectionBytes is not null)
+            (_physicsBytes, _physicsTicks) = (_physicsBytes + System.GC.GetAllocatedBytesForCurrentThread() - bytes, _physicsTicks + took);
     }
 
     public override void _Process(double delta)
@@ -1282,7 +1286,8 @@ public partial class WorldView : Node3D
     // Per-section CPU time of Frame, summed while the benchmark measures (WorldView.Perf: the world_ms breakdown).
     internal static readonly string[] FrameSections = ["lighting", "stats panel", "sky+lamps", "firelights", "particle timelines", "particle trails", "spell fx+trails", "far anims", "material anims", "doors", "sound", "chat+windows", "camera", "streaming", "network", "entities+map", "connection+riders", "status text", "hud", "quickbars", "compass", "xp bar", "menu bar", "clock"];
     private long[]? _sectionTicks;
-    private long _lap;
+    private long[]? _sectionBytes;   // allocated on this thread, per section (the garbage the collector later stalls on)
+    private long _lap, _lapBytes, _physicsBytes, _physicsTicks;
 
     private void Lap(int section)
     {
@@ -1291,11 +1296,18 @@ public partial class WorldView : Node3D
         long now = System.Diagnostics.Stopwatch.GetTimestamp();
         _sectionTicks[section] += now - _lap;
         _lap = now;
+        if (_sectionBytes is not null)
+        {
+            long bytes = System.GC.GetAllocatedBytesForCurrentThread();
+            _sectionBytes[section] += bytes - _lapBytes;
+            _lapBytes = bytes;
+        }
     }
 
     private void Frame(double delta)
     {
         _lap = System.Diagnostics.Stopwatch.GetTimestamp();
+        _lapBytes = System.GC.GetAllocatedBytesForCurrentThread();
         UpdateLighting();
         Lap(0);
         UpdateHud();
