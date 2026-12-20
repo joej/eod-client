@@ -41,6 +41,75 @@ public static class ClientSettings
         set => Save("tree_distance", value);
     }
 
+    /// <summary>The settings that trade frame time for looks, together (Settings → Graphics). The look's style switches
+    /// (classic or modern lighting, particles, doors, the Manuscript look) aren't part of it: they're a choice of look, not
+    /// of speed. Sun shadows apply only with modern lighting.</summary>
+    public sealed record GraphicsSet(SmoothingKind Smoothing, bool SunShadows, int TreeDistance, int ViewDistance)
+    {
+        public string Encode() => $"{Smoothing},{(SunShadows ? 1 : 0)},{TreeDistance},{ViewDistance}";
+
+        public static GraphicsSet? Decode(string s)
+        {
+            string[] f = s.Split(',');
+            return f.Length == 4 && System.Enum.TryParse(f[0], out SmoothingKind k) && int.TryParse(f[1], out int shadows)
+                && int.TryParse(f[2], out int trees) && int.TryParse(f[3], out int view)
+                && trees >= 0 && trees < TreeDistances.Length && view >= 0 && view < ViewDistances.Length
+                ? new GraphicsSet(k, shadows != 0, trees, view) : null;
+        }
+    }
+
+    /// <summary>The built-in sets (ours). Balanced is the defaults, so a new player starts on it. Measured on the benchmark
+    /// poses (tools/perf.sh, 2026-12-20): MSAA 4x costs 3-9 ms a frame over FXAA, sun shadows 2-3 ms, trees to 250 m
+    /// save up to 2 ms on a wide view.</summary>
+    public static readonly (string Name, GraphicsSet Set)[] GraphicsPresets =
+    [
+        ("Performance", new(SmoothingKind.Off, false, 3, 0)),
+        ("Balanced", new(SmoothingKind.Fxaa, true, 0, 0)),
+        ("Best visual", new(SmoothingKind.Msaa4x, true, 0, 2)),
+    ];
+
+    private const string GraphicsSetsSection = "graphics_sets";
+
+    public static GraphicsSet CurrentGraphics => new(Smoothing, SunShadows, TreeDistance, ViewDistance);
+
+    /// <summary>Sets all four at once (the caller applies smoothing and raises <see cref="Changed"/>).</summary>
+    public static void SetGraphics(GraphicsSet g)
+    {
+        ConfigFile cfg = Load();
+        cfg.SetValue("graphics", "smoothing", g.Smoothing.ToString());
+        cfg.SetValue("graphics", "sun_shadows", g.SunShadows);
+        cfg.SetValue("graphics", "tree_distance", g.TreeDistance);
+        cfg.SetValue("graphics", "view_distance", g.ViewDistance);
+        cfg.Save(Path);
+    }
+
+    /// <summary>The player's own saved sets, by name (Settings → Graphics → Save).</summary>
+    public static List<(string Name, GraphicsSet Set)> SavedGraphics()
+    {
+        ConfigFile cfg = Load();
+        var list = new List<(string, GraphicsSet)>();
+        if (cfg.HasSection(GraphicsSetsSection))
+            foreach (string name in cfg.GetSectionKeys(GraphicsSetsSection))
+                if (GraphicsSet.Decode(cfg.GetValue(GraphicsSetsSection, name).AsString()) is { } g)
+                    list.Add((name, g));
+        return list;
+    }
+
+    public static void SaveGraphicsSet(string name, GraphicsSet g)
+    {
+        ConfigFile cfg = Load();
+        cfg.SetValue(GraphicsSetsSection, name, g.Encode());
+        cfg.Save(Path);
+    }
+
+    public static void DeleteGraphicsSet(string name)
+    {
+        ConfigFile cfg = Load();
+        if (cfg.HasSectionKey(GraphicsSetsSection, name))
+            cfg.EraseSectionKey(GraphicsSetsSection, name);
+        cfg.Save(Path);
+    }
+
     /// <summary>How the world's window is shown: a normal window, a window without a frame, or fullscreen.</summary>
     public enum WindowKind { Windowed, Borderless, Fullscreen }
 

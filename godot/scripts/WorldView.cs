@@ -1103,6 +1103,13 @@ public partial class WorldView : Node3D
         ApplyInterfaceScale();
         UpdateManuscript();
         ApplyTreeDistance();
+        _sun.ShadowEnabled = SunShadowsOn;
+        // Settings → View distance (not while --view holds it for a shot).
+        if (ViewOverride() is null && _viewSetting != ClientSettings.ViewDistance)
+        {
+            _viewSetting = ClientSettings.ViewDistance;
+            ApplyViewDistance(_viewSetting);
+        }
         if (display)
             ClientSettings.ApplyWindowMode();
     }

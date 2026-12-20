@@ -42,6 +42,78 @@ public partial class SettingsDialog : AcceptDialog
         dialog._tabs.CurrentTab = tab;
     }
 
+    private const int SavedIdBase = 100, CustomId = 999;
+    private OptionButton _graphics = null!, _smoothing = null!, _trees = null!, _view = null!;
+    private CheckBox _shadows = null!;
+    private Button _deleteSet = null!;
+
+    private static ClientSettings.GraphicsSet? GraphicsById(int id) =>
+        id < ClientSettings.GraphicsPresets.Length ? ClientSettings.GraphicsPresets[id].Set
+        : id >= SavedIdBase && id < CustomId && id - SavedIdBase < ClientSettings.SavedGraphics().Count ? ClientSettings.SavedGraphics()[id - SavedIdBase].Set
+        : null;
+
+    // The Graphics choice: the presets, then the player's saved sets, then Custom when the current mix is none of them
+    // (a preset wins over a saved set with the same values).
+    private void FillGraphics()
+    {
+        ClientSettings.GraphicsSet now = ClientSettings.CurrentGraphics;
+        List<(string Name, ClientSettings.GraphicsSet Set)> saved = ClientSettings.SavedGraphics();
+        _graphics.Clear();
+        int match = -1;
+        for (int k = 0; k < ClientSettings.GraphicsPresets.Length; k++)
+        {
+            _graphics.AddItem(ClientSettings.GraphicsPresets[k].Name, k);
+            if (match < 0 && ClientSettings.GraphicsPresets[k].Set == now)
+                match = k;
+        }
+        if (saved.Count > 0)
+            _graphics.AddSeparator();
+        for (int k = 0; k < saved.Count; k++)
+        {
+            _graphics.AddItem(saved[k].Name, SavedIdBase + k);
+            if (match < 0 && saved[k].Set == now)
+                match = SavedIdBase + k;
+        }
+        if (match < 0)
+        {
+            _graphics.AddItem("Custom", CustomId);
+            match = CustomId;
+        }
+        _graphics.Select(_graphics.GetItemIndex(match));
+        _deleteSet.Disabled = match < SavedIdBase || match == CustomId;
+    }
+
+    // The four rows show the saved values (after a preset was picked), without raising their own change events.
+    private void SyncGraphicsRows()
+    {
+        _smoothing.Select(_smoothing.GetItemIndex((int)ClientSettings.Smoothing));
+        _shadows.SetPressedNoSignal(ClientSettings.SunShadows);
+        _trees.Select(ClientSettings.TreeDistance);
+        _view.Select(ClientSettings.ViewDistance);
+        FillGraphics();
+    }
+
+    private void AskGraphicsName()
+    {
+        var ask = new ConfirmationDialog { Title = "Save graphics set", OkButtonText = "Save", Exclusive = true };
+        var name = new LineEdit { PlaceholderText = "Name", CustomMinimumSize = new Vector2(240, 0), MaxLength = 32 };
+        ask.AddChild(name);
+        ask.RegisterTextEnter(name);
+        ask.Confirmed += () =>
+        {
+            string n = name.Text.Trim().Replace("=", "").Replace("\"", "");
+            // A preset's name can't be taken; the same name again replaces that saved set.
+            if (n.Length > 0 && n != "Custom" && !System.Array.Exists(ClientSettings.GraphicsPresets, p => p.Name == n))
+                ClientSettings.SaveGraphicsSet(n, ClientSettings.CurrentGraphics);
+            FillGraphics();
+            ask.QueueFree();
+        };
+        ask.Canceled += ask.QueueFree;
+        AddChild(ask);
+        ask.PopupCentered();
+        name.GrabFocus();
+    }
+
     public override void _Ready()
     {
         Title = "Settings";
@@ -116,9 +188,45 @@ public partial class SettingsDialog : AcceptDialog
         };
         grid.AddChild(frames);
 
+        // Graphics: a preset or the player's own saved set sets the four rows under it at once; any other mix is Custom,
+        // which can be saved under a name and picked again later.
+        grid.AddChild(new Label { Text = "Graphics" });
+        var graphicsRow = new HBoxContainer();
+        graphicsRow.AddThemeConstantOverride("separation", 6);
+        _graphics = new OptionButton
+        {
+            CustomMinimumSize = new Vector2(150, 0),
+            TooltipText = "Sets edge smoothing, sun shadows, trees and view distance together. Change any of them and it becomes Custom; Save keeps that mix under a name.",
+        };
+        _graphics.ItemSelected += index =>
+        {
+            int id = _graphics.GetItemId((int)index);
+            if (GraphicsById(id) is not { } set)
+                return;
+            ClientSettings.SetGraphics(set);
+            ClientSettings.ApplySmoothing(GetTree().Root);
+            ClientSettings.NotifyChanged(display: false);
+            SyncGraphicsRows();
+        };
+        var saveSet = new Button { Text = "Save…", FocusMode = Control.FocusModeEnum.None, TooltipText = "Save the current mix under a name." };
+        saveSet.Pressed += AskGraphicsName;
+        _deleteSet = new Button { Text = "Delete", FocusMode = Control.FocusModeEnum.None, TooltipText = "Delete this saved set." };
+        _deleteSet.Pressed += () =>
+        {
+            if (_graphics.GetSelectedId() >= SavedIdBase && _graphics.GetSelectedId() < CustomId)
+            {
+                ClientSettings.DeleteGraphicsSet(_graphics.GetItemText(_graphics.Selected));
+                FillGraphics();
+            }
+        };
+        graphicsRow.AddChild(_graphics);
+        graphicsRow.AddChild(saveSet);
+        graphicsRow.AddChild(_deleteSet);
+        grid.AddChild(graphicsRow);
+
         // Edge smoothing, applied at once.
         grid.AddChild(new Label { Text = "Edge smoothing" });
-        var smoothing = new OptionButton
+        var smoothing = _smoothing = new OptionButton
         {
             CustomMinimumSize = new Vector2(260, 0),
             TooltipText = "MSAA smooths every edge (4x is the sharpest and costs the most); FXAA is cheap but softens textures a little.",
@@ -126,31 +234,64 @@ public partial class SettingsDialog : AcceptDialog
         foreach (var (kind, label) in new[] { (ClientSettings.SmoothingKind.Off, "Off"), (ClientSettings.SmoothingKind.Fxaa, "FXAA"),
                      (ClientSettings.SmoothingKind.Msaa2x, "MSAA 2x"), (ClientSettings.SmoothingKind.Msaa4x, "MSAA 4x") })
             smoothing.AddItem(label, (int)kind);
-        smoothing.Select(smoothing.GetItemIndex((int)ClientSettings.Smoothing));
         smoothing.ItemSelected += index =>
         {
             ClientSettings.Smoothing = (ClientSettings.SmoothingKind)smoothing.GetItemId((int)index);
             ClientSettings.ApplySmoothing(GetTree().Root);   // the game window's, not this dialog's
             ClientSettings.NotifyChanged(display: false);    // cut-out edges follow MSAA
+            FillGraphics();
         };
         grid.AddChild(smoothing);
 
+        // Sun shadows (modern lighting only: the classic light casts none, as retail), applied at once.
+        grid.AddChild(new Label { Text = "Shadows" });
+        _shadows = new CheckBox
+        {
+            Text = "Sun shadows", FocusMode = Control.FocusModeEnum.None,
+            TooltipText = "Shadows cast by the sun (2-3 ms a frame). Only with modern lighting: the classic lighting casts none, as the original client.",
+        };
+        _shadows.Toggled += on =>
+        {
+            ClientSettings.SunShadows = on;
+            ClientSettings.NotifyChanged(display: false);
+            FillGraphics();
+        };
+        grid.AddChild(_shadows);
+
         // How far trees are drawn, applied at once.
         grid.AddChild(new Label { Text = "Trees" });
-        var trees = new OptionButton
+        var trees = _trees = new OptionButton
         {
             CustomMinimumSize = new Vector2(260, 0),
             TooltipText = "How far away trees are drawn. Full draws them to the fog, as the original client does; nearer is faster on wide views.",
         };
         for (int k = 0; k < ClientSettings.TreeDistances.Length; k++)
             trees.AddItem(ClientSettings.TreeDistances[k].Label, k);
-        trees.Select(ClientSettings.TreeDistance);
         trees.ItemSelected += index =>
         {
             ClientSettings.TreeDistance = (int)index;
             ClientSettings.NotifyChanged(display: false);
+            FillGraphics();
         };
         grid.AddChild(trees);
+
+        // View distance: the zone's own (what the original client draws) or further; applied at once (Alt+F12 cycles it too).
+        grid.AddChild(new Label { Text = "View distance" });
+        _view = new OptionButton
+        {
+            CustomMinimumSize = new Vector2(260, 0),
+            TooltipText = "How far the world is drawn before the fog. Classic is each zone's own distance, as the original client; further costs more.",
+        };
+        for (int k = 0; k < ClientSettings.ViewDistances.Length; k++)
+            _view.AddItem(k == 0 ? "Classic (the zone's own)" : ClientSettings.ViewDistances[k].Label.Replace("x", "") + "×", k);
+        _view.ItemSelected += index =>
+        {
+            ClientSettings.ViewDistance = (int)index;
+            ClientSettings.NotifyChanged(display: false);
+            FillGraphics();
+        };
+        grid.AddChild(_view);
+        SyncGraphicsRows();
 
         // Retail's ground option: its layered "Atlantis" terrain (the default) or the classic baked tiles. Zones built
         // after the change use it (the next zone you enter, or a restart for the one you're in).

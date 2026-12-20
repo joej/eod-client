@@ -111,6 +111,23 @@ public partial class CharacterScreen : Control
         int st = Array.IndexOf(args, "--settings");
         if (st >= 0)
             CallDeferred(MethodName.OpenSettings, st + 1 < args.Length && int.TryParse(args[st + 1], out int tab) ? tab : 0);
+        // --settings-shot PATH: with --settings, save the settings window's frame there after 3 s and quit.
+        int ss = Array.IndexOf(args, "--settings-shot");
+        if (ss >= 0 && ss + 1 < args.Length)
+        {
+            string shotPath = args[ss + 1];
+            GetTree().CreateTimer(3).Timeout += () =>
+            {
+                // The dialog renders into its own viewport (embedded or not): that frame.
+                Viewport shown = GetViewport();
+                foreach (Node n in GetTree().Root.GetChildren())
+                    if (n is SettingsDialog d)
+                        shown = d;
+                Error err = shown.GetTexture().GetImage().SavePng(shotPath);
+                Log.Print(err == Error.Ok ? $"[settings] shot -> {shotPath}" : $"[settings] shot failed: {err}");
+                GetTree().CallDeferred(SceneTree.MethodName.Quit, 0);
+            };
+        }
         // --keys-check: every key layout on every keyboard size, checked (KeyBindings.Check), then quit; exit 1 on a problem.
         if (Array.IndexOf(args, "--keys-check") >= 0)
         {
