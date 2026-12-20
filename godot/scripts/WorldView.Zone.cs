@@ -278,8 +278,13 @@ public partial class WorldView
             // trees, campfire logs): no walls and nothing to stand on, as retail makes an object solid only when the
             // column is set (daoc-re RE/69).
             MakeSolid(inst, placement.Collide != 0);
-            if (placement.Collide != 0 && TreeModels(libraryDir).Contains(System.IO.Path.GetFileNameWithoutExtension(glb).ToLowerInvariant()))
-                MarkTree(inst);
+            if (TreeModels(libraryDir).Contains(System.IO.Path.GetFileNameWithoutExtension(glb).ToLowerInvariant()))
+            {
+                if (placement.Collide != 0)
+                    MarkTree(inst);
+                inst.AddToGroup(TreeGroup);
+                SetTreeRange(inst, ClientSettings.TreeDistances[ClientSettings.TreeDistance].Metres);
+            }
             parts.Placed++;
             yield return true;
         }
@@ -535,6 +540,28 @@ public partial class WorldView
         _environment.FogDepthBegin = view * (1f - _fogShare);
         Log.Print($"[world] view distance {ClientSettings.ViewDistances[setting].Label}: {view:0} m" +
             (_fogShare > 0 ? $", fog {_environment.FogDepthBegin:0}-{view:0} m" : ""));
+    }
+
+    private const string TreeGroup = "eod_trees";
+
+    // Tree draw distance (Settings → Trees): each tree's meshes stop drawing beyond it, by Godot's per-instance
+    // visibility range (0 = no limit). The 10 m margin keeps a tree at the edge from flickering in and out.
+    private static void SetTreeRange(Node node, float metres)
+    {
+        if (node is GeometryInstance3D g)
+        {
+            g.VisibilityRangeEnd = metres;
+            g.VisibilityRangeEndMargin = metres > 0 ? 10f : 0f;
+        }
+        foreach (Node c in node.GetChildren())
+            SetTreeRange(c, metres);
+    }
+
+    private void ApplyTreeDistance()
+    {
+        float metres = ClientSettings.TreeDistances[ClientSettings.TreeDistance].Metres;
+        foreach (Node tree in GetTree().GetNodesInGroup(TreeGroup))
+            SetTreeRange(tree, metres);
     }
 
     private static float[] Floats(string s) => s.Split(' ', System.StringSplitOptions.RemoveEmptyEntries)

@@ -75,8 +75,10 @@ public partial class WorldView
                 () => _sun.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits),
             ("shadow120_2split", () => (_sun.DirectionalShadowMaxDistance, _sun.DirectionalShadowMode) = (120, DirectionalLight3D.ShadowMode.Parallel2Splits),
                 () => (_sun.DirectionalShadowMaxDistance, _sun.DirectionalShadowMode) = (250, DirectionalLight3D.ShadowMode.Parallel4Splits)),
-            ("trees250", () => ShowObjects(n => !IsTreeModel(n) || n.GlobalPosition.DistanceTo(_camera.GlobalPosition) <= 250), () => ShowObjects(_ => true)),
-            ("trees400", () => ShowObjects(n => !IsTreeModel(n) || n.GlobalPosition.DistanceTo(_camera.GlobalPosition) <= 400), () => ShowObjects(_ => true)),
+            // The Settings → Trees distances, by the same per-instance visibility range.
+            ("trees250", () => TreeRangeAll(250), ApplyTreeDistance),
+            ("trees400", () => TreeRangeAll(400), ApplyTreeDistance),
+            ("trees600", () => TreeRangeAll(600), ApplyTreeDistance),
             ("nowater", () => Show(Parts(z => z.Water), false), () => Show(Parts(z => z.Water), true)),
             ("empty", () => { Show(Parts(z => z.Root), false); _entityRoot.Visible = false; ListDrawn(name); },
                 () => { Show(Parts(z => z.Root), true); _entityRoot.Visible = true; }),
@@ -202,6 +204,12 @@ public partial class WorldView
                 foreach (Node c in z.Objects.GetChildren())
                     if (c is Node3D n)
                         n.Visible = show(n);
+    }
+
+    private void TreeRangeAll(float metres)
+    {
+        foreach (Node tree in GetTree().GetNodesInGroup(TreeGroup))
+            SetTreeRange(tree, metres);
     }
 
     private bool IsTreeModel(Node3D placed) => placed.HasMeta("glb")

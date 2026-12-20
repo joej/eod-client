@@ -29,6 +29,18 @@ public static class ClientSettings
         }
     }
 
+    /// <summary>How far away trees are drawn, in metres; 0 = as far as everything else (to the fog, retail's).
+    /// Trees are the world's biggest drawing cost: at 250 m a wide view takes about a fifth less GPU time
+    /// (tools/perf.sh, 2026-12-20). The shorter ones are ours.</summary>
+    public static readonly (string Label, float Metres)[] TreeDistances =
+        [("Full (to the fog)", 0f), ("600 m", 600f), ("400 m", 400f), ("250 m", 250f)];
+
+    public static int TreeDistance
+    {
+        get => System.Math.Clamp(Load().GetValue("graphics", "tree_distance", 0).AsInt32(), 0, TreeDistances.Length - 1);
+        set => Save("tree_distance", value);
+    }
+
     /// <summary>How the world's window is shown: a normal window, a window without a frame, or fullscreen.</summary>
     public enum WindowKind { Windowed, Borderless, Fullscreen }
 

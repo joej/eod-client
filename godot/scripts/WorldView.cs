@@ -1102,6 +1102,7 @@ public partial class WorldView : Node3D
         RestyleNames();
         ApplyInterfaceScale();
         UpdateManuscript();
+        ApplyTreeDistance();
         if (display)
             ClientSettings.ApplyWindowMode();
     }

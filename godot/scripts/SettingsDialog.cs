@@ -134,6 +134,23 @@ public partial class SettingsDialog : AcceptDialog
         };
         grid.AddChild(smoothing);
 
+        // How far trees are drawn, applied at once.
+        grid.AddChild(new Label { Text = "Trees" });
+        var trees = new OptionButton
+        {
+            CustomMinimumSize = new Vector2(260, 0),
+            TooltipText = "How far away trees are drawn. Full draws them to the fog, as the original client does; nearer is faster on wide views.",
+        };
+        for (int k = 0; k < ClientSettings.TreeDistances.Length; k++)
+            trees.AddItem(ClientSettings.TreeDistances[k].Label, k);
+        trees.Select(ClientSettings.TreeDistance);
+        trees.ItemSelected += index =>
+        {
+            ClientSettings.TreeDistance = (int)index;
+            ClientSettings.NotifyChanged(display: false);
+        };
+        grid.AddChild(trees);
+
         // Retail's ground option: its layered "Atlantis" terrain (the default) or the classic baked tiles. Zones built
         // after the change use it (the next zone you enter, or a restart for the one you're in).
         grid.AddChild(new Label { Text = "Terrain" });
