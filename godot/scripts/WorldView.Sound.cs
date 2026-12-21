@@ -340,8 +340,8 @@ public partial class WorldView
         return audio.Play(region.Sounds[shot.Line].Sound, volume: volume, loop: loop, ignoreOffset: loop, bus: bus);
     }
 
-    // The zone's sounds.dat: from the chosen sound set (library/sounds/classic or current, ZoneSoundSets), keeping only
-    // the lines that play, else the install's own as retail plays them (lines that resolve to nothing stay silent slots).
+    // The zone's sounds.dat: from the chosen sound set (library/sounds/classic or current, ZoneSoundSets), else the
+    // install's own; either way lines that resolve to nothing stay silent slots, as retail keeps them.
     private void LoadAmbience(ushort zone)
     {
         StopAmbience();
@@ -355,8 +355,8 @@ public partial class WorldView
         if (System.IO.File.Exists(fromSet) && Audio is GameAudio audio)
         {
             bool classicFirst = set == ZoneSoundSets.Classic;
-            IReadOnlyList<ZoneSoundRegion> regions = ZoneSoundSets.Playable(
-                ZoneSounds.Parse(System.IO.File.ReadAllText(fromSet, System.Text.Encoding.Latin1)), audio.Planner, audio.Classic, classicFirst);
+            // Every line, those that resolve to nothing too: silent slots that still take their turns, as retail's.
+            IReadOnlyList<ZoneSoundRegion> regions = ZoneSounds.Parse(System.IO.File.ReadAllText(fromSet, System.Text.Encoding.Latin1));
             _ambientSounds = [];
             for (int r = 0; r < regions.Count; r++)
                 for (int l = 0; l < regions[r].Sounds.Count; l++)

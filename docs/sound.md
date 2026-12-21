@@ -247,7 +247,7 @@ as retail does.
   second.
 - A name: the tables, then a small alias list of the install's near misses of real groups (`ZoneSoundSets.Aliases`;
   ours).
-- A line that still resolves to nothing is left out, so it doesn't hold back its region's random sounds. Today only 506
-  (an insect loop the 2004 table itself marks removed). A zone whose classic file plays nothing takes its current one.
-- `soundcheck.md` reports each set: lines that play, those left out, and that every classic file decodes.
+- A line that still resolves to nothing stays a silent slot, as the client keeps it: it takes its turns and holds back
+  its region's random sounds. Today only 506 (an insect loop the 2004 table itself marks removed). A zone whose classic file plays nothing takes its current one.
+- `soundcheck.md` reports each set: lines that play, the silent ones, and that every classic file decodes.
 

@@ -9,8 +9,8 @@
 //   - Current: retail 1.130's sounds.dat, rewritten for today's cc_ tables.
 // In both sets a number the set's own table lacks is looked up in the other (retail's files still use some classic
 // numbers), and a name that resolves to nothing tries Aliases: the install's near misses of real groups. A line that
-// still resolves to nothing is left out (ours: retail keeps it as a silent slot that still takes its turns; the sets are
-// meant to play). Left out today: numbers Mythic's own early table marks removed (506, 509) or never had (241-244). A classic sound plays as the classic client's table says: its file at rate 1,
+// still resolves to nothing stays a silent slot, as retail keeps it: it takes its turns and resets its region's random
+// spacing, playing nothing (daoc-re's sound answers §8). Left out today: numbers Mythic's own early table marks removed (506, 509) or never had (241-244). A classic sound plays as the classic client's table says: its file at rate 1,
 // full volume, centred, no offset, heard fully to its first distance and fading to its second.
 
 using System.Globalization;
