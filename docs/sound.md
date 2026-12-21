@@ -52,7 +52,7 @@ in that order. The OpenDAoC install has only `CC_`.
 | Spell | the spell id in 0x72 and the client effect id in 0x1B → `spells.csv` column 14 "Sound Set" → `cc_spells` row (shields: set 9, "Cleric Shields") |
 | Event | the player's realm (1 Albion, 2 Midgard, 3 Hibernia); level-up takes its row from the packet |
 | Door | 0x99 byte 5, the door's flag (OpenDAoC sends 1, door1, for doors without a flag) |
-| Music | 0xEF type 2's value byte |
+| Music | the region's or area's entry music (0xEF type 2 only asks for a refresh; its value is ignored) |
 
 ## Triggers
 
@@ -77,7 +77,7 @@ in that order. The OpenDAoC install has only `CC_`.
 - Column 1 "shape" plays 1000 ms later, if the effect has a second animation and the cast is longer
   than 1500 ms.
 - Column 2 "cast" plays 500 ms before the cast ends, if the effect has a third animation and the cast
-  is longer than 500 ms.
+  is longer than 500 ms, except for a spell with Remove letters (it plays "cast" on 0x1B instead, below).
 
 **0x1B SpellEffectAnimation:**
 - An effect with a bolt plays column 2 "cast" at the caster.
@@ -92,7 +92,7 @@ in that order. The OpenDAoC install has only `CC_`.
 
 | Packet | Sound |
 |---|---|
-| 0xEF RegionSound (u16 player id, u8 type, u8 value) | type 1: events column 0 "Raise Level", row = value (the realm); type 2: `cc_music` row = value, the music for the region or area the player has entered (the server sends it on entry) |
+| 0xEF RegionSound (u16 player id, u8 type, u8 value) | type 1: events column 0 "Raise Level", row = value (the realm); type 2: the value is ignored; the client refreshes the music for the region or area the player is in (the server sends it on entry) |
 | 0x91 CharacterPointsUpdate | events column 4 "Get Experience" |
 | 0xC6 friend online/offline | events columns 5 and 6 (both empty in the shipped file) |
 | 0xAE PlayerDeath, 0xA2 RemoveObject (type 0) | creatures column 4 "death vocal"; for your own death 2D, and combat music stops |
@@ -101,7 +101,7 @@ in that order. The OpenDAoC install has only `CC_`.
 | 0xC9 SoundEffect (id, zone, x, y, z, radius) | a `cc_sounds` id: 3D at the zone-local position when radius ≠ 0 (the value is otherwise unused), 2D when 0 |
 | 0xD3 PlaySound (u16 type, u16 id) | type 1, crafting: id 1 → sound 924 (fumble), 2 → 923 (failure), 3 → 926 (success), 4 → 925 (masterpiece); type 2: a `cc_sounds` id, 2D; type 3: 3D with zone and position (field order unknown) |
 | 0x5A (OpenDAoC never sends it) | a u16 `cc_sounds` id, 2D, not restarted while it is still playing |
-| Emotes | the emote's animation sound (animsound) |
+| Emotes | the `spells.csv` overlay's sound set (column 2); a horse emote its animation sound (animsound) |
 
 **animsound:**
 - When a figure starts an animation, its (anim set, anim number) gives a sound id 1–25. The sound is
@@ -199,10 +199,12 @@ End Time, Weather, Environment Type`):
 
 `make sounds` (`mpk sounds`) copies `sounds/`, `Tutorial/sounds`, `frontiers/sounds`, every zone's `sounds.dat` and
 `zones.dat` into `library/sounds`, then checks them (`soundcheck.md` there). The client decodes the wavs itself
-(`DaocAssets.Sound.WavFile`: PCM and the 593 IMA ADPCM files) and plays the mp3s as they are. `DaocAssets.Sound` reads
+(`DaocAssets.Sound.WavFile`: PCM, IMA ADPCM and MS ADPCM) and plays the mp3s as they are. `DaocAssets.Sound` reads
 the tables (`SoundTables`), resolves a name to the files it plays (`SoundPlanner`), reads `sounds.dat` (`ZoneSounds`)
 and runs a zone's ambience (`Ambience`); `godot/scripts/GameAudio.cs` plays them and `WorldView.Sound.cs` connects the
-packets. What is built and what is ours is in open question W52.
+packets. What is built and what is ours is in open question W52. Built since: spell sounds (`WorldView.SpellSounds`),
+emote and horse-emote sounds. Not played yet: 0x91 Get Experience, 0xC6 friend events, mounting and dismounting
+(0x4E), 0x5A, and the interface clicks (`GameAudio.Click` has no caller yet).
 
 How retail's client does it (daoc-re, 2026-11-21, from its code and data; nothing heard yet), and where we follow:
 - **Footsteps:** only your own figure (and your mount) makes them, in 2D, from the clip: one as the walk or run clip

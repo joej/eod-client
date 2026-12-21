@@ -59,10 +59,10 @@ shows it, even if not yet the retail window), **—** (nothing yet).
 |---|---|---|---|---|
 | `summary`, `new_summary_window` | Your health, power, endurance; the target's name and health; level, realm rank, XP bar | 0xAD vitals; 0x91 XP/points; 0x16 player info; target from our own selection | Both built, our style. Default since 2026-11-10: the classic `summary` (128 × 100, from summary.xml): name, Hit/End/Pow labels and bars (word labels as in retail screenshots, where the stock skin draws percentages), Exp bubbles and fine bar, target name and health. Settings → Game → Summary: New = new_summary_window (2026-11-09): name, level, RR, your three bars (power always drawn, empty for a class without power, as retail's; 2026-11-10), target name and health | M9 |
 | `float_target_window` | The target's name and health; assist, face, follow, stick, attack, invite | The target's health % rides in 0xA1/0xA9 updates; 0xF6 ChangeTarget | Window built 2026-11-09 (float_target_window layout): name in con colour, health, FACE/FOLLOW/STICK (client-side), INVITE/ASSIST (server commands), ATTACK | M9 |
-| Quickbars (built-in) | Spells, styles, abilities, items and macros on keys 1–0, several bars | 0x16 skills (sub 1) and spell lines (sub 2) to fill them; 0xD6 cooldowns; using one sends C→S use-skill/spell | Two bars of ten pages built 2026-11-09 (retail's default.ini places and size): icons from the install's sheets through gamedata's icons.csv, spells.csv and styles.csv, with border frames; keys 1–0 for bar 1; cooldown veil; right-click to choose, drag to swap; saved per character. Bar 3 at retail's left-edge place, and slots take a skill or spell dragged from another window (for the spell and style windows), 2026-11-09. Style marks (wgsm_0, daoc-re RE/68) and retail's number keys (1–0, Alt+ bar 2, Ctrl+ bar 3, Shift+ page) 2026-11-09. Bar 3 hidden by default as in retail's default.ini, `/quickbar <bar> on|off` (1|0 too) shows or hides one per character, page arrows faint until the mouse is over the bar, 2026-11-10. Not yet: /qbind and /qbar, the spell-mark column (wglg_100), importing retail's saved bars (its ini [Quickbar] Hotkey_N lines; ids only match if the server sends the same lists) | M9/M10 |
+| Quickbars (built-in) | Spells, styles, abilities, items and macros on keys 1–0, several bars | 0x16 skills (sub 1) and spell lines (sub 2) to fill them; 0xD6 cooldowns; using one sends C→S use-skill/spell | Two bars of ten pages built 2026-11-09 (retail's default.ini places and size): icons from the install's sheets through gamedata's icons.csv, spells.csv and styles.csv, with border frames; keys 1–0 for bar 1; cooldown veil; right-click to choose, drag to swap; saved per character. Bar 3 at retail's left-edge place, and slots take a skill or spell dragged from another window (for the spell and style windows), 2026-11-09. Style marks (wgsm_0, daoc-re RE/68) and retail's number keys (1–0, Alt+ bar 2, Ctrl+ bar 3, Shift+ page) 2026-11-09. Bar 3 hidden by default as in retail's default.ini, `/quickbar <bar> on|off` (1|0 too) shows or hides one per character, page arrows faint until the mouse is over the bar, 2026-11-10. /qbind and /qbar built 2026-12-01. Not yet: the spell-mark column (wglg_100), importing retail's saved bars (its ini [Quickbar] Hotkey_N lines; ids only match if the server sends the same lists) | M9/M10 |
 | `chat_window` (+ `context_window`, `chatrename`, `chat_config_window`, `channel_window`) | Several chat windows (tabs), each with its own filter of message types and default channel, font size and **window/font transparency** | 0xAF messages (type byte) | Built 2026-11-13 as retail's (`WorldView.ChatWindow`, rules in `ChatRules`): one window, 312 × 195 at retail's place, dragged by its top edge; Main (58% opaque) and Combat (38%) tabs with retail's filters and 26-colour palette; lines drawn for 90 s at the bottom, the wheel scrolls back through everything (2500 lines); the sticky channel (`/g `, `/gu `, … followed by a space), `%t`, repeats within 250 ms dropped; 0xC8–0xCB in the middle of the screen. No chat options window (filters and colours fixed at retail's defaults), no per-character save, no second window | M9 |
 | `compass` | Heading, on a bar | None (our own heading) | Built 2026-11-10: the stock skin's compass.bmp strip (512 × 32 for 360°, 90° shown, daoc-re RE/74) above quickbar 1 at retail's default.ini place; Settings → Game → Compass (retail starts it hidden) | M9 |
-| `menu_bar_window` | Buttons for the main windows; money; XP bar; frame rate and lag meters | 0xFA money; 0x91 XP; 0xA3/0x29 ping round trip | Built 2026-11-10 (skin positions, our style), shown by default along the bottom: Exp bubbles + fine bar, P/G/S/C, page buttons (MAP, MENU and the six stats-panel pages work; JOURNAL and WARMAP dimmed until built), the three meters (frame rate, lag from our ping's round trip, performance = traffic arriving; retail's thresholds) once a second. MENU opens the main menu (IN-GAME OPTIONS, CONFIGURE KEYBOARD, QUIT; HELP and INTERFACE ELEMENTS dimmed) | M9 |
+| `menu_bar_window` | Buttons for the main windows; money; XP bar; frame rate and lag meters | 0xFA money; 0x91 XP; 0xA3/0x29 ping round trip | Built 2026-11-10 (skin positions, our style), shown by default along the bottom: Exp bubbles + fine bar, P/G/S/C, page buttons (MAP, MENU and the six stats-panel pages work; WARMAP and HELP dimmed until built; JOURNAL works since 2026-11-30), the three meters (frame rate, lag from our ping's round trip, performance = traffic arriving; retail's thresholds) once a second. MENU opens the main menu (IN-GAME OPTIONS, CONFIGURE KEYBOARD, QUIT; HELP and INTERFACE ELEMENTS dimmed) | M9 |
 | `performance_window` | Frame rate, lag, performance meters (retail's "packet monitor") | Ping timing (0x29) | Dev overlay shows FPS and pings | M9 |
 | `timer_window` | A countdown (release timer, others) | 0xF3 | Decoded; release timer shown in the death panel | M9 |
 | `clock_window` | Game time of day | 0x7E Time (u32 BE ms since midnight, u32 BE day increment; at entry and every 15 min) | Built 2026-11-10: "h:mm AM/PM" (retail's format: "0:05 AM" after midnight), advanced locally (daytime at the increment, night 1.25× faster, as OpenDAoC measured 1.127); shown by default, Settings → Game → Clock or its ✕. The sky doesn't follow it yet | M9 |
@@ -76,7 +76,7 @@ shows it, even if not yet the retail window), **—** (nothing yet).
 | `options_window` | Game options | None (client settings) | Settings dialog; row by row in "Game Options: retail's rows vs ours" below | M9 |
 | `key_config` | Key bindings (FPS / MMO / RPG presets) | None | Key bindings panel | M9 |
 | `interface_elements_window` | Switches every optional window on or off | None | Built 2026-11-13 (`WorldView.Elements`, our style): retail's 350 × 475 switchboard, its five groups and buttons; lit when on; the windows not built yet greyed. Main menu → INTERFACE ELEMENTS | M9 ✓ |
-| `command_window` | Buttons for /afk, /bind, /face, /follow, /pray, /release, /sprint, /stick, sit, attack… | Commands go out as 0xAF `&…` | Built 2026-11-13: 135 × 216, retail's two columns; each button sends the typed command or does the client's own (follow, stick, face, clock, compass, map, quit, keyboard); KEEPS, FRIENDS, HELP, JOURNAL greyed. Hidden until Interface Elements → Command | M9 ✓ |
+| `command_window` | Buttons for /afk, /bind, /face, /follow, /pray, /release, /sprint, /stick, sit, attack… | Commands go out as 0xAF `&…` | Built 2026-11-13: 135 × 216, retail's two columns; each button sends the typed command or does the client's own (follow, stick, face, clock, compass, map, quit, keyboard); KEEPS and HELP greyed (FRIENDS and JOURNAL work since 2026-11-30). Hidden until Interface Elements → Command | M9 ✓ |
 | `help_window` | Help text | 0xF7 HelpWindow | — OpenDAoC sends 0xF7 only for the starter help and a house's rent reminder; the text is the install's own help topics (index, then the topic's file), not traced | later |
 
 ### Talking to the world (M9)
@@ -109,7 +109,7 @@ shows it, even if not yet the retail window), **—** (nothing yet).
 | Window | Shows / does | Server data | Ours | Milestone |
 |---|---|---|---|---|
 | `merchant_window` | A merchant's pages of items; buy/sell | 0x17 MerchantWindow; 0xFA money | ✅ built 2026-11-24 (WorldView.Merchant; retail's rules from daoc-re) | M13 |
-| Trade window (built-in?) | Player-to-player trade | 0xEA TradeWindow | — | later |
+| Trade window (built-in?) | Player-to-player trade | 0xEA TradeWindow | ✅ built 2026-11-30 (WorldView.Trade; retail's 0xEA/0xEB rules) | M13 |
 | `vault_window` | Bank vault | 0x02 (vault) | — | later |
 | `minicraft_window` | Craft, repair, salvage progress | 0x16 crafting; timer | — | later |
 | `bazaar_query` | Market search (housing consignment) | 0x1F MarketExplorer | — | later |
@@ -129,20 +129,20 @@ shows it, even if not yet the retail window), **—** (nothing yet).
 
 | Window | Shows / does | Server data | Ours | Milestone |
 |---|---|---|---|---|
-| `quest_window`, `new_quest_journal_window` | Quest journal | 0x83 QuestEntry | — (NPC quest glyphs 0x4C shown) | later |
-| `new_quest_window`, `new_quest_finish_window` | Offer and reward dialogs | Quest offer/reward packets (to identify in OpenDAoC) | — | later |
+| `quest_window`, `new_quest_journal_window` | Quest journal | 0x83 QuestEntry | ✅ built 2026-11-30 (WorldView.Quests; Interface Elements → Quest Journal) | M13 |
+| `new_quest_window`, `new_quest_finish_window` | Offer and reward dialogs | 0x81 dialog (offer, code 0x22) and 0x82 answer; 0x40 reward choice | ✅ built 2026-11-30/12-03 (offer and reward dialogs) | M13 |
 | `training_window` (`train` is legacy, never opened in 1.130), `daoc_subclass_window` | Train specialisations and realm abilities | 0x7B TrainerWindow; 0x91 points; C→S 0x53, 0x7B | ✅ `training_window` built 2026-11-24 (WorldView.Trainer) | M13 |
 
 ### Pets, mounts, realm war (later)
 
 | Window | Shows / does | Server data | Ours | Milestone |
 |---|---|---|---|---|
-| `minipet_window` | Pet health, stance, commands | 0x88 PetWindow | — | later |
-| `mount_window` | Horse, saddlebags | 0x4E, 0xC8, 0x02 (horse bags) | — | later |
+| `minipet_window` | Pet health, stance, commands | 0x88 PetWindow | ✅ built 2026-12-01 (WorldView.Pet: health, stance, commands 0x8A) | M13 |
+| `mount_window` | Horse, saddlebags | 0x4E, 0xC8, 0x02 (horse bags) | — (riding itself is built: WorldView.Riding, 0x4E/0xC8, /dismount) | later |
 | `realmwar_alb/mid/hib/agramon/key`, `realm_bonuses` | War map: keeps, relics, realm bonuses | 0x49, 0x4A, 0x66, 0x45/0x46 | — | later (frontiers) |
-| `keep_status_window`, `keep_upgrade_window`, `hookpoint_merchant_window`, `siege_window`, `siegetower_status_window`, `mino_relic_window` | Keeps, siege, relics | 0x61–0x6E, 0xF5, 0xE3 | — | later (frontiers) |
+| `keep_status_window`, `keep_upgrade_window`, `hookpoint_merchant_window`, `siege_window`, `siegetower_status_window`, `mino_relic_window` | Keeps, siege, relics | 0x61–0x6E, 0xF5, 0xE3 | 🟡 the siege window (WorldView.Siege: 0xF5, 0xE3) and keep hookpoints (WorldView.Hookpoints: 0x63–0x65) built; keep status, upgrade and relic windows not | later (frontiers) |
 | `master_level_window`, `float_champ_exp_window` | Master levels, champion levels | 0x13 | — (not in the 1.65 rules our server runs) | low |
-| `emoticon_window` | Emote picker | 0xF9 EmoteAnimation | — | later |
+| `emoticon_window` | Emote picker | 0xF9 EmoteAnimation | — (emotes themselves play: 0xF9, WorldView.Emotes) | later |
 
 ### Not windows
 
@@ -155,7 +155,7 @@ shows it, even if not yet the retail window), **—** (nothing yet).
 
 - **The data layer is the bigger gap, not the windows.** We decode 0xAD (vitals), 0xAF (chat), 0xF3
   (timer), 0xAE/0x89 (death), 0x91 (XP and points), 0xFA (money), 0x16 (who the character is, its skill, spell and crafting lists, weapon stats), 0xFB (stats and resists), 0x02 and 0xBD (inventory, encumbrance) and the
-  world's entity packets. Nearly every other window waits on a packet we don't parse yet: 0x7F (effect icons), 0x17 (merchant), 0xD8 (delve). Each is a small, testable piece in
+  world's entity packets. 0x7F (effect icons), 0x17 (merchant) and 0xD8 (delve) were added since (2026-11). Each new window's packet is a small, testable piece in
   `DaocProtocol`, verifiable against OpenDAoC's writer and a live session, and worth doing before its window.
 - **M9's own windows:** the summary (vitals + target), the floating target window, the compass, the menu
   bar, the command and interface-elements windows, chat tabs and filters, and the quickbars (once the
@@ -173,10 +173,10 @@ Retail's Game Options window (main menu → IN-GAME OPTIONS) row by row, against
 |---|---|---|---|---|---|
 | Names | "Colored" / White | Settings → Game → Names | ✅ | | |
 | Display Names: Monsters/NPCs, Gravestones, Players, Your Name, Groupmates, Guildmates, Enemy Players | on/off each | Settings → Game, all seven; groupmates and guildmates count as players until groups and guilds are shown on names | ✅ | | |
-| Sound Effects Volume | "1" … | — | ❌ | audio (M12) | |
-| Music Volume | | — | ❌ | audio (M12) | |
-| Ambient Sounds Volume | | — | ❌ | audio (M12) | |
-| Ambient Music Volume | | — | ❌ | audio (M12) | |
+| Sound Effects Volume | "1" … | Settings → Sound | ✅ |  | |
+| Music Volume | | — | Settings → Sound | ✅ | 
+| Ambient Sounds Volume | | — | Settings → Sound | ✅ | 
+| Ambient Music Volume | | — | Settings → Sound | ✅ | 
 | Spell Effects | "All" … | — | ❌ | spell effects (M12) | |
 | Terrain Clip Plane | Near / "Far" | view distance on Alt+F12 and in settings.cfg, not in the dialog | 🟡 | | |
 | Figure Clip Plane | "Near" … | — (figures drawn as far as the server sends them) | ❌ | | |
@@ -219,8 +219,8 @@ slash commands. Same columns.
 | Window layout | character ini `[Panels]` (place, alpha, font alpha), defaults from `default.ini` by resolution | | places and alpha per install, not per character; no font alpha; defaults ours (audit B12) | 🟡 | | |
 | Chat tabs | character ini `[Chat]`, chat options window | channels, filters, colours per tab | retail's two default tabs, fixed | 🟡 | chat options window | |
 | Quickbars | character ini `Hotkey_i=` | | ours per character; no import of a retail ini | 🟡 | | |
-| Quickbar keys | `/qbind` | a slot to a key | — | ❌ | | |
-| Macros | character ini `[Macros]`, `/macro` | 100 macros | — | ❌ | | |
+| Quickbar keys | `/qbind` | a slot to a key | `/qbind` (WorldView.Quickbinds); a key action beats a qbind | ✅ | | |
+| Macros | character ini `[Macros]`, `/macro` | 100 macros | `/macro` (WorldView.Macros), 100 slots, saved per character; no import of a retail ini | ✅ | | |
 | Target ring | none: retail has no ring, the target's name plate turns white | | our ring, always on | 🟡 | | |
 
 ### Keys
@@ -231,7 +231,7 @@ Each slot holds one key plus modifiers (Shift, Alt, Ctrl) or a mouse button; sec
 are read held and ignore modifiers; the rest need their exact modifiers. Not bindable: Escape, Enter, `/`, `'`, `]`,
 the number row (quickbars), Shift as a main key, F12. The client forces NumLock off, so keypad 4/6 are also Left/Right.
 
-Ours: 26 rebindable actions (Settings → Keyboard) with the four presets; other keys are fixed. Our dev keys sit where
+Ours: 40 rebindable actions (Settings → Keyboard) with the four presets; other keys are fixed. Our dev keys sit where
 no preset binds anything (2026-11-15): F9 free-fly camera, Shift+F9 travel, Ctrl+F9 screenshot (Num - is retail's),
 F10 settings, F12 dev panels, Shift+F12 render mode, Alt+F12 view distance, Ctrl+F12 packet log. F11 is still our
 fullscreen key, retail's Camera Toggle: it moves when Camera Toggle is built.
@@ -265,12 +265,12 @@ fullscreen key, retail's Camera Toggle: it moves when Camera Toggle is built.
 | 27 | Combat Mode | backtick | X | C | press | Attack mode on/off. | backtick / X / C, rebindable | ✅ | |
 | **Targeting** | | | | | | | | | |
 | 43 | Consider | F6 | none | none | press | Consider (con) the target. Without one: "You must select a target to Consider!" | F6 / none / none, rebindable | ✅ | |
-| 72 | Nearest Loot | F7 | H | - | press | Target the nearest lootable object ("No lootable object in range."). | — | ❌ | |
-| 26 | Target Object | F8 | Shift+H | Shift+- | press | Target the nearest object ("No object target in range."). | — | ❌ | |
+| 72 | Nearest Loot | F7 | H | - | press | Target the nearest lootable object ("No lootable object in range."). | F7 / H / -, rebindable: 1500 units, line of sight, cycling | ✅ | |
+| 26 | Target Object | F8 | Shift+H | Shift+- | press | Target the nearest object ("No object target in range."). | F8 / Shift+H / Shift+-, rebindable | ✅ | |
 | 24 | Target Enemy | Tab | Tab | Tab | press | Target the nearest enemy ("No enemy target in range."). | Tab, rebindable: 1200 units, line of sight, again within 1.5 s for the next; skips NPCs flagged peaceful (ours) | ✅ | |
 | 25 | Target Friend | Ctrl+Tab | Ctrl+Tab | backtick | press | Target the nearest friendly ("No friendly target in range."). | Ctrl+Tab / Ctrl+Tab / backtick, rebindable: 1500 units, you first | ✅ | |
 | 35 | Last Attacker | Shift+Tab | Shift+Tab | Shift+Tab | press | Target your last attacker ("Your last attacker is not in range." / "…not visible."). | Shift+Tab, rebindable: whoever last attacked you (0xBC), while the server still shows it | ✅ | |
-| 44 | Ground Target | F5 | C | Alt+A | press | Ground-target placement on/off (inferred, not traced). | — | ❌ | |
+| 44 | Ground Target | F5 | C | Alt+A | press | Ground-target placement on/off (inferred, not traced). | F5 / C / Alt+A, rebindable | ✅ | |
 | 45 | Target Group1 | F1 | none | none | press | Target group member 1. | F1 / none / none, rebindable | ✅ | |
 | 46 | Target Group2 | F2 | none | none | press | Target group member 2. | F2 / none / none, rebindable | ✅ | |
 | 47 | Target Group3 | F3 | none | none | press | Target group member 3. | F3 / none / none, rebindable | ✅ | |
@@ -281,11 +281,11 @@ fullscreen key, retail's Camera Toggle: it moves when Camera Toggle is built.
 | 52 | Target Group8 | Shift+F4 | none | none | press | Target group member 8. | Shift+F4 / none / none, rebindable | ✅ | |
 | **Interaction** | | | | | | | | | |
 | 11 | Open | none | Shift+Space | Shift+Space | press | Interact with what is picked at the pointer: a door, object or figure. | — | ❌ | |
-| 38 | Destroy | Shift+D | Shift+D | Shift+D | press | Destroy the selected backpack item, after "Do you really wish to destroy this item?". | — | ❌ | |
+| 38 | Destroy | Shift+D | Shift+D | Shift+D | press | Destroy the selected backpack item, after "Do you really wish to destroy this item?". | Shift+D, rebindable; asks first | ✅ | |
 | 34 | Use Item | U | U | U | press | Use the selected item (primary use). | — | ❌ | |
 | 71 | Use Item Secondary | Shift+U | Shift+U | Shift+U | press | Use the selected item (secondary use). | — | ❌ | |
 | 65 | Craft | Shift+C | Shift+C | Shift+C | press | Craft with the selected backpack item ("You must select an item in your backpack!"). | — | ❌ | |
-| 21 | Get | G | G | = | press | Get: pick up the target or nearby item. | — | ❌ | |
+| 21 | Get | G | G | = | press | Get: pick up the target or nearby item. | G / G / =, rebindable | ✅ | |
 | 29 | Sell | Shift+S | Shift+S | Shift+S | press | Sell the selected inventory item to the targeted merchant, window open or not. 250 ms lockout shared with BUY ("You must wait one more second to interact again!"; daoc-re 2026-11-24). | Shift+S in every preset, rebindable | ✅ | |
 | **Camera** | | | | | | | | | |
 | 14 | Reset Camera | Num 5 | Z | X | held | Reset the camera behind the character. | Num 5 / Z / X, rebindable; classic layout D or Home | ✅ | |
@@ -302,12 +302,12 @@ fullscreen key, retail's Camera Toggle: it moves when Camera Toggle is built.
 | 36 | Reply | R | Alt+R | Alt+R | press | Start a reply: puts "send <last sender> " (or "advice <name> ") on the chat line. Pressing again within 1 s steps back to older senders (3 kept). With none: "You cannot reply until you receive a message." | — | ❌ | |
 | 37 | ChatLog | Ctrl+L | Ctrl+L | Ctrl+L | press | Chat logging to file on/off (inferred). | Ctrl+L in every preset, rebindable; same as /chatlog (lines "[hh:mm:ss] text", appended to `logs/<name>` in the client's data folder) | ✅ | |
 | **Show** | | | | | | | | | |
-| 31 | Inventory | I | B | Ctrl+B | press | Character window, Inventory page; press again to close. | menu bar button | 🟡 | |
-| 30 | Stats | C | Ctrl+C | Ctrl+C | press | Character window, Stats page; again to close. | menu bar button | 🟡 | |
-| 32 | Group | O | Ctrl+G | Ctrl+G | press | Character window, Group page; again to close. | menu bar button | 🟡 | |
-| 28 | Show Spells | K | Ctrl+S | Ctrl+S | press | Character window, Spells page; again to close. | menu bar button | 🟡 | |
-| 40 | Show Skills | P | Ctrl+D | Ctrl+D | press | Character window, Skills page; again to close. | menu bar button | 🟡 | |
-| 41 | Show Combat | L | Ctrl+A | Ctrl+A | press | Character window, Combat page; again to close. | menu bar button | 🟡 | |
+| 31 | Inventory | I | B | Ctrl+B | press | Character window, Inventory page; press again to close. | the presets' keys, rebindable; also the menu bar button | ✅ | |
+| 30 | Stats | C | Ctrl+C | Ctrl+C | press | Character window, Stats page; again to close. | the presets' keys, rebindable; also the menu bar button | ✅ | |
+| 32 | Group | O | Ctrl+G | Ctrl+G | press | Character window, Group page; again to close. | the presets' keys, rebindable; also the menu bar button | ✅ | |
+| 28 | Show Spells | K | Ctrl+S | Ctrl+S | press | Character window, Spells page; again to close. | the presets' keys, rebindable; also the menu bar button | ✅ | |
+| 40 | Show Skills | P | Ctrl+D | Ctrl+D | press | Character window, Skills page; again to close. | the presets' keys, rebindable; also the menu bar button | ✅ | |
+| 41 | Show Combat | L | Ctrl+A | Ctrl+A | press | Character window, Combat page; again to close. | the presets' keys, rebindable; also the menu bar button | ✅ | |
 | **Misc** | | | | | | | | | |
 | 22 | Torch | T | Shift+Y | Shift+Y | press | Torch on/off. | T / Shift+Y / Shift+Y, rebindable | ✅ | |
 | 19 | Toggle Names | Alt+N | Alt+N | Alt+N | press | Overhead names on/off (inferred). | — | ❌ | |
@@ -334,14 +334,14 @@ Checked 2026-11-13. Same columns as the settings tables above.
 |---|---|---|---|---|
 | `/wave`, `/bow`, `&<emote>` … sent to the server as commands | typed commands go to the server | ✅ | | |
 | The emote's chat line ("You wave…") comes from the server | shown in chat | ✅ | | |
-| 0xF9 emote animation: the figure plays its `emotes.csv` clip once (99 emotes, clip per model), then idles | 0xF9 not read; no figure moves | ❌ | | |
-| Emote ignored while the figure moves faster than 32 units/s, rides, or is on your ignore list | — | ❌ | 0xF9 | |
-| Spell-effect overlay on some emotes (Frenzy, Dragon Roar, Level Up, Pray, Bind, Spellcraft) | — | ❌ | spell effects (M12) | |
-| Smile / Angry change the face for 4 s | — | ❌ | figures with morphs | |
-| Horse emotes (`&horse halt\|nod\|graze\|…`), whistle sound | — | ❌ | mounts | |
+| 0xF9 emote animation: the figure plays its `emotes.csv` clip once (99 emotes, clip per model), then idles | the figure plays its clip once, then idles (WorldView.Emotes, 2026-11-28) | ✅ | 
+| Emote ignored while the figure moves faster than 32 units/s, rides, or is on your ignore list | as retail | ✅ |  | |
+| Spell-effect overlay on some emotes (Frenzy, Dragon Roar, Level Up, Pray, Bind, Spellcraft) | the spells.csv overlay and its sound | ✅ |  | |
+| Smile / Angry change the face for 4 s | the face morphs for 4 s | ✅ |  | |
+| Horse emotes (`&horse halt\|nod\|graze\|…`), whistle sound | the horse clips and the whistle sound | ✅ |  | |
 | Siege engines: emotes 200 / 201 play the load and fire frames | — | ❌ | siege | |
 | Your own sit: sit down, sitting, stand up clips; moving stands you up | sits on `/sit` and the quit timer; shown to others (0xA9) | ✅ | | |
-| Other players' postures from 0xA9: sitting, swimming, dead, riding, climbing | flags read, not shown (audit B3) | ❌ | | |
+| Other players' postures from 0xA9: sitting, swimming, dead, riding, climbing | sitting, dead and landing shown (`SetPosture`); riding posture not yet | 🟡 | 
 | Emote picker window (`emoticon_window`) | — | ❌ | | |
 
 ## Chat: what to test

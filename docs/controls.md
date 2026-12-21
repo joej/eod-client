@@ -27,7 +27,7 @@ The player's own bindings (user.dat) come first; keyboard.dat's preset only fill
 | Down (dive) | Z | Q | Z |
 | Walk (held) | Scroll Lock | Shift+K | Shift+K |
 
-Speeds (daoc-re's capture, 2026-11-05): run 191 units/s; backward, strafe and swim 85; backward is sent as a
+Speeds (capture from our test server, 2026-11-05): run 191 units/s; backward, strafe and swim 85; backward is sent as a
 negative speed with no flag. Walking's speed is still to be captured.
 
 ## Today's layout (owner's reference, 2026-11-06)
