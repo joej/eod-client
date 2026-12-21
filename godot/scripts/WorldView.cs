@@ -668,6 +668,9 @@ public partial class WorldView : Node3D
             return false;
         var inst = (Node3D)figure.Template.Duplicate();
         inst.Scale = new Vector3(figure.Scale, figure.Scale, figure.Scale);
+        _pivotScale = figure.Scale;   // the chase camera's pivot follows the model's scale
+        if (_camPivot is not null)
+            _camPivot.Position = PivotHeight + new Vector3(0, _camHeight, 0);
         string look = Outfit(inst, PlayerModel, PlayerLook, PlayerWorn, PlayerHoodUp, false, false, PlayerActiveWeapons, _attacking);
         _ownFigure = inst;
         _ownCombatIdle = CombatIdle(PlayerWorn, PlayerActiveWeapons);

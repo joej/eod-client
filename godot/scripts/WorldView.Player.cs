@@ -571,9 +571,12 @@ public partial class WorldView
             MovedIntoUnbuilt?.Invoke();
     }
 
-    // The point the chase camera orbits: 68 units above the feet, as retail's (camera note "Pivot"; retail also scales
-    // it by the model's size, ours doesn't yet). The camera home's height raises it (UpdateChaseCamera).
-    private static readonly Vector3 PivotHeight = new(0, 68 * RegionMetresPerUnit, 0);
+    // The point the chase camera orbits: 68 units above the feet × the model's scale (monsters.csv scale %: a halfling
+    // 0.63, a troll 1.26), as retail's (camera note "Pivot"). Retail also multiplies by the character's size %, which the
+    // server doesn't send for ourselves, so ours is 100%. The camera home's height raises it (UpdateChaseCamera).
+    private const float PivotUnits = 68;
+    private float _pivotScale = 1f;
+    private Vector3 PivotHeight => new(0, PivotUnits * _pivotScale * RegionMetresPerUnit, 0);
 
     // Chase camera: orient the pivot (pitch, yaw) and lerp the spring length toward the zoom target.
     // The SpringArm3D itself does the position + collision pull-in; the camera, as its child, always
