@@ -36,6 +36,11 @@ public partial class WorldView
     }
 
     public bool ZonesReady => _wanted == 0 && !Building;
+
+    // The zone the player stands in isn't built yet (after a server move: a release, a teleport, /jump): there's nothing
+    // to see but the void, so its build runs at the loading screen's rate rather than a smooth frame rate's (owner,
+    // 2026-12-20: after a release "many many seconds until the scene rendered fully").
+    private bool _hereMissing;
     private double _nextStreamCheck;
     private ushort _skyZone;          // the zone whose sky and fog are shown
 
@@ -123,7 +128,7 @@ public partial class WorldView
         if (!_streaming)
             return;
         _nextStreamCheck -= delta;
-        if (_nextStreamCheck > 0 && !force && !(BehindLoadingScreen && !Building))
+        if (_nextStreamCheck > 0 && !force && !((BehindLoadingScreen || _hereMissing) && !Building))
             return;
         _nextStreamCheck = 0.5;
 
@@ -137,6 +142,7 @@ public partial class WorldView
             _streamHere = here;
             Log.Info($"[stream] character in zone {here} (camera {(_chase ? "following" : "free")})");
         }
+        _hereMissing = !_zones.ContainsKey(here) && ConvertedZoneDir(here) is not null;
         int wanted = 0;
         // Nearest first, so the zone the player is walking into comes before one further off.
         foreach (Zone zone in Zones.All.Where(z => z.RegionId == region).OrderBy(StreamDistance))
@@ -179,7 +185,7 @@ public partial class WorldView
                 double now = frame.Elapsed.TotalMilliseconds;
                 _worstStepMs = System.Math.Max(_worstStepMs, now - before);
                 before = now;
-                if (now >= (BehindLoadingScreen ? LoadingBudgetMs : BuildBudgetMs))
+                if (now >= (BehindLoadingScreen || _hereMissing ? LoadingBudgetMs : BuildBudgetMs))
                     break;
             }
         }
