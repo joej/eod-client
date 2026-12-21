@@ -1,7 +1,8 @@
 # DAoC client protocol 1.127 (as spoken by OpenDAoC)
 
 What a client needs to log in to an [OpenDAoC](https://github.com/OpenDAoC/OpenDAoC-Core)
-server, manage characters, enter the world, stay connected and log out, using the TCP protocol of
+server, manage characters, enter the world, play there (movement, other players and NPCs, chat, groups, combat,
+spells, inventory, trade, merchants, trainers, quests, keeps and siege weapons), stay connected and log out, using the TCP protocol of
 DAoC client **1.127**. Everything here is implemented in `src/DaocProtocol` and was checked
 against two sources:
 
@@ -14,8 +15,8 @@ Each section says how it was verified. Unresolved details are tracked in
 [open-questions.md](open-questions.md) (referenced as C1, L5, …). Retail (Mythic, EA, Broadsword)
 servers may differ; we have not compared against them yet.
 
-Not covered: encryption beyond the short note under Login (OpenDAoC runs without it), UDP (port 10400; we use TCP only), anything
-after entering the world besides keep-alive and logout.
+Not covered: encryption beyond the short note under Login (OpenDAoC runs without it), UDP (port 10400; we use TCP
+only, see L11). The sound packets (0xEF, 0xD3, 0xC9) are described in [sound.md](sound.md).
 
 ## Conventions
 
@@ -492,12 +493,14 @@ S→C 0xC6 FriendChange        u8 flag (1 entered the game, 0 left it), one name
 0xC5 replaces the online-friends list; 0xC6 announces one friend with "Your friend X just entered the game." / "…just
 left the game." (our client also adds or removes that name; whether the retail client does is not known). The list fills the Mini-Friends window ("Friends Monitor", Interface Elements). The Social window's
 friends tab comes separately, as 0xAF type 100 records (`TF` clears it, `F,index,name,level,class,"last played"` adds a
-row); not built yet. See the disagreements table below for OpenDAoC's use of 0xC5.
+row; see The Community window below). *Built 2026-12-01* (`SocialState`, `WorldView.Social`). See the disagreements
+table below for OpenDAoC's use of 0xC5.
 
 ### Ground target
 
 ```
-C→S 0xEC PlayerGroundTarget  u32 BE x, y, z (region), u16 BE flags (0x100: in view, as OpenDAoC reads it)
+C→S 0xEC PlayerGroundTarget  u32 BE x, y, z (region), u8 in view (1/0), 3 zero bytes (16 bytes, retail)
+                             ours: x, y, z, u16 BE flags 0x100 (in view) or 0 (14 bytes)
 S→C 0xEC ChangeGroundTarget  u32 BE x, y, z
 ```
 
@@ -508,7 +511,9 @@ its navmesh silently, and says "Your ground target is not visible!" when the in-
 point for about 2 s. While a ground target is set and in line of sight, 0xA9 carries action bit 0x10 and use requests
 flag 0x1000, which OpenDAoC reads for ground-targeted spells. S→C 0xEC (the server's /groundassist) sets it within about
 4096 units ("Your ground target has been set with GroundAssist."), else "You attempt a GroundAssist, but the target is
-out of range!"; it can't clear one. Not yet known: the rest of the C→S flag word, how retail's placement mode ends,
+out of range!"; it can't clear one. The retail client sends 16 bytes: the in-view byte at +12 and three zero bytes, no
+other flag bits (daoc-re's reading of the client, 2026-11-29). OpenDAoC reads a u16 BE at +12 and tests 0x100, so both
+layouts read the same there; ours still sends the 14-byte form. Not yet known: how retail's placement mode ends,
 the marker's size and blend, and the exact /groundset geometry (ours: along the heading from the feet).
 
 ### Quests
@@ -529,9 +534,9 @@ the marker's size and blend, and the exact /groundset geometry (ours: along the 
     (20 bytes); NOT YET: the same with response 0 and nothing chosen;
   - journal REMOVE (after the client's own "Are you sure you want to delete the following quest?"): 0x4F, four u16 BE;
     removing the only quest (line 1) sent `0001 0000 0000 0000`.
-- **Mismatch**: OpenDAoC's 0x4F handler ignores the first word and takes the quest from the second, counted from 0. Against
-  it, retail's packet removes the server's first quest whichever line was chosen (if the second word is always 0, which isn't
-  confirmed with more than one quest). Our client sends the line, then line − 1.
+- The four words are 1, the journal line − 1, 0, 0: the first is always 1 (daoc-re's reading of the client, 2026-12-03).
+  OpenDAoC's 0x4F handler skips the first word and takes the quest from the second, counted from 0, so it removes the line
+  chosen. *Built 2026-12-03*: ours sends the same (`RemoveQuestRequest`).
 
 ### Trade
 
@@ -562,6 +567,15 @@ the marker's size and blend, and the exact /groundset geometry (ours: along the 
   health bar, Aggro / Defense / Passive and Follow / Stay / Go Target / Here checkboxes, ATTACK and RELEASE, six effect icons.
   Checked 2026-11-30 against our server with a 0x88 the server sent for an NPC: window, name, health and stance shown,
   commands sent and accepted (no pet, so no effect).
+
+### Keeps
+
+New Frontiers keeps are built by the client from the server's packets (Old Frontiers keeps are zone models). On entering a
+region (its 0xE8 PlayerInit) the server sends S→C 0x69 KeepInfo for each keep (u16 BE keep id, x and y as u32, heading,
+realm, level, model; no z: the client finds the ground) and a 0x6C per component (see the disagreements table for its
+flags); 0x6D changes a component's height, health and flags, 0x67 a keep's realm, level and one byte per component, 0x6A
+its realm and level; 0x6B removes a keep and 0x6E one component. All parsed (`KeepPackets.cs`) and drawn
+(`WorldView.Keeps`), *built 2026-11-18*.
 
 ### Keep hookpoints
 
@@ -793,7 +807,7 @@ S→C 0xF9 EmoteAnimation  u16 BE object id, u8 emote, u8 0. Sent to every playe
 The emote is a row of the client's emote table: an animation slot, played once on the figure (none: the emote is only a
 spell overlay, e.g. Level Up, Pray, Bind), and a spell whose effects and sound play over it. A figure moving faster than
 32 units/s doesn't play it. Smile and Angry also hold the face's mood for 4 s. 200/201 are a siege weapon's load and fire
-(`WorldView.Emotes`; siege not built). *Checked 2026-11-28 by sending 0xF9 to a test NPC: dance and Level Up.*
+(`WorldView.Emotes`; those two aren't built yet; siege weapons are, see Siege weapons). *Checked 2026-11-28 by sending 0xF9 to a test NPC: dance and Level Up.*
 
 ### Riding
 
@@ -1024,6 +1038,10 @@ S→C 0xC4 DetailWindow        u8 mode (0 a description, 1 statistics and titles
 C→S 0x71 UseSlot type 1 / 2  use the item's first or second use spell (type 0: a plain use)
 ```
 
+Crafting itself is **C→S 0xED CraftRequest**: u16 BE recipe id (a row of the server's crafted-item table); the server
+answers in chat and with a progress bar when crafting starts, and only logs an unknown id (`CraftPackets.cs`,
+`ClientSession.CraftAsync`).
+
 Salvage and self-craft only apply to backpack items (40–79); the client refuses others itself. *The request's layout
 matches the one 0xD8 in the RustDAoC 1.127e capture (a spell delve, type 24); live 2026-11-11, INFO on Quitcheck's
 practice sword (slot 10) brought a 13-line 0xC4 titled "practice sword".*
@@ -1072,7 +1090,9 @@ S→C 0xD6 Disable    u16 BE seconds, u8 count, u8 kind. Kind 1 (skills): count 
 
 Flags as OpenDAoC reads them: 0x4000 strafing, 0x2000 or 0x8000 a target in view, 0x1000 a ground target in
 view. Retail 1.127's UseSlot is 24 bytes (the two trailing zeros included) with flags 0 when it has no target;
-what it sets with a target is open (C12). We send 0x2000 whenever a target is selected. *Verified live
+what it sets with a target is open (C12). We send 0xA000 (both bits, as retail sets them) only while a target is
+selected and our line-of-sight ray reaches it (see Target in view above), 0x1000 with a ground target in view, and 0x4000
+while moving (retail sets it whenever the player moves). *Verified live
 2026-11-09 (eodtest2/Spellcheck, a level 20 Wizard): 0x7D cast Cobalt Shield (Enhanced) ("You begin casting
 …", "A crystal shield covers you"), 0xBB used Sprint (index 0, type 1: "You prepare to sprint!"); at world
 entry the server sends 0xD6 with 0 seconds for every skill and list spell, both kinds.*
@@ -1217,7 +1237,7 @@ quit while dead each got the server's line and play went on; a later quit standi
 Some server packets are written by OpenDAoC differently from how the retail 1.127/1.130 client reads them. The rule
 for our client: **read each packet as the retail client does** (fixes are planned on the server side), and tolerate
 what the server sends today where that costs nothing. This table maps each known difference to our code; it is static
-knowledge, not yet checked live, unless the last column says so. Updated 2026-11-24.
+knowledge, not yet checked live, unless the last column says so. Updated 2026-12-21.
 
 **Short packets.** The retail client reads into a buffer it never clears, so a packet shorter than its layout reads
 leftovers rather than failing. Ours never reads past the end: `PayloadReader` throws, and `NetworkBridge` drops the
@@ -1229,7 +1249,7 @@ instead.
 |---|---|---|---|---|
 | 0xE1 object delete | Removes **players only**; the second u16 isn't read | Despawns go out as 0xA2. 0xE1 is sent when a player goes stealthed, and as the answer to a target (0xB0) or interact request for an object id the server doesn't have or that is out of range, which can be an NPC's or an object's | Removes any entity (`NetworkBridge` → `ObjectRemoved`) | Different on purpose: for an NPC it drops a figure the server says isn't there; retail keeps it until its own 10 s / 6000-unit removal |
 | 0xA2 remove object | Type 0 = removed with the death effect: a near NPC becomes a corpse (its Death clip, any hover height settled to 0 over 1 s, a sound from its sound set) and stays about 20 s, no longer reached by its id (a new NPC with the same id is a new figure; the client's timeouts skip it); players, NPCs beyond about 4000 units and most objects go at once. 1 = remove a non-player at once (not a player or a corpse), 2 = remove a player at once. Every removal clears the target and stops the figure's sounds and effects | Every removal from view (out of range, despawn, an NPC moved by the server); type 2 for a player, 1 for a living NPC, 0 for a dead NPC or an object | Type 0 on an NPC within 4000 units leaves a corpse for 20 s (`WorldView.Entities` `OnObjectRemoved`, `UpdateCorpses`): death clip, settled to the ground, nameplate hidden, out of `_entities` so no id reaches it; everything else is removed at once and the target cleared | ✅ checked 2026-11-15 with two test creatures (`--npc 425,8 --corpse 10`: lying for 20 s, then gone). Not done: the death sound (no audio yet); what retail does when the 20 s end is unknown, so ours just removes it |
-| 0x4B player create, mounted | Horse block 5 bytes: horse id, barding, barding colour (u8), saddle, saddle colour | 6 bytes, so the saddle fields arrive shifted | Horse block not read (we stop after the title strings) | Not affected yet. Read it as 5 bytes when mounts are built |
+| 0x4B player create, mounted | Horse block 5 bytes: horse id, barding, barding colour (u8), saddle, saddle colour | 6 bytes, so the saddle fields arrive shifted | Horse block not read (`PlayerCreate.Parse` stops after the title strings) | Gap: riding is built (0x4E, 0xC8), so a player already mounted when they come into view is drawn without their horse. Next: read the block as 5 bytes |
 | 0x70 group icons | The u16 is a **spell id**; the icon comes from the spell table | Writes the effect's `Icon` (a spell's icon id; abilities a fixed icon id) | Reads it as a spell id (`WorldView.Group` → `IconKind.Spell`) | Matches retail |
 | 0x88 pet icons | The u16 is a spell id, at most 6 drawn | As 0x70, up to 8 | Spell ids, 6 drawn (`WorldView.Pet`) | Matches retail |
 | 0x02 inventory, house vault (window 4) | Caption "House Vault %u" from bytes 2–3 as one big-endian u16 | Byte 2 carries the cloak/helm bits, so the number is wrong | Windows above 2 are ignored (`Inventory.Apply`) | Not built. Read bytes 2–3 as the vault number for window 4 |
@@ -1239,7 +1259,7 @@ instead.
 | 0xC6 friend | One name; flag 1 adds it ("Your friend %s just entered the game."), 0 removes it ("…just left the game.") | Flag 0 also for `/friend remove` | As retail, both chat lines (`FriendChange`) | ✅ live 2026-11-28 |
 | 0x61 keep component interact | Health %, levels shown +1, type bits; guild name in a fixed 32-byte field, then a flag at +0x27 (non-zero: siege-tower window, zero: keep window) | Variable-length name; the packet ends early | Not handled | Not built (RvR) |
 | 0x62 keep claim | Levels shown +1 | Raw levels, one too high | Not handled | Not built |
-| 0x6C/0x6D keep components | Flag bit 0 broken, bit 1 climbable, bit 2 (tower) raised; 0x6D health 0xC7 = unchanged | A raised tower sent as 0x06, which reads as climbable | Not handled | Not built |
+| 0x6C/0x6D keep components | Flag bit 0 broken, bit 1 climbable, bit 2 (tower) raised; 0x6D health 0xC7 = unchanged | A raised tower sent as 0x06, which reads as climbable | Parsed (`KeepComponentInfo`, `KeepComponentDetail`) and drawn (`WorldView.Keeps`); flags read as retail, bit 2 raises a tower | Built 2026-11-18 (M11); follows retail |
 | 0xDB model change | Object id, model (u16 BE), size byte, then for NPCs byte 5 bit 0 = torch | Size as a u32 LE (0 for players); torch always 0 | Changes the figure in place: name plate, target and movement kept, pick shape rebuilt; size applied to NPCs only (`WorldView.ModelChange`). Torch read, not drawn; our own figure isn't changed | ✅ checked 2026-11-28 by sending 0xDB to a test NPC |
 | 0x8D model type change | Applied to the player's own character only | Sent to everyone in range | Applied to our own character only (`WorldView.ModelChange`) | Matches retail |
 | 0xD2 garden | Byte 5 bit 0 = house occupied | 0x80 / 0x00 | Not handled | Not built (housing) |
@@ -1267,4 +1287,12 @@ already reads to find the sender; war-map relic bits.
 | Attack mode, swings, other players' moves | `Packets/CombatPackets.cs`, `Packets/WorldEntityPackets.cs` | `CombatPacketTests` |
 | Groups, dialogs | `Packets/GroupPackets.cs`, `World/GroupState.cs` | `GroupPacketTests` |
 | Item, spell and style details | `Packets/DetailPackets.cs`, `World/ItemInfo.cs`, `World/DelveText.cs`, `World/DelveCache.cs` | `DetailPacketTests`, `DelveTests` |
+| Chat, friends, the Community window | `Packets/ChatPackets.cs`, `Packets/FriendsPackets.cs`, `Session/SocialState.cs` | `ChatPacketTests`, `FriendsPacketTests`, `SocialStateTests` |
+| Vitals, stats, skills, character info | `Packets/VitalsPackets.cs`, `Packets/StatsPackets.cs`, `Packets/SkillPackets.cs`, `Packets/CharacterInfoPackets.cs` | `VitalsPacketTests`, `StatsPacketTests`, `SkillPacketTests`, `CharacterInfoPacketTests` |
+| Using skills and spells, casting, effects | `Packets/UsePackets.cs`, `Packets/CastingPackets.cs` | `UsePacketTests`, `CastingPacketTests` |
+| Inventory, equipment, loot, trade | `Packets/InventoryPackets.cs`, `Packets/EquipmentPackets.cs`, `Packets/LootPackets.cs`, `Packets/TradePackets.cs` | `InventoryPacketTests`, `LootPacketTests`, `TradePacketTests` |
+| Merchants, trainers, crafting, quests | `Packets/MerchantPackets.cs`, `Packets/TrainerPackets.cs`, `Packets/CraftPackets.cs`, `Packets/QuestPackets.cs` | `MerchantPacketTests`, `TrainerPacketTests`, `CraftPacketTests`, `QuestPacketTests` |
+| Pets, ground target, doors, moving objects | `Packets/PetPackets.cs`, `Packets/GroundTargetPackets.cs`, `Packets/DoorPackets.cs`, `Packets/MovingObjectPackets.cs` | `PetPacketTests`, `GroundTargetPacketTests`, `DoorPacketTests`, `MovingObjectPacketTests` |
+| Keeps, hookpoints, siege weapons | `Packets/KeepPackets.cs`, `Packets/SiegePackets.cs` | `KeepPacketTests`, `KeepReplayTests`, `SiegePacketTests` |
+| Sound, time of day | `Packets/SoundPackets.cs`, `Packets/TimePackets.cs` | `SoundPacketTests`, `GameClockTests` |
 | Session flow | `Session/ClientSession.cs`, `Net/DaocConnection.cs` | `ClientSessionTests` (against a fake server replaying recorded replies) |
