@@ -87,7 +87,9 @@ internal static partial class Cli
                 catch (NifFormatException) { figure = null; }
                 figures[spec.Nif] = figure;
             }
-            if (figure is null || figure.Joints.Count == 0) { missing++; continue; }
+            // A figure with no bones (teleporter devices, the CSR markers, the demon seal, the goal sticks) is a static model the
+            // client draws as it is; only a figure with nothing drawn is left out (its look is the monster's effect alone).
+            if (figure is null || (figure.Joints.Count == 0 && !figure.Meshes.Any(m => !m.Helper))) { missing++; continue; }
             var clips = new Dictionary<string, KfaClip>();
             foreach ((string clip, string kfa) in spec.Clips)
             {
