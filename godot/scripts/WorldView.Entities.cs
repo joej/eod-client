@@ -381,6 +381,32 @@ public partial class WorldView
         ForgetSecondary(objectId);
     }
 
+    // Retail deletes an entity more than 6000 units (3D) from the player (daoc-re RE/77 "When the client deletes entities
+    // itself"), and with it the target. OpenDAoC sees objects to about 3600 units, so it creates one afresh when the
+    // player comes back. Before, a target stayed selected across the map (owner 2026-12-20: the stablemaster after a horse
+    // route). Checked twice a second; the steed carrying us is kept.
+    private const float ForgetBeyondUnits = 6000;
+    private double _farCheckAt;
+    private readonly List<ushort> _farAway = [];
+
+    private void ForgetFarEntities()
+    {
+        if (_seconds < _farCheckAt)
+            return;
+        _farCheckAt = _seconds + 0.5;
+        float beyond = ForgetBeyondUnits * RegionMetresPerUnit;
+        Vector3 me = _body.GlobalPosition;
+        _farAway.Clear();
+        foreach ((ushort id, Entity e) in _entities)
+            if (id != SelfId && id != _ownMount?.Steed && IsInstanceValid(e.Node) && e.Node.GlobalPosition.DistanceSquaredTo(me) > beyond * beyond)
+                _farAway.Add(id);
+        foreach (ushort id in _farAway)
+        {
+            Log.Print($"[entity] #{id} more than {ForgetBeyondUnits:0} units away: removed");
+            OnObjectRemoved(id);
+        }
+    }
+
     private static Color RealmColor(int realm) => realm switch
     {
         1 => new Color(0.6f, 0.2f, 0.2f),   // Albion red
@@ -1076,6 +1102,7 @@ public partial class WorldView
     // one then stands on the ground probed under it. Headings turn over 500 ms (TurnTo).
     private void InterpolateEntities(double delta)
     {
+        ForgetFarEntities();
         float dt = (float)delta;
         foreach ((ushort id, Entity e) in _entities)
         {
