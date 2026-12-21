@@ -421,4 +421,17 @@ public sealed class CatacombsFigureTests
         Assert.All(clip.Tracks, t => Assert.Matches("^b\\d+$", t.Bone));
         Assert.Contains(clip.Tracks, t => t.Rotations.Length > 1);
     }
+    // A file with several skinned parts names each part's bones in that part's own bone list (the Catacombs mounts'
+    // barding: one bonelist per shape, each as long as its shape's bones). Read the file's first list for every part and
+    // the others bind to the wrong bones, or past its end to the file's "Scene Root".
+    [LiveFact("live-nif/Barding01_Mount_Horse.nif")]
+    public void EachPartOfAMultiPartFileUsesItsOwnBoneList()
+    {
+        NifModel barding = NifFile.Read(File.ReadAllBytes(Live("Barding01_Mount_Horse.nif")));
+        var skinned = barding.Meshes.Where(m => m.SkinBoneNames is not null).ToList();
+        Assert.True(skinned.Count > 5);
+        Assert.All(skinned, m => Assert.DoesNotContain("Scene Root", m.SkinBoneNames!));
+        Assert.All(skinned, m => Assert.All(m.SkinBoneNames!, n => Assert.StartsWith("Bip01", n)));
+        Assert.True(skinned.Select(m => string.Join("/", m.SkinBoneNames!)).Distinct().Count() > 3);
+    }
 }

@@ -373,7 +373,7 @@ public static partial class NifFile
             // A Catacombs part names its bones in a bone list (NiStringsExtraData), one per skin bone; its
             // bone pointers can still look self-contained (dwa_f_Hair01's one bone points at the file's own
             // "Scene Root"), so the list decides: such a skin is bound by name.
-            bool named = shape.SkinRef >= 0 && blocks.FirstOrDefault(x => x.Type == "NiStringsExtraData") is { } list
+            bool named = shape.SkinRef >= 0 && BoneList(shape) is { } list
                 && list.Strings.Length >= blocks[shape.SkinRef].Bones.Length;
             bool skinned = shape.SkinRef >= 0 && !named && SelfContained(blocks, blocks[shape.SkinRef]);
             Vector3[] verts = data.Vertices;
@@ -389,7 +389,7 @@ public static partial class NifFile
                 _pendingSkins.Add((Meshes.Count, index));
             }
             (string[] Names, (int, float)[][] Weights)? byName = shape.SkinRef >= 0 && !skinned
-                ? NamedSkin(blocks[shape.SkinRef], verts.Length) : null;
+                ? NamedSkin(shape, blocks[shape.SkinRef], verts.Length) : null;
             if (byName is not null)
                 NifUse.Mark(shape.SkinRef, "skin");   // its skin data ref and bone count (the bones themselves by name)
             (Vector3[][] Targets, int[] Codes)? morphs = Morphs(shape, data.Vertices.Length, skinned ? Matrix4x4.Identity : world);
@@ -464,13 +464,23 @@ public static partial class NifFile
         // A Catacombs part's skin: its bones are named by the file's bone list (a NiStringsExtraData
         // with one name per skin bone), or, past the list's end, by the skin's own bone node
         // (hig_f_Hair02's list is shorter than its bones; OfflineDAoC's GPL pipeline does the same).
-        private (string[], (int, float)[][])? NamedSkin(Gb10Block skin, int vertexCount)
+        // The bone list of a skinned shape: the "bonelist" strings in the shape's own extra data (a file with several
+        // skinned parts, like the Catacombs mounts' bodies and barding, has one per shape, each as long as that shape's
+        // bones; the client looks on the part's node, daoc-re 2026-12-07), else the file's first, for files whose one
+        // list sits elsewhere.
+        private Gb10Block? BoneList(Gb10Block shape) =>
+            shape.Extra.Where(r => r >= 0 && r < blocks.Length).Select(r => blocks[r])
+                .FirstOrDefault(x => x is { Type: "NiStringsExtraData" } && x.Name.Equals("bonelist", StringComparison.OrdinalIgnoreCase))
+            ?? blocks.FirstOrDefault(x => x?.Type == "NiStringsExtraData");
+
+        private (string[], (int, float)[][])? NamedSkin(Gb10Block shape, Gb10Block skin, int vertexCount)
         {
             if (skin.SkinDataRef < 0 || skin.SkinDataRef >= blocks.Length)
                 return null;
             Gb10Block data = blocks[skin.SkinDataRef];
-            string[] list = blocks.FirstOrDefault(x => x.Type == "NiStringsExtraData")?.Strings ?? [];
-            NifUse.Mark(Array.FindIndex(blocks, x => x?.Type == "NiStringsExtraData"), "bone names");
+            Gb10Block? listBlock = BoneList(shape);
+            string[] list = listBlock?.Strings ?? [];
+            NifUse.Mark(Array.IndexOf(blocks, listBlock), "bone names");
             NifUse.Mark(skin.SkinDataRef, "skin data");
             int count = Math.Min(skin.Bones.Length, data.BoneWeights.Length);
             var names = new string[count];
