@@ -198,7 +198,7 @@ public static class ZoneWater
             if (c.Length < 8 || c[0] == "mesh")
                 continue;
             float flow = float.TryParse(c[^2], NumberStyles.Float, CultureInfo.InvariantCulture, out float f) ? f : 0f;
-            rows[c[0]] = new WaterRow(c[0], c[^4], flow, c[^6]);
+            rows[c[0]] = new WaterRow(c[0], c[^4], flow, c[^6], string.Join(",", c[1..^6]).Trim('"'));
         }
         return rows;
     }
@@ -241,5 +241,6 @@ public static class ZoneWater
 }
 
 /// <summary>What the client reads from one water.csv row: the body's mesh, texture, flow (texture repeats per
-/// second ×1000, about -50..50) and type (as written; <see cref="WaterBody.Classify"/>).</summary>
-public sealed record WaterRow(string Mesh, string Texture, float Flow, string Type = "");
+/// second ×1000, about -50..50), type (as written; <see cref="WaterBody.Classify"/>) and name (a dungeon plane's lists its
+/// rooms: DungeonWater.RoomsOf).</summary>
+public sealed record WaterRow(string Mesh, string Texture, float Flow, string Type = "", string Name = "");

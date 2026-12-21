@@ -27,6 +27,12 @@ public partial class WorldView
         public ModelTexturing.DungeonFix? Fix;   // a dungeon's material fix-up (its sky.csv), applied to every model it loads
         // Its doors (doors.csv): id -> the placed model and the door's node name (its animation), WorldView.Doors.
         public System.Collections.Generic.Dictionary<uint, (Node3D Model, string Door)> Doors = new();
+        // A dungeon's rooms (WorldView.Rooms): the placed room models, the lookup built from them, the player's room, and
+        // each water plane's rooms.
+        public System.Collections.Generic.List<(int Room, Node3D Model)> RoomModels = [];
+        public DaocAssets.Zone.DungeonRooms? Rooms;
+        public int? CurrentRoom;
+        public System.Collections.Generic.List<(MeshInstance3D Plane, int[] Rooms)> WaterRooms = [];
         public double Seconds;                // how long the build took
     }
 
@@ -290,6 +296,7 @@ public partial class WorldView
         }
 
         TagDoors(parts, placedRows);
+        TagRooms(parts, placedRows);
 
         if (parts.Placed > 0)
         {
@@ -339,6 +346,9 @@ public partial class WorldView
                 mat.SetShaderParameter("specular", 0f);
             mi.MaterialOverride = mat;
             parts.WaterBodies++;
+            // A dungeon plane shows only in its rooms (WorldView.Rooms).
+            if (DaocAssets.Zone.DungeonWater.RoomsOf(row.Name) is { Count: > 0 } planeRooms)
+                parts.WaterRooms.Add((mi, planeRooms.ToArray()));
             // Its surface, for the swim check (WaterLayer only: nothing stands on it). Lava too: retail puts LAVA bodies in
             // the same water-height grid, so players swim, wade and dive in it as in water and report swimming in 0xA9;
             // the burn is the server's (OpenDAoC: an IsLava zone and the swim state). The client has no lava damage.

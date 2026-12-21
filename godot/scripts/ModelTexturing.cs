@@ -50,6 +50,7 @@ public static class ModelTexturing
         foreach (var mi in scene.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
             if (DaocAssets.Nif.GltfExporter.IsVolume(mi.Name.ToString()))
                 mi.Visible = false;
+        TakeRoomVolumes(scene);
         _loading = path.GetFile();
         textured = Apply(scene, textureDirs);
         _loading = null;
@@ -64,6 +65,33 @@ public static class ModelTexturing
         FarAnims.Register(scene, state);   // world objects' moving parts pause beyond their far distance
         ClipHits.Register(scene, state);   // figures' swing and reaction hit times
         return scene;
+    }
+
+    /// <summary>The metadata a dungeon piece keeps its room volume in: its triangles' corners, three per triangle, in the
+    /// model's own space (WorldView.Rooms casts the point → room ray against them).</summary>
+    public static readonly StringName RoomFacesMeta = "room_faces";
+
+    // A dungeon piece's room volumes (GltfExporter.RoomVolumePrefix): taken out of the model, never drawn or collided with,
+    // and kept as triangles in its metadata, which every copy of it shares.
+    private static void TakeRoomVolumes(Node3D scene)
+    {
+        var faces = new System.Collections.Generic.List<Vector3>();
+        foreach (var mi in scene.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>().ToList())
+        {
+            if (!DaocAssets.Nif.GltfExporter.IsRoomVolume(mi.Name.ToString()))
+                continue;
+            Transform3D toScene = Transform3D.Identity;
+            for (Node? n = mi; n is not null && n != scene; n = n.GetParent())
+                if (n is Node3D n3)
+                    toScene = n3.Transform * toScene;
+            if (mi.Mesh is not null)
+                foreach (Vector3 v in mi.Mesh.GetFaces())
+                    faces.Add(toScene * v);
+            mi.GetParent()?.RemoveChild(mi);
+            mi.Free();
+        }
+        if (faces.Count > 0)
+            scene.SetMeta(RoomFacesMeta, faces.ToArray());
     }
 
     /// <summary>

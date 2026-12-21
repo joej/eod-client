@@ -36,6 +36,11 @@ public sealed record NifMesh
     /// (NifFile.ClimbOf). The exporter keeps such a shape as a climb volume: never drawn, solid, and climbed.</summary>
     public byte Climb { get; init; }
 
+    /// <summary>Under a dungeon piece's "Bounding" node: the room's volume, never drawn and not solid, which the client casts
+    /// a vertical ray against to find which room a point is in (daoc-re's dungeon note). Exported as a room volume
+    /// (GltfExporter.RoomVolumePrefix).</summary>
+    public bool Bounding { get; init; }
+
     public const byte PlainClimb = 1, WallClimb = 2;
 
     /// <summary>The shape's <c>NiMaterialProperty</c> emissive colour (RGB, 0..1), when not black: the light it gives

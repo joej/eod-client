@@ -171,12 +171,15 @@ public static class ZoneExport
         // Doors (DungeonDoors): each door of each placed dungeon room or prop, or outdoor fixture, by the row it is placed on.
         // A dungeon numbers them by room, an outdoor zone by the fixture's Unique Id; a city's buildings aren't numbered yet.
         var doors = new List<DungeonDoor>();
+        var rooms = new StringBuilder("row,room\n");
         var doorsOf = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase);
         int zoneNumber = int.TryParse(DungeonScope(zoneDatMpk).AsSpan(4), NumberStyles.Integer, CultureInfo.InvariantCulture, out int zn) ? zn : -1;
         foreach (ZoneFixture f in layout.Fixtures)
         {
             if (!glbByNif.TryGetValue(f.NifName, out string? glb))
                 continue;
+            if (dungeon && f.Room >= 0 && f.Label.StartsWith("room ", StringComparison.Ordinal))
+                rooms.Append(string.Create(CultureInfo.InvariantCulture, $"{placed},{f.Room}\n"));
             int doorGroup = dungeon ? f.Room : f.UniqueId;
             if (doorGroup >= 0 && zoneNumber >= 0)
             {
@@ -198,6 +201,13 @@ public static class ZoneExport
             placed++;
         }
         File.WriteAllText(Path.Combine(outDir, "zone.csv"), sb.ToString());
+        // A dungeon's rooms: which zone.csv row is which dungeon.place room (rows skip rooms whose piece is missing), for
+        // the client's point → room lookup (its water planes go by room).
+        string roomsPath = Path.Combine(outDir, "rooms.csv");
+        if (rooms.Length > "row,room\n".Length)
+            File.WriteAllText(roomsPath, rooms.ToString());
+        else if (File.Exists(roomsPath))
+            File.Delete(roomsPath);
         string doorsPath = Path.Combine(outDir, "doors.csv");
         if (doors.Count > 0)
             File.WriteAllText(doorsPath, DungeonDoors.ToCsv(doors));

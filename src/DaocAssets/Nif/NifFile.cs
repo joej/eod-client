@@ -501,7 +501,7 @@ public static partial class NifFile
         HashSet<int> seen, List<NifMesh> meshes, bool helper = false, int alpha = -1, int stencil = -1, int zbuffer = -1,
         bool numberedHelper = false, int vertexColor = -1, Skeleton4x? skeleton = null, int parentJoint = -1, bool collision = false,
         bool keepsMaterial = false, IReadOnlyDictionary<int, int>? movers = null, int mover = -1, string? branches = null, byte climb = 0,
-        List<NifBillboard>? billboards = null, int billboard = -1, bool restHidden = false, bool inAnim = false)
+        List<NifBillboard>? billboards = null, int billboard = -1, bool restHidden = false, bool inAnim = false, bool bounding = false)
     {
         if (index < 0 || index >= blocks.Length || !seen.Add(index))
             return;
@@ -524,6 +524,7 @@ public static partial class NifFile
         bool underAnim = inAnim || IsAnimNode(b.Name);
         bool underNumbered = numberedHelper || IsNumberedHelperName(b.Name);
         bool underCollision = collision || IsCollisionName(b.Name);
+        bool underBounding = bounding;
         bool keeps = keepsMaterial || KeepsMaterialName(b.Name);
         byte byExtra = ClimbByExtraData(blocks, index);   // read always, so the audit sees it read even where the name already says so
         byte climbs = climb != 0 ? climb : ClimbOf(b.Name) is var byName and not 0 ? byName : byExtra;
@@ -559,7 +560,8 @@ public static partial class NifFile
                     nodeAlpha, nodeStencil, nodeZ, underNumbered,
                     nodeVertexColor, skeleton, joint, collision: underCollision, keepsMaterial: keeps, movers: movers, mover: moves,
                     branches: branches, climb: climbs, billboards: billboards, billboard: billboard,
-                    restHidden: underRestHidden, inAnim: underAnim);
+                    restHidden: underRestHidden, inAnim: underAnim,
+                    bounding: underBounding || (child >= 0 && child < blocks.Length && IsRoomBounding(b.Name, blocks[child].Name)));
         }
         else if (b.Type is "NiTriShape" or "NiTriStrips")
         {
@@ -579,7 +581,7 @@ public static partial class NifFile
                     with
                     {
                         Helper = underHelper || (underNumbered && texture is null), Collision = underCollision, Climb = climbs,
-                        Emissive = ShapeEmissive(blocks, b), KeepsMaterial = keeps, Mover = moves, Branches = branches,
+                        Bounding = underBounding, Emissive = ShapeEmissive(blocks, b), KeepsMaterial = keeps, Mover = moves, Branches = branches,
                         KeepMaterial = ShapeKeepMaterial(blocks, b), Billboard = billboard,
                         RestHidden = underRestHidden, InAnim = underAnim,
                         MorphTargets = skeleton is null ? Morphs4x(blocks, b, geom.Vertices.Length, w) : null,
@@ -702,6 +704,11 @@ public static partial class NifFile
     // water surface: an untextured grey outline of the pool at the waterline, drawn over by the dungeon's water planes
     // (dungeon.water; Midgard's Abandoned Mines' CMineRoom05_water drew a flat grey-white pool), so not drawn either
     // (inferred). "Visible", "Collidee", "pickee" and the doors and climbs are handled as anywhere else.
+    // A dungeon piece's room volume: its "Bounding" node, directly under "dungswitch" (creatures have "bounding" nodes too,
+    // which are not rooms).
+    internal static bool IsRoomBounding(string parent, string name) =>
+        string.Equals(parent, "dungswitch", StringComparison.OrdinalIgnoreCase) && string.Equals(name, "bounding", StringComparison.OrdinalIgnoreCase);
+
     internal static bool IsDungeonHelper(string parent, string name) =>
         string.Equals(parent, "dungswitch", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(name)
         && (name.Equals("bounding", StringComparison.OrdinalIgnoreCase)

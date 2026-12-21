@@ -86,6 +86,14 @@ public static class GltfExporter
                 // A collision volume (under "collidee", "collider", "collision …") is kept as never-drawn geometry
                 // the client collides with (CollisionPrefix), and so is a climb volume (ClimbPrefix, WallClimbPrefix).
                 // Other helpers (pick, shadow) are left out.
+                if (mesh.Bounding && mesh.Triangles.Length > 0)
+                {
+                    // Under a moving node (a door part) it hangs on that node, as collision volumes do.
+                    string room = Unique(RoomVolumePrefix + NodeName(mesh));
+                    (mover is null ? scene.AddRigidMesh(BuildCollisionMesh(mesh), Matrix4x4.Identity)
+                        : scene.AddRigidMesh(BuildCollisionMesh(mesh), mover.CreateNode(room))).WithName(room);
+                    continue;
+                }
                 if ((mesh.Collision || mesh.Climb != 0) && mesh.Triangles.Length > 0)
                 {
                     string name = VolumePrefix(mesh) + NodeName(mesh);
@@ -282,7 +290,9 @@ public static class GltfExporter
             {
                 // Collision and climb volumes, as in a static model: a rigged model can have them too (dungeon room
                 // STONERoom06's walls and floor beside its swinging chains; the boiling-oil siege pot's box).
-                if ((mesh.Collision || mesh.Climb != 0) && mesh.Triangles.Length > 0)
+                if (mesh.Bounding && mesh.Triangles.Length > 0)
+                    scene.AddRigidMesh(BuildCollisionMesh(mesh), Matrix4x4.Identity).WithName(RoomVolumePrefix + NodeName(mesh));
+                else if ((mesh.Collision || mesh.Climb != 0) && mesh.Triangles.Length > 0)
                     scene.AddRigidMesh(BuildCollisionMesh(mesh), Matrix4x4.Identity).WithName(VolumePrefix(mesh) + NodeName(mesh));
                 continue;
             }
@@ -374,6 +384,12 @@ public static class GltfExporter
     /// <summary>Whether a converted node is a collision or climb volume: never drawn, by any loader (a white sheet if it
     /// were). Godot keeps the name as written; a node that copies of it were numbered from ("eodcollide_wall2") counts.</summary>
     public static bool IsVolume(string nodeName) => nodeName.StartsWith(CollisionPrefix, StringComparison.Ordinal);
+
+    /// <summary>A dungeon room's volume (its piece's "Bounding" meshes): never drawn, not solid; the client finds which room
+    /// a point is in by a vertical ray against them.</summary>
+    public const string RoomVolumePrefix = "eodroom_";
+
+    public static bool IsRoomVolume(string nodeName) => nodeName.StartsWith(RoomVolumePrefix, StringComparison.Ordinal);
 
     private static string VolumePrefix(NifMesh m) =>
         m.Climb == NifMesh.WallClimb ? WallClimbPrefix : m.Climb == NifMesh.PlainClimb ? ClimbPrefix : CollisionPrefix;

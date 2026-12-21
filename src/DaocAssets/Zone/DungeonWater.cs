@@ -4,8 +4,8 @@
 // relative to the plane's position, which is in the dungeon's frame (DungeonLayout.FramePoint), as the rooms' are
 // (daoc-re's dungeon notes, 2026-11-10 and 2026-11-11). Each plane is drawn as a 10 × 10 grid with its texture tiled once
 // per 512 units. Type: 4 lake water, 6 lava, anything else (−1, 0) river-style water; the install's 32 planes in 11
-// dungeons are −1 (23) and 4 (9). dungeon.water.csv ("room, plane") lists the rooms a plane belongs to: retail shows only
-// the current room's planes; ours shows every plane (the room lookup isn't built).
+// dungeons are −1 (23) and 4 (9). dungeon.water.csv ("room, plane") lists the rooms a plane belongs to: only the current room's
+// planes are shown, as retail shows them (the room lookup: DungeonRooms, WorldView.Rooms).
 // Checked 2026-11-17: each plane's surface is within a few units of the water height its rooms give in dungeon.place
 // (column 10, region z), and the room floors lie under it (mpk dungeoncheck).
 
@@ -125,6 +125,14 @@ public static class DungeonWater
     }
 
     /// <summary>A water.csv row (<see cref="ZoneWater.CsvHeader"/>): no flow (dungeon planes don't scroll), no colour.</summary>
+    /// <summary>The rooms a water.csv name lists ("plane 0 rooms 53 54 55" → 53, 54, 55; none → empty).</summary>
+    public static IReadOnlyList<int> RoomsOf(string name)
+    {
+        int at = name.IndexOf(" rooms ", StringComparison.Ordinal);
+        return at < 0 ? [] : name[(at + 7)..].Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Select(t => int.TryParse(t, NumberStyles.Integer, CultureInfo.InvariantCulture, out int r) ? r : -1).Where(r => r >= 0).ToList();
+    }
+
     public static string CsvRow(DungeonWaterPlane p, IReadOnlyList<int> rooms) => string.Join(",",
         p.MeshName, $"plane {p.Id}" + (rooms.Count > 0 ? " rooms " + string.Join(' ', rooms) : ""), p.Kind,
         p.Height.ToString("0.###", CultureInfo.InvariantCulture),

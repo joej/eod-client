@@ -55,7 +55,7 @@ internal static partial class Cli
             static int Solid(NifMesh m) => m.Triangles.Count(t => m.Vertices[t.A] != m.Vertices[t.B]
                 && m.Vertices[t.B] != m.Vertices[t.C] && m.Vertices[t.A] != m.Vertices[t.C]);
             int nifTris = model.Meshes.Where(m => !m.Helper).Sum(Solid);
-            int nifVolumeTris = model.Meshes.Where(m => m.Helper && (m.Collision || m.Climb != 0)).Sum(Solid);
+            int nifVolumeTris = model.Meshes.Where(m => m.Helper && (m.Collision || m.Climb != 0 || m.Bounding)).Sum(Solid);
             int glbTris = 0, glbVolumeTris = 0;
             foreach (Node n in root.LogicalNodes)
                 if (n.Mesh is { } mesh)
