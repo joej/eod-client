@@ -855,6 +855,8 @@ public partial class WorldView
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             if (System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--list-drawn") >= 0)
                 ListDrawnEmpty(name);   // works headless (no frame needed)
+            if (name == poses[0].Name)
+                await WaitForStillPicture(name);
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             Image img = GetViewport().GetTexture().GetImage();
             string path = dir.PathJoin(name + ".png");
@@ -869,6 +871,39 @@ public partial class WorldView
             GetTree().CallDeferred(SceneTree.MethodName.Quit, 0);
         else
             QuitPressed?.Invoke();
+    }
+
+    // The first pose of a shot set: until the picture stops changing (under 0.5% of pixels by more than 4 levels
+    // between samples 10 frames apart), at most 8 s. The world's light is still settling there (the sky's reflection
+    // map, its crossfade): two runs of the same code differed at the first pose only (A8, 2026-12-20). Particles and
+    // water keep moving, hence a share, not an exact match. Headless (no picture): no wait.
+    private async System.Threading.Tasks.Task WaitForStillPicture(string pose)
+    {
+        if (DisplayServer.GetName() == "headless")
+            return;
+        double start = Time.GetTicksMsec() / 1000.0;
+        byte[]? before = null;
+        float changed = 1;
+        while (Time.GetTicksMsec() / 1000.0 - start < 8)
+        {
+            for (int k = 0; k < 10; k++)
+                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            Image img = GetViewport().GetTexture().GetImage();
+            img.Convert(Image.Format.Rgb8);
+            byte[] now = img.GetData();
+            if (before is not null && before.Length == now.Length)
+            {
+                int moved = 0;
+                for (int i = 0; i + 2 < now.Length; i += 3)
+                    if (System.Math.Abs(now[i] - before[i]) > 4 || System.Math.Abs(now[i + 1] - before[i + 1]) > 4 || System.Math.Abs(now[i + 2] - before[i + 2]) > 4)
+                        moved++;
+                changed = moved / (now.Length / 3f);
+                if (changed < 0.005f)
+                    break;
+            }
+            before = now;
+        }
+        Log.Print(Inv($"[shots] {pose}: picture settled after {Time.GetTicksMsec() / 1000.0 - start:0.0} s ({changed * 100:0.##}% still changing)"));
     }
 
     // Like CharacterScreen's paths: relative to the shell's working directory, not godot/.
