@@ -108,8 +108,8 @@ public static class KeepLayout
 
     /// <summary>The door numbers the client gives a piece (daoc-re's keep-door note §3): for n = 1…9 it looks for a node
     /// named exactly "door00n" (any case) and stops at the first missing n, so suffixed names (door001s, Door001V) never
-    /// count and nothing after a gap does. <paramref name="names"/>: the piece's door names (ours: its door animations,
-    /// so a door node without keys counts as missing).</summary>
+    /// count and nothing after a gap does. <paramref name="names"/>: the piece's door names (the client's: its door part
+    /// nodes, with keyframes or not).</summary>
     public static IEnumerable<int> DoorNumbers(IEnumerable<string> names)
     {
         var have = new HashSet<string>(names, StringComparer.OrdinalIgnoreCase);

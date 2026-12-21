@@ -175,23 +175,29 @@ public partial class WorldView
         TagKeepDoors(node, k.KeepId, c.ComponentId);
     }
 
-    // A piece's doors (its door001… animations): their parts tagged with the door's id (for clicks), a player of their own
-    // each, and kept by id for 0x99 (WorldView.Doors).
+    // A piece's doors (its door001… nodes, with keyframes or not, as the client looks them up by name): their parts tagged
+    // with the door's id (for clicks), a player of their own each when the door moves, and kept by id for 0x99
+    // (WorldView.Doors; a keyless door only changes state and collision there).
     private void TagKeepDoors(Node3D model, ushort keepId, ushort componentId)
     {
-        if (FindAnimationPlayer(model) is not AnimationPlayer imported)
-            return;
-        foreach (int n in KeepLayout.DoorNumbers(imported.GetAnimationList().Select(a => a.ToString())).ToList())
+        AnimationPlayer? imported = FindAnimationPlayer(model);
+        foreach (int n in KeepLayout.DoorNumbers(DoorNames(model)).ToList())
         {
             string door = $"door{n:000}";
             if (KeepLayout.DoorId(keepId, componentId, door) is not uint id)
                 continue;
             foreach (Node3D part in DoorParts(model, door))
                 part.SetMeta("door_id", (long)id);
+            _keepDoors[id] = (model, door);
+            if (imported is null || !imported.HasAnimation(door))
+            {
+                if (_keepDoorsOpen.Contains(id))
+                    _stillDoorsOpen.Add(id);   // a rebuilt keyless door the server last opened: open again (state only)
+                continue;
+            }
             var player = new AnimationPlayer { Name = DoorPlayerPrefix + door };
             player.AddAnimationLibrary("", imported.GetAnimationLibrary(""));
             model.AddChild(player);
-            _keepDoors[id] = (model, door);
             // A rebuilt piece (0x6D, a realm change) starts closed; the client may not re-apply the state (daoc-re), so we
             // do: a door the server last opened stands open again.
             if (_keepDoorsOpen.Contains(id))
@@ -201,6 +207,25 @@ public partial class WorldView
                 SetDoorBlocking(model, door, false);
             }
         }
+    }
+
+    // The door names among a model's parts ("door001__<part>" → "door001").
+    private static System.Collections.Generic.IEnumerable<string> DoorNames(Node model)
+    {
+        var names = new System.Collections.Generic.HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
+        var stack = new System.Collections.Generic.Stack<Node>();
+        stack.Push(model);
+        while (stack.Count > 0)
+        {
+            Node n = stack.Pop();
+            string name = n.Name.ToString();
+            int cut = name.IndexOf(DaocAssets.Nif.GltfExporter.DoorPartSeparator, System.StringComparison.Ordinal);
+            if (cut > 0 && DaocAssets.Nif.NifFile.IsDoorNode(name[..cut]))
+                names.Add(name[..cut]);
+            foreach (Node c in n.GetChildren())
+                stack.Push(c);
+        }
+        return names;
     }
 
     private void DropKeepPart(Node3D node)
