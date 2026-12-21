@@ -1,0 +1,7 @@
+# Fixed camera poses for the grass tufts (daoc-re RE/114) for tools/shots.sh: name X Y Z YAW PITCH
+# zone: 0
+# (region units; yaw degrees clockwise from north; pitch degrees, negative looks down). Camera about standing height
+# over the zone's densest grass near Prydwen (densemap). Compare with SHOTS_ARGS="--no-grass" at the same --time.
+meadow_east   582144 533300 2330   0 -12   # east of Prydwen: the densest grass block nearby
+meadow_low    582144 533300 2290  90 -15   # the same, low, looking east
+meadow_sw     567808 540460 2580   0 -12   # south-west of Prydwen

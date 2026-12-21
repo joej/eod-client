@@ -70,6 +70,7 @@ ZONE_SRC   := $(COMMON_SRC) $(filter-out $(A)/Zone/ZoneAudit.cs,$(wildcard $(A)/
               $(wildcard $(CLIENT)/zones/textures/LIGHTDEF.CSV $(CLIENT)/zones/textures/lightdef.csv)
 # A zone's sky file: the zone code and the sky command, plus zones.dat (which sky, override_time) and the skies.
 SKY_SRC    := $(ZONE_SRC) $(X)/Cli.Sky.cs $(wildcard $(CLIENT)/zones/zones.mpk $(CLIENT)/zones/sky/sky.mpk)
+GRASS_SRC  := $(ZONE_SRC) $(X)/Cli.Grass.cs $(A)/Zone/Grass.cs $(A)/Zone/Pcx.cs $(wildcard $(CLIENT)/zones/zones.mpk $(CLIENT)/zones/textures/grass*)
 TOOL_SRC   := $(shell find $(A) tools/AssetExtract -name '*.cs' -not -path '*/obj/*' -not -path '*/bin/*') \
               $(A)/DaocAssets.csproj tools/AssetExtract/AssetExtract.csproj
 
@@ -164,6 +165,13 @@ $(ZONEDIR)/zone$(1)/sky.csv: $$(zone$(1)_DAT) $$(zone$(1)_CSV) $(INDEX) $(SKY_SR
 	@mkdir -p $$(@D)
 	$(MPK) sky $$(zone$(1)_DAT) --index $(INDEX) --library $(LIB) --out $$(@D)
 
+# Grass tufts (outdoor zones): the maps and ground heights as grass.bin, the region's set as grass.txt, the set's
+# table and texture in $(LIB)/grass/. A zone without grass maps gets neither, so the stamp is grass.done.
+$(ZONEDIR)/zone$(1)/grass.done: $$(zone$(1)_DAT) $(GRASS_SRC) | $(TOOL)
+	@mkdir -p $$(@D)
+	$(MPK) grass $$(zone$(1)_DAT) --library $(LIB) --out $$(@D)
+	@touch $$@
+
 # A dungeon's rooms placed as the client places them: do the doorways of each portals.csv link meet (mpk dungeoncheck)?
 # It also moves the landing spot (travel, --goto) onto a floor of the rooms when the exit doorway's isn't on one.
 $(ZONEDIR)/zone$(1)/dungeoncheck.md: $(ZONEDIR)/zone$(1)/zone.csv | $(TOOL)
@@ -180,7 +188,7 @@ $(ZONEDIR)/zone$(1)/zonecheck.md: $(ZONEDIR)/zone$(1)/zone.csv $(KNOWN) $(ZONE_S
 # A capital city is all models: no terrain, and no water in its SECTOR.DAT. A dungeon is its rooms, props and water
 # planes (dungeon.water).
 zone$(1): $(addprefix $(ZONEDIR)/zone$(1)/,$(if $(filter city,$(zone$(1)_KIND)),zone.csv sky.csv zonecheck.md,$(if \
-	$(filter dungeon,$(zone$(1)_KIND)),zone.csv water.done sky.csv zonecheck.md dungeoncheck.md,terrain.glb zone.csv water.done sky.csv zonecheck.md)))
+	$(filter dungeon,$(zone$(1)_KIND)),zone.csv water.done sky.csv zonecheck.md dungeoncheck.md,terrain.glb zone.csv water.done sky.csv grass.done zonecheck.md)))
 
 ifneq ($(2),$(1))
 .PHONY: zone$(2) check-zone$(2)

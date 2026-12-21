@@ -50,6 +50,9 @@ internal static partial class Cli
         if (command == "sky")
             return SkyCmd(args);
 
+        if (command == "grass")
+            return GrassCmd(args);
+
         if (command == "sounds")
             return SoundsCmd(args);
 
@@ -173,6 +176,7 @@ internal static partial class Cli
               mpk zonecheck <dat<NNN>.mpk> --zone DIR --library LIBDIR --offset X Y [--size W H] [--known FILE] [--out FILE.md]
               mpk dungeoncheck <dat<NNN>.mpk> --index INDEX [--out FILE.md]   (a dungeon's rooms placed: do the doorways of each portals.csv link meet?)
               mpk water    <dat<NNN>.mpk> --offset X Y --out DIR [--size W H] [--index index.json --library LIBDIR]
+              mpk grass    <dat<NNN>.mpk> --library LIBDIR --out DIR
               mpk sky      <dat<NNN>.mpk> --out DIR [--name albion] [--skympk <zones/sky/sky.mpk>] [--index index.json --library LIBDIR]
               mpk loading  <client-dir> --out DIR   (region loading screens: pictures, tips, bar, font)
               mpk trees    <client-dir> --out DIR   (tree model names, DIR/trees.txt: line of sight ignores trees)

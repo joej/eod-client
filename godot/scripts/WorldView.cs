@@ -1341,6 +1341,7 @@ public partial class WorldView : Node3D
         Lap(3);
         NifParticles.UpdateTimelines(GetTree());   // particle systems that start, stop or show over their cycle
         NifParticles.UpdateGlow(GetTree(), _camera);   // the glow pass only while a glowing system is in view
+        UpdateGrass();   // the grass blocks around the camera
         Lap(4);
         NifParticles.UpdateTrails(GetTree());      // emitters moving on their own leave their particles behind
         Lap(5);

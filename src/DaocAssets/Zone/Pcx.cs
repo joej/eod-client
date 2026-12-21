@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // A minimal reader for the 8-bit, single-plane, RLE-encoded PCX images DAoC uses for zone data
-// (terrain.pcx heightmap, offset.pcx). We need only the raw byte-per-pixel grid, not the palette.
+// (terrain.pcx heightmap, offset.pcx): the byte-per-pixel grid, and the palette when the file has one (shademap.pcx).
 // Format: ZSoft PCX (manufacturer 0x0A), 128-byte header, then PCX run-length encoding.
 
 using System.Buffers.Binary;
@@ -15,6 +15,8 @@ public sealed class Pcx
     public required int Height { get; init; }
     /// <summary>Row-major pixel values, length Width*Height.</summary>
     public required byte[] Pixels { get; init; }
+    /// <summary>The 256-colour palette after the image (768 bytes, r g b per index), or null when the file has none.</summary>
+    public byte[]? Palette { get; init; }
 
     /// <summary>The value at (x, y), clamped to the image bounds.</summary>
     public byte At(int x, int y)
@@ -80,6 +82,8 @@ public sealed class Pcx
         for (int y = 0; y < height; y++)
             Array.Copy(raw, y * bytesPerLine, pixels, y * width, width);
 
-        return new Pcx { Width = width, Height = height, Pixels = pixels };
+        // A VGA palette: a 0x0C marker, then 256 x (r, g, b), at the very end of the file.
+        byte[]? palette = d.Length >= 128 + 769 && d[^769] == 0x0C ? d[^768..].ToArray() : null;
+        return new Pcx { Width = width, Height = height, Pixels = pixels, Palette = palette };
     }
 }

@@ -22,6 +22,7 @@ public partial class WorldView
         int at = System.Array.IndexOf(args, "--lighting");
         bool modern = at >= 0 && at + 1 < args.Length ? args[at + 1] == "modern" : ClientSettings.ModernLighting;
         ClassicLighting.On = !modern;
+        _grassOff = System.Array.IndexOf(args, "--no-grass") >= 0;   // a dev run without grass (WorldView.Grass)
         Log.Print($"[world] lighting: {(modern ? "modern" : "classic")}");
         // Both: Classic converts every lit material, Modern only double-sided cut-outs (ClassicLighting.Wrap).
         GetTree().NodeAdded += QueueForLight;

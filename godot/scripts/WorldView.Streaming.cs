@@ -74,6 +74,7 @@ public partial class WorldView
         _zones[parts.Id] = parts;
         var watch = System.Diagnostics.Stopwatch.StartNew();
         AddChild(parts.Root);
+        AddGrass(parts);
         Log.Print($"[stream] zone {parts.Id} in: {parts.Seconds:0.0} s of building, added in {watch.Elapsed.TotalMilliseconds:0} ms " +
             $"({parts.Placed} objects, {_zones.Count} zone(s) loaded)");
     }
@@ -213,6 +214,7 @@ public partial class WorldView
         if (!_zones.Remove(id, out ZoneParts? parts))
             return;
         parts.Root.QueueFree();
+        DropGrass(id);
         foreach (uint door in parts.Doors.Keys)
         {
             _doorsOpen.Remove(door);   // its models come back closed: the next 0x99 must apply again
