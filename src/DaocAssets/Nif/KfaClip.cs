@@ -21,6 +21,10 @@ public sealed record KfaTrack(
 /// <summary>A clip: its tracks and length (the controllers' stop time).</summary>
 public sealed record KfaClip(float Duration, IReadOnlyList<KfaTrack> Tracks)
 {
+    /// <summary>The clip's hit time in ms (animnifs.csv "hit time"; 0 = none, the client then uses 400 ms): when a swing
+    /// lands. Written to the glTF animation's extras as "hit_ms".</summary>
+    public int HitMs { get; init; }
+
     /// <summary>Reads a 4.x .kfa. <paramref name="boneNames"/> is figures/animnode.dat, one name per line.</summary>
     public static KfaClip Read(ReadOnlySpan<byte> bytes, IReadOnlyList<string> boneNames)
     {

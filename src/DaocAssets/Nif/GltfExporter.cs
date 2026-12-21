@@ -30,6 +30,11 @@ public static class GltfExporter
         foreach (NifAnimation a in model.Animations)
             if (a.Name == NifAnimation.Anims && root.LogicalAnimations.FirstOrDefault(x => x.Name == a.Name) is { } anim)
                 anim.Extras = new System.Text.Json.Nodes.JsonObject { ["far_units"] = a.FarUnits };
+        // A clip's hit time (the swing lands then; 0 = none, the client uses 400 ms).
+        if (clips is not null)
+            foreach ((string name, KfaClip clip) in clips)
+                if (clip.HitMs > 0 && root.LogicalAnimations.FirstOrDefault(x => x.Name == name) is { } anim)
+                    anim.Extras = new System.Text.Json.Nodes.JsonObject { ["hit_ms"] = clip.HitMs };
         root.SaveGLB(path);
     }
 

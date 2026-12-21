@@ -6,9 +6,9 @@
 //   our current target. The weapon's Combat Stance gives a base canims slot, plus a random 0-2; the dual-wield codes pick
 //   the left-hand or both-hands swings.
 // - at T the defender reacts: a parry, block or evade by its own weapon, or on a hit (0x0A and up) a flinch (the run
-//   flinch on the move), unless it is busy in another clip. T is the swing clip's hit time, 400 ms when that is 0, as it
-//   is for most clips; ours is always 400 ms (the hit time isn't carried into the figures yet), and a parry starts at T
-//   rather than T minus its own hit time.
+//   flinch on the move), unless it is busy in another clip. T is the swing clip's hit time (ClipHits), 400 ms when that is
+//   0, as it is for most clips, or when no swing is shown; a parry, block or evade starts at T minus its own clip's hit
+//   time (not before now), so its hit lands on the swing's. Hit sounds play at T.
 // - the defender's health % updates its target window; when we are hit with no target, the attacker becomes it
 //   (retail: inferred), and it is our last attacker (Shift+Tab).
 // The figures carry the clips as "c<slot>" (MonsterTables.CombatSlots); an empty slot falls back to slot 0, as retail's
@@ -23,8 +23,6 @@ namespace EodClient;
 
 public partial class WorldView
 {
-    private const double HitSeconds = 0.4;
-
     private ushort _lastAttacker;
     private bool _runningForward;
     private bool _holdMoving;   // our body's clip (the run flinch) keeps playing on the move
@@ -33,7 +31,6 @@ public partial class WorldView
     {
         int? healthBefore = c.DefenderId == SelfId ? _vitals?.HealthPercent
             : _entities.TryGetValue(c.DefenderId, out Entity? was) ? was.Health : null;
-        CombatSound(c, healthBefore);
         if (_entities.TryGetValue(c.DefenderId, out Entity? defender))
         {
             defender.Health = c.DefenderHealth;
@@ -59,12 +56,50 @@ public partial class WorldView
             } + (int)(GD.Randi() % 3);
             swing = PlayCombatClip(c.AttackerId, slot);
         }
+        double hit = ClipHits.SwingSeconds(swing == "" ? null : AnimOf(c.AttackerId), swing);
+        CombatSound(c, healthBefore, hit);
         StartTrail(c);   // a styled hit's weapon trail (WorldView.Trails)
         Log.Print($"[combat] #{c.AttackerId} -> #{c.DefenderId}: result {c.Result}, weapon {c.WeaponModel}, style {c.Style}, " +
                 $"health {c.DefenderHealth}%, swing {(swing == "" ? "-" : swing)}");
 
-        if (c.Result is CombatAnimation.Parried or CombatAnimation.Blocked or CombatAnimation.Evaded || c.IsHit)
-            GetTree().CreateTimer(HitSeconds).Timeout += () => React(c.DefenderId, c.Result);
+        if (ReactionSlot(c.DefenderId, c.Result) is int reaction)
+        {
+            // Started early by the reaction clip's own hit time, so it lands on the swing's.
+            double lead = ClipHits.Seconds(AnimOf(c.DefenderId), CombatClipOf(c.DefenderId, reaction));
+            AfterSeconds(Math.Max(0, hit - lead), () => React(c.DefenderId, c.Result));
+        }
+        else if (c.IsHit)
+            AfterSeconds(hit, () => React(c.DefenderId, c.Result));
+    }
+
+    private void AfterSeconds(double seconds, System.Action action)
+    {
+        if (seconds <= 0)
+            action();
+        else
+            GetTree().CreateTimer(seconds).Timeout += action;
+    }
+
+    // Our body's or a figure's animation player.
+    private AnimationPlayer? AnimOf(ushort id) =>
+        id == SelfId ? _bodyAnim : _entities.TryGetValue(id, out Entity? e) ? e.Player : null;
+
+    // The clip a combat slot plays on a figure (its own, else slot 0's).
+    private string CombatClipOf(ushort id, int slot) =>
+        AnimOf(id) is { } p && !p.HasAnimation($"c{slot}") && p.HasAnimation("c0") ? "c0" : $"c{slot}";
+
+    // A parry, block or evade's clip slot, by the defender's own weapon; null for anything else.
+    private int? ReactionSlot(ushort id, byte result)
+    {
+        if (result is not (CombatAnimation.Parried or CombatAnimation.Blocked or CombatAnimation.Evaded))
+            return null;
+        int stance = DefenderStance(id);
+        return result switch
+        {
+            CombatAnimation.Parried => stance switch { 2 => 38, 3 => 35, 9 => 100, 10 => 101, 11 => 102, 12 => 103, _ => 32 },
+            CombatAnimation.Blocked => 41,   // always, whatever the defender holds (retail doesn't check for a shield)
+            _ => stance switch { 2 => 39, 3 => 36, _ => 33 },
+        };
     }
 
     private string GearPath => (_libraryPath ?? "").PathJoin("models").PathJoin("cata_gear.json");
@@ -82,15 +117,7 @@ public partial class WorldView
 
     private void React(ushort id, byte result)
     {
-        int stance = DefenderStance(id);
-        int? slot = result switch
-        {
-            CombatAnimation.Parried => stance switch { 2 => 38, 3 => 35, 9 => 100, 10 => 101, 11 => 102, 12 => 103, _ => 32 },
-            CombatAnimation.Blocked => 41,   // always, whatever the defender holds (retail doesn't check for a shield)
-            CombatAnimation.Evaded => stance switch { 2 => 39, 3 => 36, _ => 33 },
-            _ => null,
-        };
-        if (slot is { } s)
+        if (ReactionSlot(id, result) is { } s)
         {
             PlayCombatClip(id, s);
             return;

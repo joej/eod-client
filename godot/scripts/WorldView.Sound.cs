@@ -193,7 +193,7 @@ public partial class WorldView
     }
 
     // S→C 0xBC's sounds; health is the defender's before this packet (null: unknown).
-    private void CombatSound(CombatAnimation c, int? healthBefore)
+    private void CombatSound(CombatAnimation c, int? healthBefore, double hitSeconds)
     {
         if (Audio is not GameAudio audio || _soundSets is null || c.AttackerId == 0)
             return;
@@ -223,7 +223,7 @@ public partial class WorldView
         if (impact is null && pain is null)
             return;
         ushort defender = c.DefenderId;
-        GetTree().CreateTimer(HitSeconds).Timeout += () =>
+        GetTree().CreateTimer(hitSeconds).Timeout += () =>
         {
             FigureSound(defender, impact);
             FigureSound(defender, pain);

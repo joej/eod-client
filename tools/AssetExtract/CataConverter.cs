@@ -68,7 +68,7 @@ internal sealed class CataConverter : IDisposable
             {
                 if (!_clips.TryGetValue(kfa, out KfaClip? k))
                 {
-                    try { k = _animFiles.TryGetValue(kfa, out string? path) ? KfaClip.Read(DaocAssets.InstallFiles.ReadAllBytes(path), _boneNames) : null; }
+                    try { k = _animFiles.TryGetValue(kfa, out string? path) ? KfaClip.Read(DaocAssets.InstallFiles.ReadAllBytes(path), _boneNames) with { HitMs = _tables.HitMs(kfa) } : null; }
                     catch (NifFormatException) { k = null; }
                     _clips[kfa] = k;
                 }
@@ -113,7 +113,7 @@ internal sealed class CataConverter : IDisposable
             {
                 if (!_clips.TryGetValue(kfa, out KfaClip? k))
                 {
-                    try { k = _animFiles.TryGetValue(kfa, out string? path) ? KfaClip.Read(DaocAssets.InstallFiles.ReadAllBytes(path), _boneNames) : null; }
+                    try { k = _animFiles.TryGetValue(kfa, out string? path) ? KfaClip.Read(DaocAssets.InstallFiles.ReadAllBytes(path), _boneNames) with { HitMs = _tables.HitMs(kfa) } : null; }
                     catch (NifFormatException) { k = null; }
                     _clips[kfa] = k;
                 }

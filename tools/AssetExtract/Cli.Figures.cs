@@ -11,7 +11,8 @@ internal static partial class Cli
         if (args.Length < 2 || !int.TryParse(args[1], out int modelId)) return Usage();
         if (FigureOptions(args, 2) is not var (gamedata, indexPath, libDir)) return Usage();
 
-        DaocAssets.Figures.FigureSpec? spec = DaocAssets.Figures.MonsterTables.Read(gamedata).Resolve(modelId);
+        var figureTables = DaocAssets.Figures.MonsterTables.Read(gamedata);
+        DaocAssets.Figures.FigureSpec? spec = figureTables.Resolve(modelId);
         if (spec is null) { Console.Error.WriteLine($"figure: no model {modelId} in gamedata.mpk"); return 3; }
         if (spec.Version >= 3) { Console.Error.WriteLine($"figure: model {modelId} ({spec.Name}) is a Catacombs figure: use mpk cata"); return 2; }
 
@@ -37,7 +38,7 @@ internal static partial class Cli
             {
                 string? path = Directory.EnumerateFiles(Path.Combine(install, "anims"))
                     .FirstOrDefault(f => string.Equals(Path.GetFileName(f), kfa, StringComparison.OrdinalIgnoreCase));
-                try { if (path is not null) clips[clip] = KfaClip.Read(DaocAssets.InstallFiles.ReadAllBytes(path), boneNames); }
+                try { if (path is not null) clips[clip] = KfaClip.Read(DaocAssets.InstallFiles.ReadAllBytes(path), boneNames) with { HitMs = figureTables.HitMs(kfa) }; }
                 catch (NifFormatException e) { Console.Error.WriteLine($"  clip {clip} ({kfa}): {e.Message}"); }
             }
         }
@@ -92,7 +93,7 @@ internal static partial class Cli
             {
                 if (!clipCache.TryGetValue(kfa, out KfaClip? k))
                 {
-                    try { k = animFiles.TryGetValue(kfa, out string? path) ? KfaClip.Read(DaocAssets.InstallFiles.ReadAllBytes(path), boneNames) : null; }
+                    try { k = animFiles.TryGetValue(kfa, out string? path) ? KfaClip.Read(DaocAssets.InstallFiles.ReadAllBytes(path), boneNames) with { HitMs = tables.HitMs(kfa) } : null; }
                     catch (NifFormatException) { k = null; }
                     clipCache[kfa] = k;
                 }
@@ -259,7 +260,7 @@ internal static partial class Cli
                 foreach ((string clip, string kfa) in spec.Clips)
                 {
                     string? path = animFiles.GetValueOrDefault(kfa);
-                    try { if (path is not null) clips[clip] = KfaClip.Read(DaocAssets.InstallFiles.ReadAllBytes(path), boneNames); }
+                    try { if (path is not null) clips[clip] = KfaClip.Read(DaocAssets.InstallFiles.ReadAllBytes(path), boneNames) with { HitMs = tables.HitMs(kfa) }; }
                     catch (NifFormatException) { }
                 }
                 GltfExporter.SaveGlb(dressed, outPath + ".tmp", clips);

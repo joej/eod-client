@@ -62,6 +62,7 @@ public static class ModelTexturing
         Billboards.Attach(scene);
         PrepareOwnAnimations(scene);
         FarAnims.Register(scene, state);   // world objects' moving parts pause beyond their far distance
+        ClipHits.Register(scene, state);   // figures' swing and reaction hit times
         return scene;
     }
 

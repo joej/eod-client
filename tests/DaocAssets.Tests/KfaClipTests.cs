@@ -102,6 +102,46 @@ public sealed class KfaClipTests
     }
 
     [Fact]
+    public void AClipsHitTimeRidesOnItsAnimation()
+    {
+        // A swing with a hit time (animnifs.csv "hit time", ms) carries it as glTF extras "hit_ms"; a clip without one, none.
+        var model = new NifModel
+        {
+            Version = new NifVersion(10, 1, 0, 0),
+            Joints = [new NifJoint { Name = "Bip01", Parent = -1, Local = Matrix4x4.Identity }, new NifJoint { Name = "Bip01 Pelvis", Parent = 0, Local = Matrix4x4.Identity }],
+            Meshes =
+            [
+                new NifMesh
+                {
+                    Name = "body", Vertices = [Vector3.Zero, Vector3.UnitX, Vector3.UnitY], Triangles = [(0, 1, 2)],
+                    SkinJoints = [(1, Matrix4x4.Identity)], Skin = [[(0, 1f)], [(0, 1f)], [(0, 1f)]],
+                },
+            ],
+        };
+        KfaClip clip = KfaClip.Read(Clip(), BoneNames);
+        string path = Path.Combine(Path.GetTempPath(), $"hits-{Guid.NewGuid():N}.glb");
+        try
+        {
+            GltfExporter.SaveGlb(model, path, new Dictionary<string, KfaClip> { ["c8"] = clip with { HitMs = 466 }, ["idle"] = clip });
+            var gltf = SharpGLTF.Schema2.ModelRoot.Load(path);
+            Assert.Equal(466, gltf.LogicalAnimations.Single(a => a.Name == "c8").Extras?["hit_ms"]?.GetValue<int>());
+            Assert.Null(gltf.LogicalAnimations.Single(a => a.Name == "idle").Extras);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void AClipFilesHitTimeComesFromAnimnifs()
+    {
+        string animnifs = "Anim,,,,,base\nNIFS,name,NIF Name,frames,fps, fps,type,hit time\n" +
+            "57,Polearm style 5,a_h_w2s_cs01_05.kfa,23,15,15,clamp,466,0\n9,1H slash,a_h_1s.kfa,15,15,15,clamp,0,0\n";
+        var tables = DaocAssets.Figures.MonsterTables.Parse("", "", "", "", animnifs);
+        Assert.Equal(466, tables.HitMs("A_H_W2S_CS01_05.KFA"));
+        Assert.Equal(0, tables.HitMs("a_h_1s.kfa"));
+        Assert.Equal(0, tables.HitMs("unknown.kfa"));
+    }
+
+    [Fact]
     public void ARiggedModelsOwnKeysBecomeItsAllAnimation()
     {
         // A siege engine on Bip01 bones (Catapult_G): its arm's keys sit in the NIF, not in a .kfa.

@@ -451,6 +451,23 @@ public sealed class MonsterTables
     }
 
     /// <summary>The figure for server model id <paramref name="modelId"/>, or null if a table lacks it.</summary>
+    /// <summary>A clip file's hit time in ms (animnifs.csv column 7, "hit time"), 0 when none; a file named by several
+    /// rows takes the first row's.</summary>
+    public int HitMs(string kfa)
+    {
+        if (_hitMs is null)
+        {
+            _hitMs = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            foreach ((int _, string[] row) in _animnifs.OrderBy(kv => kv.Key))
+                if (row.Length > HitTimeColumn && row[2].Trim().Length > 0 && int.TryParse(row[HitTimeColumn].Trim(), out int ms))
+                    _hitMs.TryAdd(row[2].Trim(), ms);
+        }
+        return _hitMs.GetValueOrDefault(kfa.Trim());
+    }
+
+    private Dictionary<string, int>? _hitMs;
+    private const int HitTimeColumn = 7;
+
     public FigureSpec? Resolve(int modelId)
     {
         if (!_monsters.TryGetValue(modelId, out string[]? m) || m.Length < 3 + Slots.Length
