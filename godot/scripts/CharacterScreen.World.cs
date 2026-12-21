@@ -98,6 +98,8 @@ public partial class CharacterScreen
         _world.Relocated += moved => CallDeferred(MethodName.ShowWorldDeferred, moved.Zone.Id);
         _world.RegionChanging += region => Fire(() => FollowRegionChange(region));
         _world.QuitArrived += reply => Fire(() => FinishQuit(reply));
+        WorldView view = _world;
+        view.MovedIntoUnbuilt += () => Fire(() => CoverWhileBuilding(view));
         old?.QueueFree();
         GetTree().Root.AddChild(_world);
     }
@@ -160,6 +162,32 @@ public partial class CharacterScreen
             return;
         }
         HideLoading();
+    }
+
+    // A move within the region to where the zones aren't built (a release, a bind recall, a teleport): the region's
+    // loading screen until the zones around the arrival point are in, built in bigger slices behind it, as on entering
+    // a region (owner 2026-12-20: after a release the world assembled in view for many seconds). Whether retail shows
+    // one here isn't known (ours). At most 30 s.
+    private async Task CoverWhileBuilding(WorldView view)
+    {
+        if (_loading is not null || !IsInstanceValid(view))
+            return;   // a region change's screen is up already
+        ShowLoading(view.RegionId, 0.3);
+        view.BehindLoadingScreen = true;
+        ulong started = Time.GetTicksMsec(), until = started + 30_000;
+        Log.Print("[loading] moved by the server into zones not built: loading screen up");
+        while (IsInstanceValid(view) && !view.ZonesReady && Time.GetTicksMsec() < until)
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            if (IsInstanceValid(view))
+                _loading?.SetProgress(0.3 + 0.7 * view.ZoneLoadProgress);
+        }
+        if (IsInstanceValid(view))
+            view.BehindLoadingScreen = false;
+        _loading?.SetProgress(1);
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        HideLoading();
+        Log.Print($"[loading] zones in after {(Time.GetTicksMsec() - started) / 1000.0:0.0} s: loading screen down");
     }
 
     // The loading screen shown while the server moves the character to another region (LoadingScreen).

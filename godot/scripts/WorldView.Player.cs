@@ -565,6 +565,10 @@ public partial class WorldView
         Stream(0, force: true);
         _bodyYaw = YawFromHeading(p.Heading);
         _body.Rotation = new Vector3(0, _bodyYaw, 0);
+        // The zone of the new spot not built (a release, a recall, a teleport): the owner covers it and its neighbours with the
+        // loading screen until they're in, rather than the world assembling in view (owner 2026-12-20, T125).
+        if (_streaming && _hereMissing)
+            MovedIntoUnbuilt?.Invoke();
     }
 
     // The point the chase camera orbits: 68 units above the feet, as retail's (camera note "Pivot"; retail also scales

@@ -227,6 +227,16 @@ public partial class WorldView : Node3D
     /// </summary>
     public event Action<ushort>? RegionChanging;
 
+    /// <summary>
+    /// The server moved the player within the region to where zones are still to build (a release, a recall, a
+    /// teleport). The owner shows the loading screen and sets <see cref="BehindLoadingScreen"/> until
+    /// <see cref="ZonesReady"/>. Raised during the frame loop.
+    /// </summary>
+    public event Action? MovedIntoUnbuilt;
+
+    /// <summary>The region the player is in.</summary>
+    public ushort RegionId => _world.Position.RegionId;
+
     /// <summary>The player's own model id (the character list's model; monsters.csv row, e.g. 32 =
     /// Briton male): the body is drawn as that figure when one was converted. 0 = none.</summary>
     public ushort PlayerModel { get; set; }
