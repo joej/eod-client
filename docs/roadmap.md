@@ -5,9 +5,9 @@ person log into an OpenDAoC server and actually play — move around a textured 
 control, see other players and NPCs, chat, and (further out) fight and use their character.
 
 This replaces the original "MVC" framing (render a capsule at a server-sent position), which is
-**done**. The milestones below are grouped into what we've accomplished (M0–M6), the milestone that
-reaches a client you can walk the DAoC world in (M7, the MVP), and the post-MVP milestones toward
-mostly playing (M8–M12), with honest notes on the two genuine walls.
+**done**. The milestones below are grouped into what we've accomplished (M0–M11; M7 was the MVP, a client you
+can walk the DAoC world in), what is under way (M12, M13), and the milestones beyond toward a client
+people play with (M14–M17), with honest notes on the two genuine walls.
 
 **How this list is kept honest (2026-11-01).** It was first built from where we stood: the protocol,
 one zone, and bugs we happened to see. That missed whole parts of the world (water, sky, dungeons,
@@ -539,7 +539,7 @@ better-looking versions.
   player's /wave shows as a wave.
 - *Verified live 2026-12-09:* a level 21 Armsman fought a grey wolf to its death (0xBC both ways, health bars, "dies"),
   swapped the weapon in the right hand by moving items (0xDD; "You wield the bronze dirk"), and saw another player's
-  /wave play as a wave. Still open: style and ranged clips, hit sounds.
+  /wave play as a wave. Style swings and hit sounds were built since; still open: ranged clips.
 
 ### M11 — Dungeons and cities ✅
 **Done** 2026-12-09 · shot 2026-12-09_40_walking-the-tomb-of-mithra
@@ -571,13 +571,15 @@ format work like the NIF audit, not reverse engineering. Capital cities may be a
   and floors lie under it as placed (either mirror image leaves nearly none). The `[dungeonfix]` material fix-up:
   every dungeon surface is lit white with a faint 1/16 glow and no vertex colours, unless the zone keeps the models'
   own glow (102 dungeons) or vertex colours (31); `anim…` and `door???s` meshes keep their own material. Not yet:
-  showing only the current room's water, lava's look, `gb11alpha` and `applyfix`.
+  `gb11alpha` and `applyfix`. *Built 2026-12-21:* each water plane shows only in its own rooms (the converter keeps
+  each piece's room volumes, `rooms.csv`; the client finds the player's room four times a second). Lava draws as
+  glowing lava (`shaders/lava.gdshader`), not yet with retail's three-texture material.
 - *Built 2026-11-17:* dungeon doors. The converter finds a model's doors (`door` + digits nodes) and the parts in them
   that carry keyframes, and exports each door as a glTF animation of those parts (NIF keys, `maxframes`/30 s); each
   dungeon writes `doors.csv` (id = zone × 1,000,000 + room × 100 + n, the client's own rule as daoc-re read it, which both
   of OpenDAoC's dungeon door rows fit; 397 doors). The client plays a door open or closed on 0x99, lets you through
-  while it is open, and asks the server to open a door you click (0x99). Not yet: door sounds, mid-frame doors,
-  four-state doors, outdoor doors.
+  while it is open, and asks the server to open a door you click (0x99). Not yet: mid-frame doors,
+  four-state doors. (Door sounds and outdoor doors were built 2026-12-02/03.)
 - *Built 2026-11-18:* the New Frontiers zones (from `frontiers/zones/`) and keeps built from components. The client
   reads the keep packets (0x69, 0x6C and their updates) and draws each component as its type's model at the keep's
   build tier (`make keeps`: `fr_tiers.csv` and `fr_pieces.csv`, 115 models), placed around the keep as the client does
@@ -586,18 +588,23 @@ format work like the NIF audit, not reverse engineering. Capital cities may be a
   Darkness db-public's keep tables (`mpk keeps`, `--keeps`; Dun Ailinne in `tools/shots/cruachan.txt`). Each surface
   takes its realm's textures for the keep's level tier from `fr_materials.csv`; its doors open on 0x99 and on a click, by
   the client's own door id; damaged pieces take the damage overlay or their damaged models, and a raised tower its
-  rubble. Not yet: the crumble effect, raised towers' raze models, door sounds.
+  rubble. Not yet: the crumble effect, raised towers' raze models.
 - **Done when:** you can enter a dungeon from its zone jump and walk it, rendered from its pieces.
 - *Verified live 2026-12-09:* in through the Tomb of Mithra's doorway in Camelot Hills (zone point 24, region 21), then
-  about 700 units down its halls with collision. Still open: the sky model, door sounds, four-state and outdoor doors.
+  about 700 units down its halls with collision. Still open: the sky model and four-state doors
+  (door sounds and outdoor doors were built since).
 
 ### M12 — Atmosphere: effects, sound and music
 *The world moves and makes noise, and the game opens as retail does.*
 - **Day and night**, and weather: lighting from `terrain/lights.csv` and the zones' light settings
   (the `light/` folder is legacy and unused), and the server sends the time. Rain and snow stop under
   roofs by each model's `.nhd` cover grid (`docs/world-coverage.md`).
-- **Spell and visual effects**: 1,575 effect NIFs, particles (unhandled in the NIF audit), UV-scrolling
-  and keyframe animation; doors and windmills.
+  *Built 2026-11 to 12:* the sky dome follows the game clock the server sends (with `override_time`), the sun and its
+  light follow the sun's path, `lights.csv` lamps light at night. Not yet: weather (0x92) and the `.nhd` rain cover.
+- **Spell and visual effects**: 1,575 effect NIFs, particles, UV-scrolling and keyframe animation; doors and
+  windmills.
+  *Built 2026-11-26 onward:* particle systems and the spell effects (cast, bolt, hit, pulse; `WorldView.SpellFx`),
+  weapon trails, UV-scrolling and keyframed models, doors and windmills.
 - **Sound and music** (on the roadmap at the owner's request, 2026-11-08). The install's own files, played
   as the client plays them; nothing converted ships, as with models. What there is:
   - `sounds/`: 2,703 `.wav` and 49 music `.mp3`, named by 12 tables (`cc_*.csv`). Their names carry
@@ -624,8 +631,8 @@ format work like the NIF audit, not reverse engineering. Capital cities may be a
     client plays the title music, each region's entry music, the zone's ambience (beds, random
     sounds, ambient music cues by time of day), 0xEF area music, combat music, 0xC9/0xD3 sounds and
     door sounds, with Music and Sound effects volumes in Settings. Then combat (swings, parries,
-    blocks, hits and pain), deaths, footsteps, wading, swimming and the water's edge. Not yet:
-    spells, emotes, the horse, interface clicks.
+    blocks, hits and pain), deaths, footsteps, wading, swimming and the water's edge. Spell, emote and horse sounds
+    were added since (2026-11-26 onward). Not yet: interface clicks.
 - **The intro movie and the company logo** (`movie/intro_movie.bik`, 5 min, 555 x 416, 30 fps;
   `ealogo.bik`), shown at start as retail does, skippable. Bink, which Godot can't play: converted
   once to Ogg Theora (Godot's video format) by ffmpeg, which reads Bink. Homebrew's ffmpeg has no
@@ -666,10 +673,14 @@ handled). Each item below lists the packets it needs; the window rows are in `do
   live. Still open: double click checked only offline.
 - **Quests:** the journal (0x83), choosing a reward (0x40) and abandoning a quest (0x4F); the offer and reward
   dialogs.
+  *Built 2026-11-30 and 2026-12-03:* the journal, the offer and reward dialogs, abandoning a quest (`WorldView.Quests`).
 - **Other players:** trade (0xEA, 0xEB), the friends list (0xC5, 0xC6), /assist (0xF6), a figure's level and guild
-  changing (0xEE); emotes (0xF9) come with M10.
+  changing (0xEE); emotes (0xF9).
+  *Built 2026-11-28 to 30:* all of these (`WorldView.Trade`, `.Friends`, `.Emotes`); emotes with M10.
 - **Horse routes:** riding a horse to its destination (0x4E, 0xC8 both ways).
+  *Built 2026-11-28:* riding, the steed seating and /dismount (`WorldView.Riding`).
 - **Pets** (Cabalist, Theurgist, Enchanter and more have them early): the pet window and its commands (0x88, 0x8A).
+  *Built 2026-12-01:* the Mini-Pet window, stance and commands (`WorldView.Pet`).
 - **Character creation:** the server's name checks (0xCB → 0xC3 or 0xCC).
   *Built 2026-12-16:* the name check (0xCB → 0xCC: free, not allowed, taken), asked before every create; 0xC3
   answers a request retail never sends.
@@ -704,9 +715,11 @@ than 1.65's.
 
 ### M15 — Late PvE and battlegrounds
 *Past level 20: the rest of 1.65's PvE, and the battlegrounds.*
-Tier P2 of `docs/packet-coverage.md` (none handled yet), and the battlegrounds' part of P3.
+Tier P2 of `docs/packet-coverage.md` (6 of 41 handled by 2026-12-16: ground targets 0xEC, 0xED, boats 0x12,
+illusions 0x8D, 0xDB), and the battlegrounds' part of P3.
 - **The battlegrounds** (Thidranki and the rest): small frontiers with keeps to claim, doors, guards and PvP. The keeps
-  already draw (M11); this adds claiming (0x62), the keep interactions (0x61, 0x6F) and the war map (0x48, 0x49, 0x4A).
+  already draw (M11); this adds claiming (0x62), the keep interactions (0x61; 0x6F is sent already) and the war map
+  (0x48, 0x49, 0x4A).
 - **Late PvE:** illusions and shape changes (0x8D), ground-target spells (0xEC both ways), looking for a group (0x84,
   0x85, 0x86), boats (0x12), the starter help (0xF7), the bonuses window (0xCA), the spell-effects filter (0xDC).
 - **Crafting** (0xED; the crafting window), **guilds** (names over players 0xDE, emblems 0xE2), and **housing** (the
@@ -717,8 +730,8 @@ Tier P2 of `docs/packet-coverage.md` (none handled yet), and the battlegrounds' 
 ### M16 — PvP and RvR
 *A client tested in the frontiers, against other players.*
 Tier P3 of `docs/packet-coverage.md`, and what no packet list shows.
-- **Keeps and siege:** hookpoints (0x63, 0x64, 0x65), siege weapons (0xE3, 0xF5), realm bonuses (0x66), ship
-  hookpoints (0xE4); doors, damage and raised towers are drawn already (M11).
+- **Keeps and siege:** realm bonuses (0x66), ship hookpoints (0xE4); hookpoints (0x63, 0x64, 0x65), siege weapons
+  (0xE3, 0xF5), doors, damage and raised towers are handled already (M11 and after).
 - **Fighting players:** ranged combat, combat styles and spells between players, and what it needs at scale: many
   players in view at once, a combat log, frame rate under load.
 - **Tested:** against many clients at once (the bot server fork, catastrophic-impact, can supply them), and in a real
@@ -751,7 +764,8 @@ The tiers (cheapest first; each is independently shippable):
   - **Ground vegetation (grass tufts).** DAoC does *not* place grass as objects in `zone.csv`; the
     client reads per-zone **ground-cover density masks** (`grass`/`dense`/`shade`/`water` layers in the
     zone's `dat<NNN>.mpk`; see `docs/future-work.md`) and **procedurally scatters** grass-clump
-    billboards weighted by them. We extract the terrain and placed objects but not these masks. Plan:
+    billboards weighted by them. *Built 2026-12-20/21 (Classic):* the tufts from `grassmap`/`densemap`/`shademap`
+    by the client's rules (`WorldView.Grass`), as cut-outs where retail blends. The original plan:
     read the masks (the extractor already reads mpks), then scatter billboards over the terrain with a
     `MultiMeshInstance3D` (thousands of cheap quads), density from the mask — exactly as the original.
   - Also in this tier: generated normal maps from diffuse textures, PBR materials, better foliage/tree
@@ -813,9 +827,9 @@ Enabling work (do the small part before override content piles up):
   reskin that drops in without code changes.
 
 ### Further out (unscheduled)
-Now scheduled (2026-11-21): group, guild, quest and trade windows and horse routes in M13; guilds and housing in
-M15; RvR frontiers, keeps and sieges in M15 and M16. Tracked so they're planned, not stumbled into: **character creation in the Godot UI** (the protocol
-side is done); **map and minimap**; **the tutorial** (`Tutorial/`: region 27, one zone per
+Now scheduled (2026-11-21): group, quest and trade windows and horse routes in M13 (built since); guilds and housing in
+M15; RvR frontiers, keeps and sieges in M15 and M16. Character creation was built in M13 (2026-12-17) and the map window in M9. Tracked so they're planned,
+not stumbled into: **a minimap**; **the tutorial** (`Tutorial/`: region 27, one zone per
 realm (27 Constantine's Sound, 28 Grenlock's Sound, 29 Lamfhota's Sound) with its own models, maps and
 recorded voice-over the server plays line by line, `docs/sound.md`; converted since 2026-11-08). Retail
 starts every new character there, in a small town with trainers, quests and guides, and nothing is lost by
@@ -829,7 +843,8 @@ know what retail's tutorial holds; **`Newtowns/`** (seven replacement models: bo
 teleporter, a demon portal; when the folder exists the client loads zone models from it first, by the
 same name, so our converter should too; `docs/sound.md`);
 and **releasing for others** (setup instructions and
-a guide to converting your own install; Gate 4 in CLAUDE.md is still open).
+a guide to converting your own install; `tools/play.sh` and the README's Quick start cover setup from source
+since 2026-11-02; packaged releases are still to come).
 
 ---
 
@@ -871,43 +886,8 @@ blocker above doesn't apply. Both need the 1.130 protocol.
 
 ---
 
-## Immediate next steps (M7, status 2026-11-01)
+## Next steps
 
-M7 is under way. Done: a **world-data audit** (`mpk worldaudit`, `docs/world-coverage.md`) that
-restructured this roadmap; strafe (M7c); the magenta and placeholder surfaces (M7a, W3d/W3e); foliage
-cut-outs (M7a); a development overlay in the Godot client (`godot/scripts/DevOverlay.cs`: layer
-toggles, wireframe and unshaded render modes, and click-to-inspect, which reports a surface's model,
-placement, mesh, texture, UVs and transparency); and a **NIF coverage audit** (`mpk audit`,
-`docs/nif-coverage.md`) that measures what every model file in the client contains against what the
-converter reads. It fixed a block-scanner bug that dropped the last block of 496 files, and it ranks
-the remaining gaps. The order below follows that ranking instead of bugs seen in the world:
-
-1. **The zone's environment (M7d).** ~~Water~~ and ~~sky and fog~~ (first passes done 2026-11-01). Next:
-   static lights (`lights.csv`) and baked terrain shading (`shadow.pcx`, `shademap.pcx`). Data verified by the world audit,
-   small, and visible at once.
-2. **A real Gamebryo 10.1 reader** (node tree, transforms, per-shape properties; W7). 960 zone and
-   1,259 item models are 10.1 and are read today by a geometry scan with no transforms, and 2,892 of
-   the 2,934 figure models are 10.1, so M7b needs it anyway. Check it with the audit's byte-exact decode
-   check, as for 4.x. Some floating or sunken fixtures may be 10.1 models missing their transforms:
-   recheck **fixture seating** (M7a) after this, before writing placement fixes.
-3. **Dark maps, second UV sets and vertex colours (M7a).** Baked lighting and shading on buildings and
-   dungeons: dark maps in 1,463 files, vertex colours in about 3,200. The largest remaining difference
-   between our surfaces and the game's.
-4. **M7b skinning + figures**, the hardest part: NiSkinInstance/bone weights → glTF skin, figure
-   assembly from parts (by bone name) plus equipment, and `.kfa` animation (idle/walk/run). Reference
-   prior art: OfflineDAoC's GPL-3.0 pipeline (`docs/offlinedaoc-asset-pipeline.md`), adopted with
-   attribution; DAOC_Navigator is a second GPL reference. Keep the NIF node names through to Godot
-   (meshes arrive as `MeshNN` today): figure assembly matches parts by name, and the inspect readout
-   becomes more useful. Audit `.kfa` files the same way first.
-5. Then the rest of the audit's list as it bears on what's on screen: 2.x/3.x models missing from zones
-   (W6), billboards, keyframe animation for doors and windmills, LOD ranges.
-
-Waiting on the owner:
-- a retail screenshot of a round-tower top, the BritBarn climb or the Btavern door, to settle the W3f
-  placeholder meshes;
-- retail screenshots of one spot under each tree setting, to settle which trees the client draws (W5:
-  the most-placed Camelot Hills trees also exist as SpeedTree files).
-
-Fold in when convenient (not blocking): the carried-over M5 remainder — buffer the world-init burst so
-NPC *create* packets (realm colour + name) aren't lost and entities stop rendering neutral grey; it's
-the same create data M7b needs to pick the right model per entity.
+M12 (spell effects, day and night, sound; see its section for what is built) and M13 (level 1 to 20 with this client)
+are worked together, from the measured work lists: `docs/packet-coverage.md` for packets, `make audit` for models,
+`mpk worldaudit` for world data. The earlier step list for M7 (status 2026-11-01) is done and was removed.
