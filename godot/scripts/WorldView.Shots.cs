@@ -588,17 +588,18 @@ public partial class WorldView
                 };
             }
         }
-        // --npc MODEL[:STATE][,MODEL...] spawns Albion NPCs with those models 5 m apart in front of the character, through the
+        // --npc MODEL[:STATE][=NAME][,MODEL...] spawns Albion NPCs with those models 5 m apart in front of the character, through the
         // same path a server's 0xDA takes (OnNpcSpawned): to check a creature as the game draws it, offline.
         int npcArg = System.Array.IndexOf(args, "--npc");
         if (npcArg >= 0 && npcArg + 1 < args.Length)
         {
             string[] models = args[npcArg + 1].Split(',');
             // MODEL:STATE gives it a quest glyph (available, finish, lesson, lore, pending), sent as the server's
-            // 0xDA flag bits.
+            // 0xDA flag bits; =NAME gives it that name (default "npc MODEL").
             for (int k = 0; k < models.Length; k++)
             {
-                string[] part = models[k].Split(':');
+                string[] named = models[k].Split('=', 2);
+                string[] part = named[0].Split(':');
                 if (!ushort.TryParse(part[0], out ushort model))
                     continue;
                 var quest = part.Length > 1 && System.Enum.TryParse(part[1], true, out DaocProtocol.Packets.QuestIndicator q)
@@ -607,7 +608,7 @@ public partial class WorldView
                 byte flags3 = quest switch { DaocProtocol.Packets.QuestIndicator.Lesson => 0x01, DaocProtocol.Packets.QuestIndicator.Lore => 0x02, DaocProtocol.Packets.QuestIndicator.Pending => 0x20, _ => 0 };
                 float x = _world.Position.X + 200 * (k - (models.Length - 1) / 2f), y = _world.Position.Y - 300;
                 OnNpcSpawned(new DaocProtocol.Packets.NpcCreate((ushort)(60000 + k), 0, 0, (ushort)_world.Position.Z,
-                    (uint)x, (uint)y, model, 50, 1, 0x40, $"npc {model}", "") { Flags2 = flags2, Flags3 = flags3 });
+                    (uint)x, (uint)y, model, 50, 1, 0x40, named.Length > 1 ? named[1] : $"npc {model}", "") { Flags2 = flags2, Flags3 = flags3 });
             }
         }
         StartCrowdBench(args);   // --crowd N: the crowd benchmark (WorldView.Bench)
