@@ -34,10 +34,13 @@ public static class ClassicLighting
     public static BaseMaterial3D? Source(Material? m) =>
         m as BaseMaterial3D ?? (m is ShaderMaterial s && s.HasMeta(SourceMeta) ? s.GetMeta(SourceMeta).As<BaseMaterial3D>() : null);
 
-    /// <summary>What to draw a material with: with Classic on, a lit standard material's classic version; else itself.</summary>
+    /// <summary>
+    /// What to draw a material with: with Classic on, a lit standard material's classic version; with Modern, a lit
+    /// double-sided cut-out's two-sided version (<see cref="TwoSided"/>); else itself.
+    /// </summary>
     public static Material? Wrap(Material? m)
     {
-        if (!On || m is not BaseMaterial3D b || !Convertible(b))
+        if (m is not BaseMaterial3D b || !Convertible(b) || (!On && !TwoSided(b)))
             return m;
         if (Wrapped.TryGetValue(b, out ShaderMaterial? done))
             return done;
@@ -53,10 +56,10 @@ public static class ClassicLighting
         return Wrap(b);
     }
 
-    /// <summary>Draws every lit standard material of a mesh (its own or overridden) with the classic light.</summary>
+    /// <summary>Draws every lit standard material of a mesh (its own or overridden) as <see cref="Wrap"/> says.</summary>
     public static void Convert(MeshInstance3D mi)
     {
-        if (!On || !GodotObject.IsInstanceValid(mi))
+        if (!GodotObject.IsInstanceValid(mi))
             return;
         if (mi.MaterialOverride is BaseMaterial3D over)
         {
@@ -69,6 +72,14 @@ public static class ClassicLighting
             if (mi.GetActiveMaterial(s) is BaseMaterial3D b && Wrap(b) is ShaderMaterial w)
                 mi.SetSurfaceOverrideMaterial(s, w);
     }
+
+    // Modern lighting: a double-sided cut-out (leaves, bushes, railings). Godot lights a double-sided surface's back
+    // with its normal turned around, so each card is lit on its sun side and dark on the other; retail's fixed-function
+    // light (and Classic) uses the stored normal on both sides. A willow at dawn split into a bright half and a black
+    // half along the cards turned away from the camera (owner, 2026-12-20, T114).
+    private static bool TwoSided(BaseMaterial3D b) =>
+        b.CullMode == BaseMaterial3D.CullModeEnum.Disabled
+        && b.Transparency is BaseMaterial3D.TransparencyEnum.AlphaScissor or BaseMaterial3D.TransparencyEnum.AlphaHash;
 
     private static bool Convertible(BaseMaterial3D b) =>
         b.ShadingMode != BaseMaterial3D.ShadingModeEnum.Unshaded
@@ -109,9 +120,18 @@ public static class ClassicLighting
             _ => "filter_linear_mipmap",
         };
         string repeat = b.TextureRepeat ? "repeat_enable" : "repeat_disable";
-        string key = $"{cull} {alpha} {coverage} {filter} {repeat}";
+        bool classic = On;
+        // Classic lights per vertex (Lambert, as fixed-function); Modern keeps the standard material's diffuse model.
+        string diffuse = classic ? "diffuse_lambert" : b.DiffuseMode switch
+        {
+            BaseMaterial3D.DiffuseModeEnum.Lambert => "diffuse_lambert",
+            BaseMaterial3D.DiffuseModeEnum.LambertWrap => "diffuse_lambert_wrap",
+            BaseMaterial3D.DiffuseModeEnum.Toon => "diffuse_toon",
+            _ => "diffuse_burley",
+        };
+        string key = $"{classic} {diffuse} {cull} {alpha} {coverage} {filter} {repeat}";
         if (!Shaders.TryGetValue(key, out Shader? shader))
-            Shaders[key] = shader = new Shader { Code = Code(cull, alpha, coverage, filter, repeat) };
+            Shaders[key] = shader = new Shader { Code = Code(classic, diffuse, cull, alpha, coverage, filter, repeat) };
 
         var m = new ShaderMaterial { Shader = shader, ResourceName = b.ResourceName };
         m.SetMeta(SourceMeta, b);
@@ -139,7 +159,7 @@ public static class ClassicLighting
         // emissive: it goes into the lit colour, as fixed-function lighting adds it, instead of being added on top.
         // Every other material has retail's outdoor 1/16 (daoc-re RE/100 §8; whether the files or the client
         // set it is open).
-        bool litGlow = b.EmissionEnabled && b.EmissionOperator == BaseMaterial3D.EmissionOperatorEnum.Multiply
+        bool litGlow = classic && b.EmissionEnabled && b.EmissionOperator == BaseMaterial3D.EmissionOperatorEnum.Multiply
             && b.EmissionTexture is not null && b.EmissionTexture == b.AlbedoTexture;
         m.SetShaderParameter("lit_emissive", litGlow
             ? new Vector3(b.Emission.R, b.Emission.G, b.Emission.B) * b.EmissionEnergyMultiplier : new Vector3(0.0625f, 0.0625f, 0.0625f));
@@ -152,6 +172,11 @@ public static class ClassicLighting
             m.SetShaderParameter("emission_tex", glowTex);
         m.SetShaderParameter("classic_leaf", ManuscriptLook.Leaf(b.ResourceName));
         m.SetShaderParameter("scissor", b.AlphaScissorThreshold);
+        // Modern only: what Godot's lighting reads from the standard material.
+        m.SetShaderParameter("vertex_srgb", b.VertexColorIsSrgb);
+        m.SetShaderParameter("roughness", b.Roughness);
+        m.SetShaderParameter("specular", b.MetallicSpecular);
+        m.SetShaderParameter("metallic", b.Metallic);
         m.SetShaderParameter("coverage_edge", b.AlphaAntialiasingEdge);
         m.RenderPriority = b.RenderPriority;
         return m;
@@ -159,7 +184,9 @@ public static class ClassicLighting
 
     // What StandardMaterial3D draws for the features our materials use (Godot's generated shader, rewritten), lit the
     // classic way.
-    private static string Code(string cull, string alpha, string coverage, string filter, string repeat)
+    // Modern (classic false): Godot's own lighting, the vertex colour in the albedo as StandardMaterial3D does, and the
+    // stored normal on both sides of a double-sided surface (TwoSided).
+    private static string Code(bool classic, string diffuse, string cull, string alpha, string coverage, string filter, string repeat)
     {
         string modes = alpha switch
         {
@@ -177,8 +204,8 @@ public static class ClassicLighting
         };
         return $$"""
             shader_type spatial;
-            render_mode {{modes}}, {{cull}}, diffuse_lambert{{(coverage != "" ? ", " + coverage : "")}};
-            #define CLASSIC_LIGHT
+            render_mode {{modes}}, {{cull}}, {{diffuse}}{{(coverage != "" ? ", " + coverage : "")}};
+            {{(classic ? "#define CLASSIC_LIGHT" : "")}}
             #include "{{IncludePath}}"
             uniform vec4 albedo_color : source_color = vec4(1.0);
             uniform sampler2D albedo_tex : source_color, {{filter}}, {{repeat}};
@@ -198,6 +225,10 @@ public static class ClassicLighting
             uniform float scissor = 0.5;
             uniform float coverage_edge = 0.3;
             uniform vec3 lit_emissive = vec3(0.0625);
+            uniform bool vertex_srgb = false;
+            uniform float roughness = 1.0;
+            uniform float specular = 0.5;
+            uniform float metallic = 0.0;
             void vertex() {
                 UV = UV * uv1_scale.xy + uv1_offset.xy;
                 UV2 = UV2 * uv2_scale.xy + uv2_offset.xy;
@@ -209,9 +240,28 @@ public static class ClassicLighting
                 vec4 a = albedo_color;
                 if (has_albedo_tex)
                     a *= texture(albedo_tex, base_uv);
-                // The colour is in the light (vertex()); its alpha still multiplies.
+                // Classic: the colour is in the light (vertex()); its alpha still multiplies. Modern: the albedo's.
+                #ifdef CLASSIC_LIGHT
                 if (vertex_colour)
                     a.a *= COLOR.a;
+                #else
+                if (vertex_colour) {
+                    vec4 vc = COLOR;
+                    if (vertex_srgb)
+                        vc.rgb = mix(pow((vc.rgb + vec3(0.055)) * (1.0 / 1.055), vec3(2.4)), vc.rgb * (1.0 / 12.92), lessThan(vc.rgb, vec3(0.04045)));
+                    a *= vc;
+                }
+                ROUGHNESS = roughness;
+                SPECULAR = specular;
+                METALLIC = metallic;
+                // Godot turned the back face's normal around: the stored one for its diffuse light, as retail lights it. No
+                // specular there: with the normal turned from the viewer Godot's specular and sky reflection grey the leaves
+                // over (retail leaves have none).
+                if (!FRONT_FACING) {
+                    NORMAL = -NORMAL;
+                    SPECULAR = 0.0;
+                }
+                #endif
                 if (detail_mode != 0) {
                     vec4 d = texture(detail_tex, detail_uv2 ? UV2 : base_uv);
                     vec3 target = detail_mode == 1 ? a.rgb * d.rgb : detail_mode == 3 ? a.rgb + d.rgb

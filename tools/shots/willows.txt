@@ -1,0 +1,8 @@
+# Fixed camera poses at the willows of Avalon Marsh (zone 9) for tools/shots.sh: name X Y Z YAW PITCH
+# zone: 9
+# (region units; yaw degrees clockwise from north; pitch degrees, negative looks down).
+# T114 (2026-12-20): with Modern lighting at dawn the willows split into a bright and a black half (the back faces of
+# their double-sided cards lit with the normal turned around). SHOTS_ARGS="--time 07:05 --lighting modern --no-panels".
+caer_willows  462628 632500 2400 160 -10   # the owner's view: the tower between two willows, toward the low sun
+willow_sunlit 463834 633400 2300 160 -10   # T114's spot: willows on the sun side
+willow_back   463834 634700 2300 340 -10   # the same willows from the side away from the sun

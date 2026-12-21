@@ -23,12 +23,13 @@ public partial class WorldView
         bool modern = at >= 0 && at + 1 < args.Length ? args[at + 1] == "modern" : ClientSettings.ModernLighting;
         ClassicLighting.On = !modern;
         Log.Print($"[world] lighting: {(modern ? "modern" : "classic")}");
+        // Both: Classic converts every lit material, Modern only double-sided cut-outs (ClassicLighting.Wrap).
+        GetTree().NodeAdded += QueueForLight;
         if (!ClassicLighting.On)
         {
             StartModernPlayerLight(args);
             return;
         }
-        GetTree().NodeAdded += QueueForLight;
         RenderingServer.GlobalShaderParameterSet("classic_units_per_metre", 1f / RegionMetresPerUnit);
         // Until a sky file sets them (none in a dungeon): the default environment's grey ambient and a white sun overhead.
         PushClassicLight(new Color(0.6f, 0.6f, 0.6f), Colors.White, Vector3.Up);
@@ -62,8 +63,7 @@ public partial class WorldView
 
     private void StopLighting()
     {
-        if (ClassicLighting.On)
-            GetTree().NodeAdded -= QueueForLight;
+        GetTree().NodeAdded -= QueueForLight;
     }
 
     private void QueueForLight(Node node)
