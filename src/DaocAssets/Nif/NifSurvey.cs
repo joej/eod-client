@@ -161,7 +161,7 @@ public sealed partial class NifSurvey
                 "NiBillboardNode" => "faces the camera (a bb<mode>__ node the client turns each frame: modes 0-4); on a figure a plain joint; a patch's donated billboard stays as stored",
                 "NiLODNode" => "nearest level only (smallest near extent; child 0 for screen-size LOD)",
                 "NiRangeLODData" => "near extents only, to pick the nearest level",
-                "NiTexturingProperty" => "base texture only",
+                "NiTexturingProperty" => "base, dark and detail textures; glow, gloss, bump and decal slots and clamp/filter dropped",
                 "NiMaterialProperty" => "diffuse, alpha and emissive (emissive for dungeons only)",
                 "NiStencilProperty" => "draw mode (sidedness) only",
                 "NiGeomMorpherController" or "NiMorphData" =>

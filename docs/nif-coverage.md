@@ -14,8 +14,9 @@ which must stay in step with the reader: **handled**, **partial** (the note says
 never committed. This page holds the findings.
 
 **The understanding check.** NetImmerse 4.x blocks carry no size field: the reader finds block
-boundaries by scanning for the next class-name string. For the 22 types the survey decodes (every
-type the converter uses, the common render-state properties, and the keyframe animation blocks), it
+boundaries by scanning for the next class-name string. For the 26 types the survey decodes (every
+type the converter uses, the common render-state properties, the keyframe animation blocks, embedded
+pixel data and the particle colliders; `NifSurvey.DecodedTypes4x`), it
 decodes each block's whole body from NifTools' `nif.xml` layouts and checks that the decode ends
 exactly where the next block begins, or at the file footer. A layout we had wrong would end in the
 wrong place. On the 2026-11-02 run, **every decoded block in the install ended exactly on a real
@@ -33,7 +34,7 @@ one zone object: the Darkness Falls room `zones/Nifs/dr_demonroom2b.npk`, block 
 its 66 shapes after it). Since 2026-11-05 the converter reports that file as unsupported: the old
 byte-offset scan that stood in when the tree walk failed is gone. It found 62 of the 66 shapes and
 placed them without their nodes' transforms. Decoding the particle blocks (or skipping their subtree)
-is dungeon work (roadmap M11). On 2026-11-02 only 6,168 did: 466 zone objects stopped at billboard, LOD, particle,
+is still to do: the dungeons are built, and this one room still converts as unsupported. On 2026-11-02 only 6,168 did: 466 zone objects stopped at billboard, LOD, particle,
 controller, light and texture-effect blocks. Tests: `NifSurvey1010Tests` (complete, stray byte, missing marker, bad
 reference, undecoded type).
 
@@ -63,8 +64,10 @@ are 4.2.x, 1,542 are 10.1). Besides those, 10,993 files with a `.nif` name. 10,9
   dropped last block it caused, the false entry shifted the index of every later block, so child and
   geometry references past it pointed at the wrong blocks. In Camelot Hills, `bhouse2` (a Tudor house)
   converted to 24 KB of wall fragments; it now converts to 618 KB, a complete textured house, and
-  `b-forge1` gained its roof and walls. A class name must now be a plain identifier. Nine files (spell effects and epic weapons) still contain an identifier-like false match
-  inside a block we don't decode; the report lists them.
+  `b-forge1` gained its roof and walls. A class name must now be a plain identifier. Since 2026-12-21 the scanner also knows that `NiHide` (3ds Max's
+  hide flag, the text of a string extra data) is no block, which recovered 8 Darkness Falls epic weapons and effects; one
+  file (`effects/arrow_fire01_travel.nif`) still contains an identifier-like false match inside a block we don't
+  decode, and the report lists it.
 - **2.x/3.x files were misreported** as "newer than supported". The reader now names the format.
 
 ## What the audit cannot see
@@ -91,29 +94,36 @@ inhabitants look like DAoC).
    node tree (`NifFile.Gamebryo.cs`): per-shape textures, transforms, helper/hidden rules, LOD (the
    nearest level, from `NiRangeLODData`). Before, 466 zone objects fell back to the scan; 24 converted
    models had every mesh painted with one texture (the Darkness Rising town buildings: houses in a fire
-   glow, a keep in smoke), now 3 (kelp, genuinely one texture). Particles, lights, texture effects and
-   controllers are read past, not drawn.
-2. **Multi-texturing: base, dark and detail are read (2026-11-03), the rest dropped.** The dark map (else the detail map) is drawn as Godot's detail layer on its UV set; a shape with both loses its detail map. Glow, gloss, bump and decal maps are still dropped. Before: we read only the base slot. 1,463 files use a **dark map**
+   glow, a keep in smoke), now 3 (kelp, genuinely one texture). Particles and controllers are drawn since
+   2026-11-26 (particle systems by `NifParticles`; UV, alpha, colour, visibility and path controllers through
+   `<model>.anim.json`, see 8); lights and texture effects are still read past, not drawn.
+2. **Multi-texturing: base, dark, detail and glow are read and drawn; gloss, bump and decal slots dropped.** Base,
+   dark and detail since 2026-11-03 (on 4.x and 10.1), and the glow map on 4.x (added light on the base
+   coordinates, drawn by the effect shader). The dark map (else the detail map) is drawn as Godot's detail layer on its own UV
+   set, the detail map doubled as retail's MODULATE2X stage does; an ordinary surface with both still loses its
+   detail map (the effect shader draws both). The texture slots' UV sets are kept. Before: we read only the base slot. 1,463 files use a **dark map**
    (`NiTexturingProperty` dark slot, almost always on UV set 1): baked lighting, the biggest visual
    difference on buildings and dungeons. Also detail (1,410 files), glow (506), gloss (397), bump (245)
-   and decal (127) maps. The second UV sets they need are dropped too (geometry with two or more UV sets
+   and decal (127) maps. The second UV sets they need were dropped too (geometry with two or more UV sets
    occurs in about 3,000 files).
 3. **Vertex colours: used since 2026-11-03 where `NiVertexColorProperty` says vertex mode 2** (653 converted models); with no property, or mode 0, they stay unused. Before: **vertex colours were dropped** (about 3,200 files, mostly shading baked into zone objects), along
    with `NiVertexColorProperty`, which decides whether they replace or modulate lighting (vertex mode 2
    + lighting mode 1 in 2,366 files).
 4. **2.x/3.x NIFs are unreadable** (W6). 45 zone files. Some are in zones' NIF tables (barrows in 8
    zones, rush clumps in 4), so those objects are missing from the world.
-5. **Animation is ignored**: keyframe controllers in 2,344 files (doors, windmills, flags; figures),
-   skinning in 2,939 (M7b), UV scrolling in 768 (water, fire), morphs in 1,242 (mostly figures).
+5. **Animation: built.** Keyframe controllers (2,344 files: doors, windmills, flags; figures) become glTF
+   animations, skinning (2,939) is exported for figures (`Figures/`), UV scrolling (768: water, fire) goes to
+   `<model>.anim.json`, and morphs (1,242, mostly figures) are exported as morph targets.
 6. **Billboards** (`NiBillboardNode`, 877 files): shapes that turn to face the camera (lamp and torch glows,
    effect sprites, some foliage). Built 2026-11-27: each becomes a `bb<mode>__` node in its NIF node's own frame,
    which the client turns every frame (+Z at the viewer, +Y up; mode 1 turns about the model's up). Not on
    figures (a plain joint there), and a patch's donated billboard stays as stored.
-7. **Render state we don't apply**: emissive materials (1,530 files), z-write off on 1,892 files
-   (usually blended effects), texture apply modes REPLACE/HILIGHT2 (155 files), non-wrapping clamp
-   modes (about 1,000 files).
-8. **Smaller**: embedded `NiPixelData` textures (16 files), `NiTextureEffect` environment or projected
-   maps (667 files), lights inside models. Particle systems (fire, smoke, mist, sparks: 1,417 files) are drawn since
+7. **Render state**: emissive materials (1,530 files) are used (2026-12-12), and the apply mode on additive
+   surfaces (2026-12-14). `NiZBufferProperty` (z-write off on 1,892 files, usually blended effects) is read onto
+   each mesh since 2026-12-07 but not drawn yet; texture apply modes REPLACE/HILIGHT2 elsewhere (155 files) and
+   non-wrapping clamp modes (about 1,000 files) are still dropped.
+8. **Smaller**: embedded `NiPixelData` textures (16 files) are decoded since 2026-11-26 (`NifPixels`);
+   `NiTextureEffect` environment or projected maps (667 files) and lights inside models are not drawn. Particle systems (fire, smoke, mist, sparks: 1,417 files) are drawn since
    2026-11-26: the converter writes each model's systems beside its .glb (`<model>.particles.json`) and the client runs
    them as Godot GPU particles (`NifParticles`), with their timing, bombs (approximate) and mesh particles. Models' own
    animation plays since 2026-11-26 too: keyframed nodes as glTF animations (a world object's `anim…` nodes loop, an
@@ -150,7 +160,8 @@ speeds for run/walk/back/strafe, and a figure version) → for figure version 3 
   `fig3facemap`, `fig3haircolormap`, `fig3skincolormap`, `fig3eyecolormap` and `fig3tints`; textures
   from `skins.csv`/`pskins.csv`/`mskins.csv` and the `figures/skins` and `Mskins` archives.
 
-Which kind the client draws for players (and whether it's a setting) is open question W13.
+Which kind the client draws is open question W13, mostly answered: players are Catacombs figures, NPCs classic ones
+(still open: whether retail draws other players as Catacombs figures too).
 
 **Skinning, as the files have it (complete 10.1 files):**
 - 2,793 files have `NiSkinInstance` + `NiSkinData`, almost always with per-vertex weights in the skin
@@ -168,7 +179,7 @@ action (Walk, Back, Run, Turn, Jump, Idle, Death, Slide Left/Right, Crawl, …) 
 ones, as ids into `animnifs.csv` (`.kfa` file, frames, fps, loop or clamp, hit time). A clip's root
 `NiNode` has one `NiStringExtraData` per animated bone (named `NiStringED#`) alongside a
 `NiKeyframeController` chain; the strings index `figures/animnode.dat`, a list of 175 bone names
-(`Bip01`, `Bip01 Pelvis`, …; reading from OfflineDAoC's notes, to confirm in our reader). Key types
+(`Bip01`, `Bip01 Pelvis`, …; first from OfflineDAoC's notes, confirmed: `KfaClip` reads it). Key types
 seen: rotations LINEAR, TBC, XYZ (Euler: three float key groups) and a few QUADRATIC; translations
 mostly LINEAR or QUADRATIC; scales QUADRATIC. All of them decode exactly in both 4.x and 10.1.
 

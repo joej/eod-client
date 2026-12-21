@@ -3,8 +3,9 @@
 // Turns the static meshes read from a NIF into a glTF binary (.glb) that Godot imports natively.
 // Uses SharpGLTF (MIT). The only non-trivial part is the coordinate conversion: NIF is Z-up and
 // left-handed-ish for DAoC's data; glTF/Godot are Y-up, right-handed, metres. We map
-// (x, y, z) -> (x, z, -y), which is the standard Z-up -> Y-up rotation, and flip triangle winding
-// to keep faces front-facing after the handedness change. We also scale by UNITS_TO_METRES so the
+// (x, y, z) -> (x, z, -y), which is the standard Z-up -> Y-up rotation, and keep the NIF's own
+// triangle winding: the real normals go through the same map, and measured against them the NIF
+// winding faces out (see the comment in the triangle loop). We also scale by UNITS_TO_METRES so the
 // model comes out in metres, Godot's unit (open question W1): one DAoC world unit = 0.025 m. That
 // figure is from OfflineDAoC's pipeline and we confirmed it against our own data — a Gamebryo
 // humanoid fixture (sample-strips-1010) measures 71.8 NIF units tall = 1.79 m at 0.025, and the
