@@ -1102,6 +1102,10 @@ public static partial class NifFile
         foreach (byte ch in s)
             if (!(char.IsAsciiLetterOrDigit((char)ch) || ch == (byte)'_'))
                 return null;
+        // "NiHide" is the Max exporter's hide flag, written as a string extra data's text, and a plain identifier: taken
+        // for a block it shifted every later index, so 8 Darkness Falls epic weapons and effects read as empty (full audit).
+        if (s.SequenceEqual("NiHide"u8))
+            return null;
         return System.Text.Encoding.Latin1.GetString(s);
     }
 

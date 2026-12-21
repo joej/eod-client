@@ -294,6 +294,26 @@ public class NifSurvey1010Tests
 public class NifBlockScanTests
 {
     [Fact]
+    public void TheMaxHideFlagInAStringIsNotABlock()
+    {
+        // A string extra data whose text is "NiHide" (3ds Max's hide flag; 8 Darkness Falls epic weapons and effects), then a
+        // real NiTriShape. "NiHide" is a plain identifier, so the scan took it for a block and shifted every later index.
+        var ms = new MemoryStream();
+        var w = new BinaryWriter(ms);
+        w.Write(Encoding.ASCII.GetBytes("NetImmerse File Format, Version 4.2.2.0\n"));
+        w.Write(0x04020200u);
+        w.Write(2u);
+        void Sized(string text) { w.Write((uint)text.Length); w.Write(Encoding.ASCII.GetBytes(text)); }
+        Sized("NiStringExtraData");
+        w.Write(-1);                     // Next Extra Data
+        w.Write(10u);                    // Bytes Remaining
+        Sized("NiHide");
+        Sized("NiTriShape");
+        Sized("PolyMesh");
+        Assert.Equal(["NiStringExtraData", "NiTriShape"], NifFile.IndexBlocks(ms.ToArray(), 2).Select(b => b.Type));
+    }
+
+    [Fact]
     public void TextStartingWithNiInsideABodyIsNotABlock()
     {
         // NiStringExtraData whose text is "NiMAXPSysConverter flag" (as 3ds Max writes it), then a real
