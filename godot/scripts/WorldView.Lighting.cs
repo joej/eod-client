@@ -62,6 +62,9 @@ public partial class WorldView
         AddChild(_modernPlayerLight);
     }
 
+    // The player light's diffuse on our own figure (retail: a second light at the same point, diffuse 0.5 instead of 2).
+    private const float OwnFigurePlayerLight = 0.5f;
+
     private void StopLighting()
     {
         GetTree().NodeAdded -= QueueForLight;
@@ -76,8 +79,8 @@ public partial class WorldView
     private void UpdateLighting()
     {
         // The client's own light at the player (daoc-re RE/100 §8), following the character: at its x, y and about 128
-        // units above the feet (inferred by daoc-re from z). Retail lights the player's own figure with 0.5 of it instead
-        // (not built: ours lights it fully).
+        // units above the feet (inferred by daoc-re from z). Retail lights the player's own figure with diffuse 0.5
+        // instead of 2 (OwnFigureLight).
         if (ClassicLighting.On && _body is not null)
             RenderingServer.GlobalShaderParameterSet("classic_player", _body.GlobalPosition + Vector3.Up * (PlayerLightHeight * RegionMetresPerUnit));
         if (_modernPlayerLight is not null && _body is not null)
@@ -85,7 +88,11 @@ public partial class WorldView
         if (_toLight.Count == 0)
             return;
         foreach (MeshInstance3D mi in _toLight)
+        {
             ClassicLighting.Convert(mi);
+            if (ClassicLighting.On && IsInstanceValid(mi) && _ownFigure is not null && IsInstanceValid(_ownFigure) && _ownFigure.IsAncestorOf(mi))
+                mi.SetInstanceShaderParameter("classic_player_gain", OwnFigurePlayerLight);
+        }
         _toLight.Clear();
     }
 

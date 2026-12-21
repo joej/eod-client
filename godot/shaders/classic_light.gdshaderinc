@@ -6,7 +6,7 @@
 // then multiplied with the texture in display (gamma) space; no cast shadows, no gamma ramp. vc is the vertex colour
 // (it stands in for the material's ambient and diffuse, which are otherwise 1), emissive the material's (1/16 outdoors
 // in retail), player a white point light the client puts at the player: diffuse 2, linear falloff 0.006 per unit, so
-// 2 / (0.006 x distance), 1.0 at about 333 units. The ambient and sun colours (the sky file's colours times their amounts,
+// 2 / (0.006 x distance), 1.0 at about 333 units (0.5 / (0.006 x distance) on the player's own figure). The ambient and sun colours (the sky file's colours times their amounts,
 // which match retail's), the direction toward the sun and the player's position are global shader parameters
 // (project.godot [shader_globals]), set by WorldView; ClassicLighting.cs turns it on.
 //
@@ -32,6 +32,9 @@ global uniform vec3 classic_sun;
 global uniform vec3 classic_sun_dir;
 global uniform vec3 classic_player;
 global uniform float classic_units_per_metre;
+// The player light's diffuse: 2 for the world, 0.5 on the player's own figure (daoc-re's Atlantis-ground note; set per
+// instance by WorldView.Lighting, so copies of the same figure on others stay at 2).
+instance uniform float classic_player_gain = 2.0;
 
 varying vec3 classic_lit;
 
@@ -47,7 +50,7 @@ vec3 classic_vertex_light(vec3 normal, vec3 vertex, mat4 model, vec3 vc, vec3 em
 	vec3 n = normalize((model * vec4(normal, 0.0)).xyz);
 	vec3 to_player = classic_player - (model * vec4(vertex, 1.0)).xyz;
 	float metres = max(length(to_player), 0.001);
-	float player = 2.0 / max(0.006 * metres * classic_units_per_metre, 0.001) * max(dot(n, to_player / metres), 0.0);
+	float player = classic_player_gain / max(0.006 * metres * classic_units_per_metre, 0.001) * max(dot(n, to_player / metres), 0.0);
 	vec3 sum = classic_ambient + classic_sun * max(dot(n, classic_sun_dir), 0.0) + vec3(player);
 	return clamp(emissive + vc * sum, vec3(0.0), vec3(1.0));
 }
