@@ -21,7 +21,7 @@ namespace DaocAssets.Nif;
 
 /// <summary>A door in a model: its node name (lower case, "door001"), how long it opens (seconds), the hold point of a
 /// door with a mid frame, and whether it is a four-state door (not animated here).</summary>
-public sealed record NifDoor(string Name, float Duration, float? Mid = null, bool FourState = false)
+public sealed record NifDoor(string Name, float Duration, float? Mid = null, bool FourState = false, bool AlwaysCollide = false)
 {
     /// <summary>The number after "door" (door001 → 1, door001H → 1; door123456789 → 123456789).</summary>
     public long Number => NifFile.DoorNumber(Name);
@@ -214,8 +214,9 @@ public static partial class NifFile
             // Door001S).
             bool four = name.Length >= 8 && name[7] is 's' or 'S';
             (float frames, float? mid) = DoorFrames(name, n.ExtraStrings(d));
+            bool alwaysCollide = AlwaysCollides(n.ExtraStrings(d));
             float rate = four ? FourStateFramesPerSecond : SimpleDoorFramesPerSecond;
-            doors.Add(new NifDoor(name.ToLowerInvariant(), frames / rate, mid / rate, four));
+            doors.Add(new NifDoor(name.ToLowerInvariant(), frames / rate, mid / rate, four, alwaysCollide));
             if (four)
                 continue;
             // The nodes with keys in it, the door node itself included (Cotswold's tavern door002–005 carry their keys on
@@ -309,6 +310,12 @@ public static partial class NifFile
             }
         return (frames is > 0 ? frames.Value : DefaultDoorFrames, mid);
     }
+
+    // alwayscollide on a door node (a string of its own or a "alwayscollide = 1" line of a UserPropBuffer; value 1 in every
+    // file): the door keeps colliding while it closes (RE/80 §1; the client reads the key on doors only, daoc-re 2026-12-06).
+    internal static bool AlwaysCollides(IEnumerable<string> extra) =>
+        extra.SelectMany(text => text.Split('\n', '\r', ';')).Select(line => line.Split('=', 2))
+            .Any(kv => kv[0].Trim().Equals("alwayscollide", StringComparison.OrdinalIgnoreCase) && (kv.Length == 1 || kv[1].Trim() != "0"));
 
     private static System.Numerics.Quaternion Rest(Matrix4x4 local)
     {

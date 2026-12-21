@@ -112,6 +112,9 @@ public static class GltfExporter
             foreach (int m in new[] { p.Mover, p.EmitterMover })
                 if (m >= 0 && m < movers.Length && inScene.Add(movers[m].Root))
                     scene.AddNode(movers[m].Root);
+        // A door that keeps colliding while it closes: an empty marker node "<door>__alwayscollide" beside its parts.
+        foreach (NifDoor door in model.Doors.Where(d => d.AlwaysCollide))
+            scene.AddNode(new NodeBuilder(door.Name + DoorPartSeparator + AlwaysCollideMarker));
         return scene;
     }
 
@@ -184,6 +187,8 @@ public static class GltfExporter
 
     /// <summary>The separator in a door part's node name: "door001__door" (the door, then the moving NIF node).</summary>
     public const string DoorPartSeparator = "__";
+    /// <summary>The marker node after a door's name and the separator: the door keeps colliding while it closes.</summary>
+    public const string AlwaysCollideMarker = "alwayscollide";
 
     // A static model's doors (NifFile.Doors): each moving part becomes a node, at rest where the meshes are baked
     // (identity), named "<door>__<node>" ("all__<node>" outside doors), and each door a glTF animation of its name

@@ -6,7 +6,7 @@
 // (daoc-re's doors note, RE/80): S→C 0x99 opens (plays forward) or closes (plays backward) a door; a click on a door
 // sends C→S 0x99 with request 1. A simple door collides while opening, open and closed (its collision swings with it) and
 // not while closing; in a dungeon it stops blocking as soon as it starts opening and blocks again once fully closed
-// (`alwayscollide` isn't read: ours). OpenDAoC opens a door it doesn't know (nearly every dungeon door) and closes it after
+// (with `alwayscollide` on the door node, it keeps colliding while closing too, outdoors). OpenDAoC opens a door it doesn't know (nearly every dungeon door) and closes it after
 // a while. Keep doors (WorldView.Keeps) go through the same path by their own ids; retail never animates keep doors (their
 // ids go to the keep piece, and the server moves players through), so swinging them is ours. A door without keyframes
 // (some keep pieces: mainkeep_lvl*, bridges, outposts, posterns) has parts and no animation: a click still sends 0x99, and
@@ -65,6 +65,11 @@ public partial class WorldView
         if (parts.Doors.Count > 0)
             Log.Print($"[world] zone {parts.Id}: {parts.Doors.Count} door(s)");
     }
+
+    // Whether the door's model marks it alwayscollide (GltfExporter: an empty "<door>__alwayscollide" node).
+    private static bool AlwaysCollides(Node model, string door) =>
+        DoorParts(model, door).Any(n => n.Name.ToString().EndsWith(DaocAssets.Nif.GltfExporter.DoorPartSeparator +
+            DaocAssets.Nif.GltfExporter.AlwaysCollideMarker, System.StringComparison.OrdinalIgnoreCase));
 
     // A door's moving parts in a placed model: the nodes named "<door>__…".
     private static System.Collections.Generic.IEnumerable<Node3D> DoorParts(Node model, string door)
@@ -148,7 +153,9 @@ public partial class WorldView
         else
         {
             player.PlayBackwards(door);
-            SetDoorBlocking(model, door, false);   // no collision while closing (alwayscollide isn't read: ours)
+            // No collision while closing, unless the door is marked alwayscollide (RE/80 §1). In a dungeon it is let
+            // through anyway (inferred: RE/80 gives the dungeon rule without the exception).
+            SetDoorBlocking(model, door, !_inDungeon && AlwaysCollides(model, door));
             Animation anim = player.GetAnimation(door);
             double left = player.CurrentAnimation == door ? player.CurrentAnimationPosition : anim.Length;
             _doorsBlockingAt[state.DoorId] = _seconds + left;   // and blocks again once fully closed

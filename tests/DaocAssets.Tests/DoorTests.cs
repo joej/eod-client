@@ -35,6 +35,16 @@ public sealed class DoorTests
     }
 
     [Fact]
+    public void AlwaysCollideIsReadFromTheDoorsExtraData()
+    {
+        // The relic temples' doors: "alwayscollide = 1" among the other user properties.
+        Assert.True(NifFile.AlwaysCollides(["zMode10\r\nalwayscollide = 1\r\nmaxframes=45"]));
+        Assert.True(NifFile.AlwaysCollides(["AlwaysCollide"]));
+        Assert.False(NifFile.AlwaysCollides(["alwayscollide=0"]));
+        Assert.False(NifFile.AlwaysCollides(["maxframes=45", "zMode10"]));
+    }
+
+    [Fact]
     public void APartMovesFromRestByItsKeysAboutItsOwnPivot()
     {
         // A leaf hinged at (100, 0, 0) under a parent at (0, 50, 0): it turns a quarter about +z over a second.
