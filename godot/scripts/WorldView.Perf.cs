@@ -190,7 +190,7 @@ public partial class WorldView
             if (wanted is not null && !wanted.Contains(variant))
                 continue;
             off();
-            if (variant is "nomsaa" or "msaa2x" or "msaa4x" or "fxaa" or "trees_cut" or "fsr75" or "fsr67" or "bilinear75" or "noglow" or "glowon" or "sky64" or "sky32" or "sky256")   // choices that change the look: compare it too
+            if (variant is "nomsaa" or "msaa2x" or "msaa4x" or "fxaa" or "trees_cut" or "fsr75" or "fsr67" or "bilinear75" or "noglow" or "glowon" or "sky64" or "sky32" or "sky256" or "skyincr")   // choices that change the look: compare it too
             {
                 for (int k = 0; k < 4; k++)
                     await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
