@@ -349,6 +349,17 @@ public sealed class SoundTests
 
     private static string Fixture(string name) => Path.Combine(AppContext.BaseDirectory, "live-sound", name);
 
+    // The 2004 client's damage.wav is Microsoft ADPCM; the reference is ffmpeg's decode of the same file.
+    [LiveFact("live-sound/msadpcm-damage.wav", "live-sound/msadpcm-damage.ffmpeg.pcm")]
+    public void MsAdpcmDecodesAsFfmpegDoes()
+    {
+        WavFile w = WavFile.Decode(File.ReadAllBytes(Fixture("msadpcm-damage.wav")));
+        byte[] reference = File.ReadAllBytes(Fixture("msadpcm-damage.ffmpeg.pcm"));
+        Assert.True(reference.Length > 1000);
+        Assert.True(w.Pcm16.Length >= reference.Length);
+        Assert.Equal(reference, w.Pcm16[..reference.Length]);
+    }
+
     [LiveFact("live-sound/cc_sounds.csv")]
     public void EveryNameTheTablesUseResolves()
     {

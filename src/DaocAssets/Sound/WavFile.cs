@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The install's .wav files (roadmap M12), decoded to 16-bit PCM for the client to play. The install holds three kinds
+// (and the 2004 client's sounds one MS ADPCM file, decoded too, and one MP3-in-WAV, wwalk1.wav, which no table names)
 // (counted 2026-11-21 over the 2,703 in sounds/): PCM 16-bit (2,110, mono and stereo, 11,025 and 22,050 Hz) and IMA ADPCM
 // (format 0x11, 593 files, 4 bits per sample, mono). Godot plays PCM from memory but not the IMA blocks as written, so
 // both come out as PCM here. IMA ADPCM is the standard Intel/DVI one: per channel and block, a 4-byte header (first
@@ -46,6 +47,7 @@ public sealed record WavFile(int Channels, int SampleRate, byte[] Pcm16)
             1 when bits == 16 => new WavFile(channels, rate, data[..(data.Length & ~1)].ToArray()),
             1 when bits == 8 => new WavFile(channels, rate, FromU8(data)),
             0x11 => new WavFile(channels, rate, FromImaAdpcm(data, channels, blockAlign)),
+            2 => new WavFile(channels, rate, FromMsAdpcm(data, channels, blockAlign)),
             _ => throw new InvalidDataException($"unsupported wave format {format} ({bits} bits)"),
         };
     }
@@ -68,6 +70,60 @@ public sealed record WavFile(int Channels, int SampleRate, byte[] Pcm16)
     ];
 
     private static readonly int[] IndexTable = [-1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8];
+
+    // Microsoft ADPCM (format 2; one file in the 2004 client's sounds, damage.wav): per block and channel a predictor
+    // index (one byte per channel, then the rest a 16-bit field per channel each: delta, sample 1, sample 2). The block's
+    // first two frames are sample 2 then sample 1; then 4-bit codes, high nibble first, channels interleaved. The seven
+    // predictor pairs and the adaptation table are the format's standard ones (files may list them in the fmt chunk;
+    // the standard set is what every encoder writes).
+    private static readonly int[] MsCoef1 = [256, 512, 0, 192, 240, 460, 392], MsCoef2 = [0, -256, 0, 64, 0, -208, -232];
+    private static readonly int[] MsAdapt = [230, 230, 230, 230, 307, 409, 512, 614, 768, 614, 512, 409, 307, 230, 230, 230];
+
+    private static byte[] FromMsAdpcm(ReadOnlySpan<byte> data, int channels, int blockAlign)
+    {
+        int header = 7 * channels;
+        if (blockAlign <= header)
+            throw new InvalidDataException($"MS ADPCM block of {blockAlign} bytes");
+        var output = new List<short>(data.Length * 2 + 64);
+        var c1 = new int[channels];
+        var c2 = new int[channels];
+        var delta = new int[channels];
+        var s1 = new int[channels];
+        var s2 = new int[channels];
+        for (int b = 0; b + header <= data.Length; b += blockAlign)
+        {
+            ReadOnlySpan<byte> blk = data.Slice(b, Math.Min(blockAlign, data.Length - b));
+            for (int c = 0; c < channels; c++)
+            {
+                int predictor = Math.Min((int)blk[c], MsCoef1.Length - 1);
+                (c1[c], c2[c]) = (MsCoef1[predictor], MsCoef2[predictor]);
+                delta[c] = BinaryPrimitives.ReadInt16LittleEndian(blk[(channels + 2 * c)..]);
+                s1[c] = BinaryPrimitives.ReadInt16LittleEndian(blk[(3 * channels + 2 * c)..]);
+                s2[c] = BinaryPrimitives.ReadInt16LittleEndian(blk[(5 * channels + 2 * c)..]);
+            }
+            for (int c = 0; c < channels; c++)
+                output.Add((short)s2[c]);
+            for (int c = 0; c < channels; c++)
+                output.Add((short)s1[c]);
+            int channel = 0;
+            for (int at = header; at < blk.Length; at++)
+                foreach (int code in (ReadOnlySpan<int>)[blk[at] >> 4, blk[at] & 0x0F])
+                {
+                    int c = channel;
+                    int signedCode = code >= 8 ? code - 16 : code;
+                    // Divided, not shifted: the prediction rounds toward zero (as Microsoft's reference decoder).
+                    int sample = Math.Clamp((s1[c] * c1[c] + s2[c] * c2[c]) / 256 + signedCode * delta[c], short.MinValue, short.MaxValue);
+                    (s2[c], s1[c]) = (s1[c], sample);
+                    delta[c] = Math.Max(16, MsAdapt[code] * delta[c] >> 8);
+                    output.Add((short)sample);
+                    channel = (channel + 1) % channels;
+                }
+        }
+        var pcm = new byte[output.Count * 2];
+        for (int i = 0; i < output.Count; i++)
+            BinaryPrimitives.WriteInt16LittleEndian(pcm.AsSpan(i * 2), output[i]);
+        return pcm;
+    }
 
     private static byte[] FromImaAdpcm(ReadOnlySpan<byte> data, int channels, int blockAlign)
     {
