@@ -850,6 +850,9 @@ public partial class WorldView
             _camPitch = Mathf.DegToRad(c[4]);
             HideBodyAtCamera();
             _nextStatus = 0;   // the shot's status text is the pose's, not up to 0.25 s old
+            // --hide-interface: hidden for every pose, the first ones included (its timer above fires only at 3 s).
+            if (_overlay is { Visible: true } && System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--hide-interface") >= 0)
+                ToggleInterface();
             await WaitForZones();   // the zones around the pose, streamed in
             for (int k = 0; k < 4; k++)
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
