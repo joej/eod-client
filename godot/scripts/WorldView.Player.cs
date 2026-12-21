@@ -129,7 +129,14 @@ public partial class WorldView
             _jumpAgainAt = _seconds + JumpCooldown;
         }
         bool wasShownAirborne = _airborne && (_jumping || Falling);
-        if (_climbing)
+        if (_ownMount is { Steed: > 0 })
+        {
+            // A server steed carries us (UpdateRiders seats us each frame): no gravity, ground or climbing of our own.
+            // Left on, the body fell from the saddle every frame and was put back, and downhill those drops added up to
+            // falls reported as landings: fall damage along a horse route (owner, live 2026-12-20: died on the ride).
+            (_airborne, _jumping, _climbing, _verticalSpeed, _landingSpeed, _groundHit) = (false, false, false, 0, 0, true);
+        }
+        else if (_climbing)
             Climb(delta, forwardHeld || (_autoRun && driving), backHeld);
         else
         {
