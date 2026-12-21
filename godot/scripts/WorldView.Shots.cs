@@ -673,6 +673,15 @@ public partial class WorldView
                 };
         // --inspect-at X Y [--inspect-time S, default 8] (repeatable): the inspect readout for that screen point (in pixels of
         // the window), logged, as a left click on it shows it: which model, mesh and material a shot shows there.
+        // --list-lights SECONDS: at that time, every light shown in the world (type, range, distance from the camera),
+        // logged: what can light a surface besides the sun and the vertex light.
+        int ll = System.Array.IndexOf(args, "--list-lights");
+        if (ll >= 0 && ll + 1 < args.Length && double.TryParse(args[ll + 1], System.Globalization.CultureInfo.InvariantCulture, out double listAt))
+            GetTree().CreateTimer(listAt).Timeout += () =>
+            {
+                foreach (Light3D l in GetTree().Root.FindChildren("*", nameof(Light3D), true, false).OfType<Light3D>())
+                    Log.Print(Inv($"[lights] {l.GetPath()} {l.GetClass()} visible {l.IsVisibleInTree()} energy {l.LightEnergy:0.###} range {(l is OmniLight3D o ? o.OmniRange : l is SpotLight3D sp ? sp.SpotRange : 0):0.#} m, {l.GlobalPosition.DistanceTo(_camera.GlobalPosition):0.#} m from the camera"));
+            };
         int it = System.Array.IndexOf(args, "--inspect-time");
         double inspectAt = it >= 0 && it + 1 < args.Length && double.TryParse(args[it + 1], System.Globalization.CultureInfo.InvariantCulture, out double iT) ? iT : 8;
         for (int ii = System.Array.IndexOf(args, "--inspect-at"); ii >= 0 && ii + 2 < args.Length;

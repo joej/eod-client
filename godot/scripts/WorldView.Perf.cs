@@ -184,13 +184,15 @@ public partial class WorldView
         string[] args = OS.GetCmdlineUserArgs();
         int only = System.Array.IndexOf(args, "--perf-variants");
         string[]? wanted = only >= 0 && only + 1 < args.Length ? args[only + 1].Split(',') : null;
+        bool pictures = System.Array.IndexOf(args, "--perf-pictures") >= 0;
         Log.Print(Inv($"[perf] {name}: sun visible {_sun.Visible}, shadows {_sun.ShadowEnabled}, fog {_environment.FogEnabled}, glow {_environment.GlowEnabled}, far plane {_camera.Far:0} m"));
         foreach (var (variant, off, on) in variants)
         {
             if (wanted is not null && !wanted.Contains(variant))
                 continue;
             off();
-            if (variant is "nomsaa" or "msaa2x" or "msaa4x" or "fxaa" or "trees_cut" or "fsr75" or "fsr67" or "bilinear75" or "noglow" or "glowon" or "sky64" or "sky32" or "sky256" or "skyincr")   // choices that change the look: compare it too
+            // --perf-pictures: a picture of every variant (which part of the scene draws something).
+            if (pictures || variant is "nomsaa" or "msaa2x" or "msaa4x" or "fxaa" or "trees_cut" or "fsr75" or "fsr67" or "bilinear75" or "noglow" or "glowon" or "sky64" or "sky32" or "sky256" or "skyincr")   // choices that change the look: compare it too
             {
                 for (int k = 0; k < 4; k++)
                     await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
