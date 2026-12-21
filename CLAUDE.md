@@ -313,15 +313,15 @@ OpenDAoC marks a player link-dead after 5 s without 0xA9 and disconnects after 1
 
 .NET: Microsoft's SDK 10 in `/usr/local/share/dotnet` (Homebrew cask `dotnet-sdk`, pulled in by
 `godot-mono`). Godot and .NET app launchers find it there without `DOTNET_ROOT`.
-Godot: 4.7.2 .NET build (`brew install --cask godot-mono`, needs a real terminal for sudo). The
+Godot: 4.8 .NET build (`brew install --cask godot-mono`, needs a real terminal for sudo). The
 binary on PATH is **`godot-mono`** (symlink `/opt/homebrew/bin/godot-mono`; app bundle
 `/Applications/Godot_mono.app`) — invoke it as `godot-mono`, not `Godot`. Drop `--headless` to open
 a window and actually see the client.
-Its editor tooling targets net8.0 but runs on the .NET 10 runtime (verified 2026-10-14).
+Every project targets net10.0 (.NET 10, LTS); the launcher net10.0-windows (moved from net8.0 on 2026-12-20).
 
 ```
 eod-client.slnx                    # .NET 10 SDK; Directory.Build.props: warnings as errors
-├── src/DaocProtocol/              # net8.0 class library (Godot-compatible) — NO Godot references
+├── src/DaocProtocol/              # net10.0 class library — NO Godot references
 │   ├── Net/
 │   │   ├── Checksum.cs            # ✓ port of PacketProcessor.CalculateChecksum
 │   │   ├── ClientPacket.cs        # ✓ C→S 10-byte header + checksum: TryRead / ToBytes
@@ -369,7 +369,7 @@ eod-client.slnx                    # .NET 10 SDK; Directory.Build.props: warning
 │                                  #   sources it is made from, so only what changed is redone
 ├── tools/play.sh                  # clone → assets (via make) → build → play in one command (README Quick start)
 ├── tools/pipeline.sh, reconvert-zone.sh  # owner-run conversion of their own install
-└── godot/                         # ✓ Godot 4.7.2 .NET project (EodClient.csproj, net8.0, in the
+└── godot/                         # ✓ Godot 4.8 .NET project (EodClient.csproj, net10.0, in the
     │                              #   solution); references DaocProtocol and DaocAssets (file formats)
     ├── project.godot              # main scene: scenes/Main.tscn
     ├── scenes/Main.tscn           # ✓ root Control with CharacterScreen.cs

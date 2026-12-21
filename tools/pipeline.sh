@@ -48,8 +48,7 @@ command -v dotnet >/dev/null 2>&1 || { echo "dotnet not found on PATH" >&2; exit
 echo "building the mpk tool…"
 dotnet build "$tool_proj" -v q --nologo >/dev/null
 # Resolve the built binary so we invoke it directly (fast for many files) instead of `dotnet run`.
-# The output is named `mpk`; prefer the net10.0 build (it carries the SharpGLTF deps that `convert`
-# needs — the net8.0 output is the library target and is not fully runnable here).
+# The output is named `mpk` (net10.0, with the SharpGLTF deps that `convert` needs).
 mpk=$(find "$tool_proj/bin" -type f -name mpk -path '*net10.0*' 2>/dev/null | head -n 1)
 [ -n "$mpk" ] || mpk=$(find "$tool_proj/bin" -type f -name mpk 2>/dev/null | head -n 1)
 [ -n "$mpk" ] || { echo "could not find the built mpk binary under $tool_proj/bin" >&2; exit 1; }
