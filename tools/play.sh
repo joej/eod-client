@@ -6,8 +6,8 @@
 #   tools/play.sh [command] [options]
 #
 # Commands (default: all):
-#   assets   convert your own DAoC install into private/ (models, textures, terrain, water, sky):
-#            every outdoor zone, or only the --zone one; this runs the Makefile, which redoes only
+#   assets   convert your own DAoC install into private/ (zones, cities, dungeons, figures, sounds):
+#            everything, or only the --zone one; this runs the Makefile, which redoes only
 #            what is out of date (a no-op when nothing changed)
 #   build    build the .NET solution and prepare the Godot project
 #   play     start the client. Logins are kept in the client itself: on its first screen, a
