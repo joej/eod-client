@@ -19,7 +19,7 @@ public sealed partial class ZoneAudit
         "nifs.csv", "fixtures.csv", "terrain.pcx", "offset.pcx", "sector.dat", "bound.csv", "lights.csv",
         "shadow.pcx", "toosteep.pcx",
         // Grass tufts (`mpk grass`, Zone/Grass.cs): the tuft group, count and tint per sample.
-        "grassmap.pcx", "densemap.pcx", "shademap.pcx",
+        "grassmap.pcx", "densemap.pcx", "grassmap1.pcx", "densemap1.pcx", "shademap.pcx",
         // A dungeon (DungeonLayout, DungeonCheck) and its piece and texture swaps (ModelProxy, TextureProxy).
         "dungeon.chunk", "dungeon.place", "dungeon.prop", "portals.csv", "nifproxy.csv", "texproxy.csv",
         "dungeon.water", "dungeon.water.csv",

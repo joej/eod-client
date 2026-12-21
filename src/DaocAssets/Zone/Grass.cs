@@ -63,18 +63,29 @@ public static class GrassTable
 public sealed record GrassSet(string Csv, string Texture, int Density, int AlphaTest)
 {
     /// <summary>
-    /// The grass set of a zone: its region's grasscsv / grassmap (texture) / grassdensity / grassalphatest, defaulting
-    /// to grass.csv, grass.tga, 32 and 32 as retail does. Only the first set: a zone with grass_defs = 2 also draws a
-    /// second set (keys with suffix 1) on top, not built yet (5 zones in the OpenDAoC install).
+    /// Grass set <paramref name="set"/> (0 or 1) of a zone: its region's grasscsv / grassmap (texture) / grassdensity /
+    /// grassalphatest, with suffix 1 for the second set, defaulting to grass.csv, grass.tga, 32 and 32 as retail does.
     /// </summary>
-    public static GrassSet ForZone(IniFile zonesDat, int zone)
+    public static GrassSet ForZone(IniFile zonesDat, int zone, int set = 0)
     {
-        string? regionText = zonesDat.Get($"zone{zone:000}", "region")?.Trim();
-        string section = int.TryParse(regionText, out int region) ? $"region{region:000}" : $"zone{zone:000}";
-        string Key(string key, string fallback) => zonesDat.Get(section, key)?.Trim() is { Length: > 0 } v ? v : fallback;
+        string section = RegionSection(zonesDat, zone), suffix = set == 0 ? "" : set.ToString(CultureInfo.InvariantCulture);
+        string Key(string key, string fallback) => zonesDat.Get(section, key + suffix)?.Trim() is { Length: > 0 } v ? v : fallback;
         int Number(string key, int fallback) => int.TryParse(Key(key, ""), out int v) && v > 0 ? v : fallback;
         return new GrassSet(Key("grasscsv", "grass.csv"), Key("grassmap", "grass.tga"), Number("grassdensity", 32), Number("grassalphatest", 32));
     }
+
+    /// <summary>
+    /// How many grass sets a zone draws: grass_defs, 2 = a second set on top (grassmap1.pcx, densemap1.pcx, keys with
+    /// suffix 1), else 1. RE/114 reads it as a zone key; the OpenDAoC install writes it in the region's section, so both.
+    /// </summary>
+    public static int Count(IniFile zonesDat, int zone)
+    {
+        string? v = zonesDat.Get($"zone{zone:000}", "grass_defs") ?? zonesDat.Get(RegionSection(zonesDat, zone), "grass_defs");
+        return v?.Trim() == "2" ? 2 : 1;
+    }
+
+    private static string RegionSection(IniFile zonesDat, int zone) =>
+        int.TryParse(zonesDat.Get($"zone{zone:000}", "region")?.Trim(), out int region) ? $"region{region:000}" : $"zone{zone:000}";
 
     /// <summary>The set as the zone's grass.txt ("key=value" lines).</summary>
     public string ToText() => string.Create(CultureInfo.InvariantCulture,
@@ -109,10 +120,14 @@ public sealed class GrassField
 
     public float ZoneSize => Cells * CellSize;
 
-    /// <summary>From the zone's maps and terrain; null when the zone has no grass (no grassmap, densemap or shademap).</summary>
-    public static GrassField? From(ZoneArchive zone, ZoneTerrain terrain)
+    /// <summary>
+    /// Set <paramref name="set"/>'s maps (grassmap.pcx / densemap.pcx, or grassmap1 / densemap1 for set 1; the shademap is
+    /// shared) and the zone's terrain; null when the zone lacks one of them: retail then draws nothing for that set.
+    /// </summary>
+    public static GrassField? From(ZoneArchive zone, ZoneTerrain terrain, int set = 0)
     {
-        if (zone.Read("grassmap.pcx") is not byte[] g || zone.Read("densemap.pcx") is not byte[] d || zone.Read("shademap.pcx") is not byte[] s)
+        string suffix = set == 0 ? "" : set.ToString(CultureInfo.InvariantCulture);
+        if (zone.Read($"grassmap{suffix}.pcx") is not byte[] g || zone.Read($"densemap{suffix}.pcx") is not byte[] d || zone.Read("shademap.pcx") is not byte[] s)
             return null;
         Pcx kinds = Pcx.Read(g), dense = Pcx.Read(d), shade = Pcx.Read(s);
         if (kinds.Width != kinds.Height || dense.Width != kinds.Width || dense.Height != kinds.Height || shade.Width != shade.Height)

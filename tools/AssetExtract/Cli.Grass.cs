@@ -7,9 +7,10 @@ using DaocAssets.Zone;
 
 internal static partial class Cli
 {
-    // grass <dat<NNN>.mpk> --library LIBDIR --out DIR: the zone's grass maps and ground heights as DIR/grass.bin and its
-    // region's grass set (zones.dat) as DIR/grass.txt; the set's table and texture copied to LIBDIR/grass/. A zone
-    // without grass maps (cities, dungeons, some zones) gets neither file (stale ones are removed).
+    // grass <dat<NNN>.mpk> --library LIBDIR --out DIR: per grass set of the zone (one, or two with grass_defs = 2), the
+    // set's maps and the ground heights as DIR/grass.bin (set 1: grass1.bin) and the region's settings for it (zones.dat)
+    // as DIR/grass.txt (grass1.txt); the set's table and texture copied to LIBDIR/grass/. A set without its maps (cities,
+    // dungeons, some zones) gets neither file (stale ones are removed).
     private static int GrassCmd(string[] args)
     {
         if (args.Length < 2)
@@ -17,11 +18,17 @@ internal static partial class Cli
         string datMpk = args[1];
         if (Options.Parse(args, 2, ["--out", "--library"]) is not { } o || o["--out"] is not string outDir || o["--library"] is not string libDir)
             return Usage();
-        string bin = Path.Combine(outDir, "grass.bin"), txt = Path.Combine(outDir, "grass.txt");
+        string Bin(int set) => Path.Combine(outDir, set == 0 ? "grass.bin" : $"grass{set}.bin");
+        string Txt(int set) => Path.Combine(outDir, set == 0 ? "grass.txt" : $"grass{set}.txt");
+        void Remove(int set)
+        {
+            if (File.Exists(Bin(set))) File.Delete(Bin(set));
+            if (File.Exists(Txt(set))) File.Delete(Txt(set));
+        }
         int Nothing(string why)
         {
-            if (File.Exists(bin)) File.Delete(bin);
-            if (File.Exists(txt)) File.Delete(txt);
+            Remove(0);
+            Remove(1);
             Console.WriteLine($"grass: none ({why})");
             return 0;
         }
@@ -38,17 +45,17 @@ internal static partial class Cli
         IniFile zonesDat;
         using (MpkArchive zm = MpkArchive.Open(zonesMpk))
             zonesDat = IniFile.Parse(System.Text.Encoding.Latin1.GetString(zm.Extract("zones.dat")));
+        int sets = GrassSet.Count(zonesDat, zoneId);
 
-        GrassField? field;
+        var fields = new GrassField?[2];
         using (ZoneArchive zone = ZoneArchive.Open(datMpk))
         {
             if (zone.Read("terrain.pcx") is null)
                 return Nothing("no terrain");
-            field = GrassField.From(zone, ZoneTerrain.Read(datMpk));
+            var terrain = ZoneTerrain.Read(datMpk);
+            for (int s = 0; s < sets; s++)
+                fields[s] = GrassField.From(zone, terrain, s);
         }
-        if (field is null)
-            return Nothing("no grassmap, densemap or shademap");
-        GrassSet set = GrassSet.ForZone(zonesDat, zoneId);
 
         // The set's files: zones/textures/ (frontier zones: frontiers/zones/textures/ first); a .tga name takes the
         // same-named .dds when there is one, as for model textures (RE texture lookup, 2026-11-16).
@@ -66,21 +73,38 @@ internal static partial class Cli
             }
             return null;
         }
-        if (Find(set.Csv, false) is not string csvPath)
-            return Nothing($"no {set.Csv}");
-        if (Find(set.Texture, true) is not string texPath)
-            return Nothing($"no {set.Texture}");
-        string grassLib = Path.Combine(libDir, "grass");
-        Directory.CreateDirectory(grassLib);
-        string csvName = Path.GetFileName(csvPath).ToLowerInvariant(), texName = Path.GetFileName(texPath).ToLowerInvariant();
-        File.Copy(csvPath, Path.Combine(grassLib, csvName), overwrite: true);
-        File.Copy(texPath, Path.Combine(grassLib, texName), overwrite: true);
 
-        Directory.CreateDirectory(outDir);
-        File.WriteAllBytes(bin, field.ToBytes());
-        File.WriteAllText(txt, (set with { Csv = csvName, Texture = texName }).ToText());
-        int tufts = GrassTable.Parse(File.ReadAllText(csvPath, System.Text.Encoding.Latin1)).Count;
-        Console.WriteLine($"grass: zone {zoneId}: {set.Csv} ({tufts} kinds), {texName}, density {set.Density}, maps {field.MapSize}x{field.MapSize}");
+        int written = 0;
+        for (int s = 0; s < 2; s++)
+        {
+            Remove(s);
+            if (s >= sets)
+                continue;
+            if (fields[s] is not GrassField field)
+            {
+                Console.WriteLine($"grass: zone {zoneId} set {s}: none (no grassmap{(s == 0 ? "" : s)}, densemap{(s == 0 ? "" : s)} or shademap)");
+                continue;
+            }
+            GrassSet set = GrassSet.ForZone(zonesDat, zoneId, s);
+            if (Find(set.Csv, false) is not string csvPath || Find(set.Texture, true) is not string texPath)
+            {
+                Console.WriteLine($"grass: zone {zoneId} set {s}: none (no {set.Csv} or {set.Texture})");
+                continue;
+            }
+            string grassLib = Path.Combine(libDir, "grass");
+            Directory.CreateDirectory(grassLib);
+            string csvName = Path.GetFileName(csvPath).ToLowerInvariant(), texName = Path.GetFileName(texPath).ToLowerInvariant();
+            File.Copy(csvPath, Path.Combine(grassLib, csvName), overwrite: true);
+            File.Copy(texPath, Path.Combine(grassLib, texName), overwrite: true);
+            Directory.CreateDirectory(outDir);
+            File.WriteAllBytes(Bin(s), field.ToBytes());
+            File.WriteAllText(Txt(s), (set with { Csv = csvName, Texture = texName }).ToText());
+            int tufts = GrassTable.Parse(File.ReadAllText(csvPath, System.Text.Encoding.Latin1)).Count;
+            Console.WriteLine($"grass: zone {zoneId} set {s}: {set.Csv} ({tufts} kinds), {texName}, density {set.Density}, maps {field.MapSize}x{field.MapSize}");
+            written++;
+        }
+        if (written == 0)
+            Console.WriteLine("grass: none");
         return 0;
     }
 }

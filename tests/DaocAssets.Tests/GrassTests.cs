@@ -88,6 +88,18 @@ public class GrassTests
     }
 
     [Fact]
+    public void ASecondSetReadsTheKeysWithSuffixOne()
+    {
+        var ini = IniFile.Parse("[zone087]\nregion=73\n[region073]\ngrass_defs=2\ngrasscsv=grass_toa.csv\ngrasscsv1=grass_toa1.csv\n" +
+            "grassmap1=grass_toa1.dds\n[zone001]\nregion=1\n[region001]\n[zone002]\nregion=1\ngrass_defs=2\n");
+        Assert.Equal(2, GrassSet.Count(ini, 87));    // in the region's section (the OpenDAoC install)
+        Assert.Equal(2, GrassSet.Count(ini, 2));     // in the zone's (RE/114)
+        Assert.Equal(1, GrassSet.Count(ini, 1));
+        Assert.Equal("grass_toa.csv", GrassSet.ForZone(ini, 87).Csv);
+        Assert.Equal(new GrassSet("grass_toa1.csv", "grass_toa1.dds", 32, 32), GrassSet.ForZone(ini, 87, 1));
+    }
+
+    [Fact]
     public void ZonesDatGivesTheRegionsSetWithRetailsDefaults()
     {
         var ini = IniFile.Parse("[zone009]\nregion=1\n[region001]\ngrasscsv=grass_alb.csv\ngrassmap=grass_alb.dds\nGRASSDENSITY=28\n");

@@ -21,6 +21,7 @@ public partial class WorldView
     private sealed class GrassZone
     {
         public required Zone Zone;
+        public required int SetIndex;   // 0, or 1 for a zone's second set (grass_defs = 2)
         public required GrassField Field;
         public required GrassSet Set;
         public required List<GrassTuft> Tufts;
@@ -31,40 +32,48 @@ public partial class WorldView
     }
 
     private const int GrassRing = 2;   // blocks each side of the camera's (5 x 5)
-    private readonly Dictionary<ushort, GrassZone> _grass = new();
+    private readonly Dictionary<(ushort Zone, int Set), GrassZone> _grass = new();
     private readonly Dictionary<string, (Texture2D Texture, int W, int H)> _grassTextures = new();
     private bool _grassOff;
 
-    // Called as a zone joins the view: its grass, when the converter wrote it (outdoor zones with grass maps).
+    // Called as a zone joins the view: its grass sets (one, or two drawn on top of each other), when the converter wrote
+    // them (outdoor zones with grass maps).
     private void AddGrass(ZoneParts parts)
     {
-        if (_grassOff || parts.Dir.Length == 0 || string.IsNullOrEmpty(_libraryPath))
-            return;
-        string bin = parts.Dir.PathJoin("grass.bin"), txt = parts.Dir.PathJoin("grass.txt");
-        if (!FileAccess.FileExists(bin) || !FileAccess.FileExists(txt) || GrassSet.FromText(TextFiles.Read(txt)) is not GrassSet set
+        if (_grassOff || parts.Dir.Length == 0 || string.IsNullOrEmpty(_libraryPath)
             || Zones.All.FirstOrDefault(z => z.Id == parts.Id) is not Zone zone)
             return;
-        string dir = _libraryPath.PathJoin("grass");
-        string csv = dir.PathJoin(set.Csv), tex = dir.PathJoin(set.Texture);
-        if (!FileAccess.FileExists(csv) || GrassTexture(tex) is not var (texture, w, h))
-            return;
-        var material = new StandardMaterial3D
+        for (int n = 0; n < 2; n++)
         {
-            ResourceName = "grass", AlbedoTexture = texture, VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true,
-            Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor, AlphaScissorThreshold = set.AlphaTest / 255f,
-            CullMode = BaseMaterial3D.CullModeEnum.Disabled, TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmaps,
-        };
-        var root = new Node3D { Name = "Grass" };
-        parts.Root.AddChild(root);
-        _grass[parts.Id] = new GrassZone
-        {
-            Zone = zone, Field = GrassField.Read(FileAccess.GetFileAsBytes(bin)), Set = set,
-            Tufts = GrassTable.Parse(TextFiles.Read(csv)), Material = ClassicLighting.Wrap(material)!,
-            TextureWidth = w, TextureHeight = h, Root = root,
-        };
+            string bin = parts.Dir.PathJoin(n == 0 ? "grass.bin" : $"grass{n}.bin"), txt = parts.Dir.PathJoin(n == 0 ? "grass.txt" : $"grass{n}.txt");
+            if (!FileAccess.FileExists(bin) || !FileAccess.FileExists(txt) || GrassSet.FromText(TextFiles.Read(txt)) is not GrassSet set)
+                continue;
+            string dir = _libraryPath.PathJoin("grass");
+            string csv = dir.PathJoin(set.Csv), tex = dir.PathJoin(set.Texture);
+            if (!FileAccess.FileExists(csv) || GrassTexture(tex) is not var (texture, w, h))
+                continue;
+            var material = new StandardMaterial3D
+            {
+                ResourceName = "grass", AlbedoTexture = texture, VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true,
+                Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor, AlphaScissorThreshold = set.AlphaTest / 255f,
+                CullMode = BaseMaterial3D.CullModeEnum.Disabled, TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmaps,
+            };
+            var root = new Node3D { Name = n == 0 ? "Grass" : $"Grass{n}" };
+            parts.Root.AddChild(root);
+            _grass[(parts.Id, n)] = new GrassZone
+            {
+                Zone = zone, SetIndex = n, Field = GrassField.Read(FileAccess.GetFileAsBytes(bin)), Set = set,
+                Tufts = GrassTable.Parse(TextFiles.Read(csv)), Material = ClassicLighting.Wrap(material)!,
+                TextureWidth = w, TextureHeight = h, Root = root,
+            };
+        }
     }
 
-    private void DropGrass(ushort zone) => _grass.Remove(zone);   // its blocks go with the zone's root
+    private void DropGrass(ushort zone)   // its blocks go with the zone's root
+    {
+        _grass.Remove((zone, 0));
+        _grass.Remove((zone, 1));
+    }
 
     private (Texture2D, int, int)? GrassTexture(string path)
     {
@@ -119,9 +128,8 @@ public partial class WorldView
 
     private static MeshInstance3D BuildGrassBlock(GrassZone g, int x, int y)
     {
-        GrassMesh m = GrassBlocks.Build(g.Field, g.Tufts, g.Set, g.TextureWidth, g.TextureHeight, x, y, GrassBlocks.Seed(g.Zone.Id, x, y));
+        GrassMesh m = GrassBlocks.Build(g.Field, g.Tufts, g.Set, g.TextureWidth, g.TextureHeight, x, y, GrassBlocks.Seed(g.Zone.Id + g.SetIndex * 1000, x, y));
         var mi = new MeshInstance3D { Name = $"block_{x}_{y}", CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-        Log.Print($"[grass] zone {g.Zone.Id} block {x},{y}: {m.Tufts} tufts, {m.Skipped} of shapes not built");
         if (m.Indices.Count > 0)
         {
             var arrays = new Godot.Collections.Array();

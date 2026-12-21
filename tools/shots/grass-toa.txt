@@ -1,0 +1,6 @@
+# Fixed camera poses for the second grass set (grass_defs = 2: grassmap1/densemap1, grass_toa1) for tools/shots.sh:
+# zone: 87
+# name X Y Z YAW PITCH (region units; yaw degrees clockwise from north; pitch degrees, negative looks down).
+# Arbor Glen's densest set-1 block. Compare with SHOTS_ARGS="--no-grass" at the same --time.
+glen_meadow 462336 672556 14000   0 -12
+glen_low    462336 672556 13960  90 -15
