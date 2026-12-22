@@ -572,8 +572,8 @@ format work like the NIF audit, not reverse engineering. Capital cities may be a
   every dungeon surface is lit white with a faint 1/16 glow and no vertex colours, unless the zone keeps the models'
   own glow (102 dungeons) or vertex colours (31); `anim…` and `door???s` meshes keep their own material. Not yet:
   `gb11alpha` and `applyfix`. *Built 2026-12-21:* each water plane shows only in its own rooms (the converter keeps
-  each piece's room volumes, `rooms.csv`; the client finds the player's room four times a second). Lava draws as
-  glowing lava (`shaders/lava.gdshader`), not yet with retail's three-texture material.
+  each piece's room volumes, `rooms.csv`; the client finds the player's room four times a second). Lava draws with
+  retail's own three-texture material (base, scrolling detail, glow; `shaders/lava.gdshader`, 2026-12-21).
 - *Built 2026-11-17:* dungeon doors. The converter finds a model's doors (`door` + digits nodes) and the parts in them
   that carry keyframes, and exports each door as a glTF animation of those parts (NIF keys, `maxframes`/30 s); each
   dungeon writes `doors.csv` (id = zone × 1,000,000 + room × 100 + n, the client's own rule as daoc-re read it, which both

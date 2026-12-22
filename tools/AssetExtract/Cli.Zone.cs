@@ -290,7 +290,8 @@ internal static partial class Cli
         if (indexPath is not null && libDir is not null)
         {
             var library = new AssetLibrary(AssetIndex.Load(indexPath), libDir);
-            foreach (string stem in bodies.SelectMany(b => new[] { b.Texture, b.MultiTexture }).Where(t => t.Length > 0).Distinct())
+            foreach (string stem in bodies.SelectMany(b => new[] { b.Texture, b.MultiTexture }).Where(t => t.Length > 0)
+                         .Concat(bodies.Any(b => WaterBody.Classify(b.Type) == WaterKind.Lava) ? ZoneWater.LavaMaterialTextures : []).Distinct())
                 Console.WriteLine($"  texture {stem}: " + (library.GatherTexture(stem + ".dds") is not null ? "gathered" : "MISSING"));
         }
         return 0;
@@ -319,7 +320,8 @@ internal static partial class Cli
         if (indexPath is not null && libDir is not null)
         {
             var library = new AssetLibrary(AssetIndex.Load(indexPath), libDir);
-            foreach (string stem in planes.Select(p => p.Type == 6 ? ZoneWater.DefaultLavaTexture : ZoneWater.DefaultTexture).Distinct())
+            foreach (string stem in planes.Select(p => p.Type == 6 ? ZoneWater.DefaultLavaTexture : ZoneWater.DefaultTexture)
+                         .Concat(planes.Any(p => p.Type == 6) ? ZoneWater.LavaMaterialTextures : []).Distinct())
                 Console.WriteLine($"  texture {stem}: " + (library.GatherTexture(stem + ".dds") is not null ? "gathered" : "MISSING"));
         }
         return 0;

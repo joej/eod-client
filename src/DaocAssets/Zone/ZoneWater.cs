@@ -78,6 +78,10 @@ public static class ZoneWater
     /// </summary>
     public const string DefaultTexture = "watery", DefaultLavaTexture = "lava";
 
+    /// <summary>Retail's lava material (the install's water/ folder): base, detail and glow, drawn for every lava body
+    /// whatever texture it names (daoc-re RE/85; the client's lava.gdshader).</summary>
+    public static readonly string[] LavaMaterialTextures = ["lavabase", "lavadetail", "lavaglow"];
+
     /// <summary>Texture repeats every this many region units (≈12.8 m); a guess to tune by eye.</summary>
     public const float TileUnits = 512f;
 

@@ -336,7 +336,21 @@ public partial class WorldView
             // Lava: opaque with its own orange glow, never water's alpha (retail's lava material).
             bool lava = DaocAssets.Zone.WaterBody.Classify(row.Type) == DaocAssets.Zone.WaterKind.Lava;
             var mat = new ShaderMaterial { Shader = lava ? lavaShader : shader };
-            if (ModelTexturing.Load(row.Texture, libraryDir.PathJoin("overrides"), libraryDir.PathJoin("textures"), libraryDir) is { } tex)
+            Texture2D? Tex(string name) => ModelTexturing.Load(name, libraryDir.PathJoin("overrides"), libraryDir.PathJoin("textures"), libraryDir);
+            // Lava: retail's own material, the install's water/lavabase, lavadetail and lavaglow, whatever the body names
+            // (lava.gdshader); a library converted before those were gathered keeps the body's texture.
+            if (lava && Tex("lavabase") is { } lavaBase)
+            {
+                mat.SetShaderParameter("albedo_tex", lavaBase);
+                if (Tex("lavadetail") is { } detail)
+                {
+                    mat.SetShaderParameter("detail_tex", detail);
+                    mat.SetShaderParameter("has_detail", true);
+                }
+                if (Tex("lavaglow") is { } glowTex)
+                    mat.SetShaderParameter("glow_tex", glowTex);
+            }
+            else if (Tex(row.Texture) is { } tex)
                 mat.SetShaderParameter("albedo_tex", tex);
             // DAoC's flow is about -50..50; as texture repeats per second, /1000 reads as a slow drift.
             mat.SetShaderParameter("flow", row.Flow / 1000f);
