@@ -58,6 +58,19 @@ public partial class WorldView
         if (i >= 0 && i + 5 < args.Length && Floats(string.Join(' ', args[(i + 1)..(i + 6)])) is { Length: 5 } c)
         {
             SetChase(false);
+            if (c.Length > 5)
+            {
+                _camera.Projection = Camera3D.ProjectionType.Orthogonal;
+                _camera.KeepAspect = Camera3D.KeepAspectEnum.Width;
+                _camera.Size = c[5] * RegionMetresPerUnit;
+                _camera.Far = 4000;
+                _environment.FogEnabled = false;
+            }
+            else if (_camera.Projection != Camera3D.ProjectionType.Perspective)
+            {
+                _camera.Projection = Camera3D.ProjectionType.Perspective;
+                _environment.FogEnabled = _fogShare > 0;
+            }
             _camera.GlobalPosition = ToGodot(c[0], c[1], c[2]);
             // Godot yaw 0 looks along -Z (north, since DAoC y runs south); DAoC-style yaw turns clockwise.
             _camYaw = -Mathf.DegToRad(c[3]);
@@ -822,6 +835,11 @@ public partial class WorldView
             string[] f = line.Split((char[])[' ', '\t'], System.StringSplitOptions.RemoveEmptyEntries);
             if (f.Length == 6 && Floats(string.Join(' ', f[1..])) is { Length: 5 } c)
                 poses.Add((f[0], c));
+            // "name X Y Z YAW PITCH ortho=W": an orthographic shot W region units wide (a map tile: fixed scale, no
+            // perspective, no fog), so tiles of one height stitch exactly and a pixel maps straight to a location.
+            else if (f.Length == 7 && f[6].StartsWith("ortho=", System.StringComparison.Ordinal)
+                     && Floats(string.Join(' ', f[1..6]) + " " + f[6]["ortho=".Length..]) is { Length: 6 } co && co[5] > 0)
+                poses.Add((f[0], co));
             else if (f is ["!open-doors"])
                 poses.Add((f[0], []));   // an action, not a pose: every loaded door opens (as a 0x99 would)
             else
@@ -846,6 +864,19 @@ public partial class WorldView
                 continue;
             }
             SetChase(false);
+            if (c.Length > 5)
+            {
+                _camera.Projection = Camera3D.ProjectionType.Orthogonal;
+                _camera.KeepAspect = Camera3D.KeepAspectEnum.Width;
+                _camera.Size = c[5] * RegionMetresPerUnit;
+                _camera.Far = 4000;
+                _environment.FogEnabled = false;
+            }
+            else if (_camera.Projection != Camera3D.ProjectionType.Perspective)
+            {
+                _camera.Projection = Camera3D.ProjectionType.Perspective;
+                _environment.FogEnabled = _fogShare > 0;
+            }
             _camera.GlobalPosition = ToGodot(c[0], c[1], c[2]);
             _camYaw = -Mathf.DegToRad(c[3]);
             _camPitch = Mathf.DegToRad(c[4]);
