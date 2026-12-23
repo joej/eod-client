@@ -26,6 +26,10 @@ public partial class WorldView
     private void LoadFilm()
     {
         string[] args = OS.GetCmdlineUserArgs();
+        // --smoothing off|fxaa|msaa2x|msaa4x: edge smoothing for this run only (the saved setting is untouched), e.g. 4x for a recording.
+        int sm = System.Array.IndexOf(args, "--smoothing");
+        if (sm >= 0 && sm + 1 < args.Length && System.Enum.TryParse(args[sm + 1], true, out ClientSettings.SmoothingKind kind))
+            ClientSettings.ApplySmoothing(GetTree().Root, kind);
         int d = System.Array.IndexOf(args, "--display");
         if (d >= 0 && d + 1 < args.Length)
         {
