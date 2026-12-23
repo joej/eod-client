@@ -1226,6 +1226,7 @@ public partial class WorldView : Node3D
 
     private void PhysicsFrame(double delta)
     {
+        ProbeStep(delta);
         WalkToTarget();
         FollowStep();
         FaceStep();
