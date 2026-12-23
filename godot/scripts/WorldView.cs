@@ -1373,6 +1373,7 @@ public partial class WorldView : Node3D
             _shotAt = _shotTimes.Count > 0 ? _shotTimes.Dequeue() : -1;
             _ = SaveScreenshot();
         }
+        CamPathStep(delta);
         if (_chase)
             UpdateChaseCamera(delta);
         else

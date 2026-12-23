@@ -52,6 +52,7 @@ public partial class WorldView
         string[] args = OS.GetCmdlineUserArgs();
         ScheduleUiDump();
         LoadProbes();   // --probe FILE (WorldView.Probe)
+        LoadFilm();     // --campath FILE, --display FILE (WorldView.Film)
         // --jumps: show the jump points' doorways (the dev overlay's "Jump points" switch).
         if (System.Array.IndexOf(args, "--jumps") >= 0 && !_jumpsVisible)
             _flipJumpsToggle?.Invoke();   // ticks the box, which shows them
