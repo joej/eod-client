@@ -6,3 +6,7 @@
 overview     32630 38487 13040   0 -35   # the city from above, south of the gate
 gate_east    32630 32487 8080  90   0   # at the gate, looking east
 gate_west    32630 32487 8080 270   0   # at the gate, looking west
+# Owner 2026-12-24: stuck in this doorway coming in (east), then fell through. Floors west to east: street 8256,
+# threshold 8368 (a 112-unit rise), building 8471 (103 more); no floor at all beside the threshold (x 35350).
+door_stuck   35150 28946 8340  90  -8   # the doorway from the street
+door_inside  35388 28946 8560 270 -20   # back toward the street from inside
