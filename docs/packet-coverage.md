@@ -20,7 +20,7 @@ change; a packet without a tier shows as `?`.
 | P1 | C→S | 33 | 33 | 0 |
 | P1 | S→C | 50 | 50 | 0 |
 | P2 | C→S | 21 | 2 | 19 |
-| P2 | S→C | 20 | 4 | 16 |
+| P2 | S→C | 20 | 5 | 15 |
 | P3 | C→S | 5 | 2 | 3 |
 | P3 | S→C | 15 | 10 | 5 |
 | dev | C→S | 1 | 0 | 1 |
@@ -186,7 +186,7 @@ change; a packet without a tier shows as `?`.
 | S→C | 0x1F | MarketExplorerWindow | — | housing: market explorer | SendMarketExplorerWindow (3) |
 | S→C | 0x86 | FindGroupUpdate | — | looking for group | SendFindGroupWindowUpdate (1) |
 | S→C | 0x8D | PlayerModelTypeChange | shown | illusions and shape changes (model change) | SendPlayerModelTypeChange (3) |
-| S→C | 0x92 | Weather | — | weather (the look; no gameplay effect) | SendWeather (2) |
+| S→C | 0x92 | Weather | shown | weather (the look; no gameplay effect) | SendWeather (2) |
 | S→C | 0xD1 | HouseCreate | — | housing | SendHouse (2), SendRemoveHouse (1) |
 | S→C | 0xD2 | HouseChangeGarden | — | housing | SendGarden (5), SendHouseOccupied (4) |
 | S→C | 0xDB | ModelChange | shown | a figure's model and size changing (SendModelAndSizeChange: shapeshifts, illusions) | SendModelAndSizeChange (3) |

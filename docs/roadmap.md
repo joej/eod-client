@@ -600,7 +600,10 @@ format work like the NIF audit, not reverse engineering. Capital cities may be a
   (the `light/` folder is legacy and unused), and the server sends the time. Rain and snow stop under
   roofs by each model's `.nhd` cover grid (`docs/world-coverage.md`).
   *Built 2026-11 to 12:* the sky dome follows the game clock the server sends (with `override_time`), the sun and its
-  light follow the sun's path, `lights.csv` lamps light at night. Not yet: weather (0x92) and the `.nhd` rain cover.
+  light follow the sun's path, `lights.csv` lamps light at night.
+  *Built 2026-12-24:* weather from the server's 0x92 (docs/protocol.md "Weather"): the storm band drifting east, the sky,
+  lights and fog blending to the sky file's stormy state and the fog closing in, rain or snow by the zone's temperature
+  from the sky file's [rain] and [snow], rain splashes. Not yet: the `.nhd` roof cover (rain falls through roofs).
 - **Spell and visual effects**: 1,575 effect NIFs, particles, UV-scrolling and keyframe animation; doors and
   windmills.
   *Built 2026-11-26 onward:* particle systems and the spell effects (cast, bolt, hit, pulse; `WorldView.SpellFx`),

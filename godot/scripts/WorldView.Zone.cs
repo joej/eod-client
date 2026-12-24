@@ -507,9 +507,16 @@ public partial class WorldView
             return;
         uint? now = SkyMillisOfDay();
         (string from, string to, float t) = now is uint ms ? DaocAssets.Zone.SkyCycle.Blend(ms) : ("day", "day", 0f);
-        string a = $"{_skyCondition}.{from}", b = $"{_skyCondition}.{to}";
-        Color Col(string key) => SkyColour($"{a}.{key}").Lerp(SkyColour($"{b}.{key}"), t);
-        float Num(string key, float fallback) => Mathf.Lerp(SkyNumber($"{a}.{key}", fallback), SkyNumber($"{b}.{key}", fallback), t);
+        // A storm blends the sky file's clear and stormy states by the weather's sky weight (WorldView.Weather): canopy,
+        // clouds, lights and fog colour (daoc-re's weather note).
+        float storm = _inDungeon ? 0f : _weatherSky;
+        Color Cond(string cond, string key) => SkyColour($"{cond}.{from}.{key}").Lerp(SkyColour($"{cond}.{to}.{key}"), t);
+        float CondNum(string cond, string key, float fallback) =>
+            Mathf.Lerp(SkyNumber($"{cond}.{from}.{key}", fallback), SkyNumber($"{cond}.{to}.{key}", fallback), t);
+        Color Col(string key) => storm > 0 ? Cond(_skyCondition, key).Lerp(Cond("stormy", key), storm) : Cond(_skyCondition, key);
+        float Num(string key, float fallback) => storm > 0
+            ? Mathf.Lerp(CondNum(_skyCondition, key, fallback), CondNum("stormy", key, fallback), storm)
+            : CondNum(_skyCondition, key, fallback);
 
         foreach (string band in new[] { "zenith", "east1", "east2", "east3", "east4", "west1", "west2", "west3", "west4", "nadir" })
         {
@@ -556,20 +563,28 @@ public partial class WorldView
     // View distance: the zone's own (classic) times the player's setting. The camera's far plane and the
     // fog scale together, keeping the zone's fogged share, so a longer view still fades out the way the
     // zone does. Zones without sky.csv keep a long fixed far plane and no fog.
-    private void ApplyViewDistance(int setting)
+    // A storm pulls the distance in toward 4000 units and the fogged share toward all of it (daoc-re's weather note); ours:
+    // applied after the player's view setting, so a long view still closes in. quiet: no log line (the weather's updates).
+    private void ApplyViewDistance(int setting, bool quiet = false)
     {
         if (_zoneClip <= 0)
             return;
-        float view = _zoneClip * ClientSettings.ViewDistances[setting].Multiple;
+        float view = _zoneClip * ClientSettings.ViewDistances[setting].Multiple, share = _fogShare;
+        if (!_inDungeon && _weatherSky > 0)
+        {
+            var (clip, amount) = DaocProtocol.Session.Storm.Fog(view / RegionMetresPerUnit, share * 100, _weatherSky);
+            (view, share) = (clip * RegionMetresPerUnit, Mathf.Clamp(amount / 100f, 0f, 1f));
+        }
         _camera.Far = view * 1.02f;
-        _environment.FogEnabled = _fogShare > 0;
+        _environment.FogEnabled = share > 0;
         _environment.FogMode = Godot.Environment.FogModeEnum.Depth;
         _environment.FogDensity = 1f;
         _environment.FogSkyAffect = 0f;
         _environment.FogDepthEnd = view;
-        _environment.FogDepthBegin = view * (1f - _fogShare);
-        Log.Print($"[world] view distance {ClientSettings.ViewDistances[setting].Label}: {view:0} m" +
-            (_fogShare > 0 ? $", fog {_environment.FogDepthBegin:0}-{view:0} m" : ""));
+        _environment.FogDepthBegin = view * (1f - share);
+        if (!quiet)
+            Log.Print($"[world] view distance {ClientSettings.ViewDistances[setting].Label}: {view:0} m" +
+                (share > 0 ? $", fog {_environment.FogDepthBegin:0}-{view:0} m" : "") + (_weatherSky > 0 ? $" (storm {_weatherSky:0.00})" : ""));
     }
 
     private const string TreeGroup = "eod_trees";

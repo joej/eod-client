@@ -1232,6 +1232,24 @@ a second quit after that works; a quit sent while running is refused at once. An
 after a quit is accepted. Refusals verified live 2026-12-09 (Godot client, player account): a quit while running and a
 quit while dead each got the server's line and play went on; a later quit standing still worked.
 
+## Weather
+
+S→C 0x92 Weather (`Packets/WeatherPackets.cs`; OpenDAoC's `PacketLib168.SendWeather`, sent when a region's storm starts or
+stops and to a player entering the region). 16 bytes, all big-endian: front x u32, width u32, fade distance u16, speed u16
+(units per real second; 0 clears the weather), intensity u16 (a percentage; OpenDAoC sends up to 120), then a u16 nobody
+reads. The packet is ignored in zone 209.
+
+The storm is a band from x − width to x over the whole y axis, moving toward +x at its speed; only the player's x
+matters (`Session/Storm.cs`). With d the player's depth into the band from the nearer edge and r = min(d / fade, 1):
+- the sky weight r × intensity blends the sky file's clear state into its stormy one (canopy, clouds, lights, fog colour)
+  and pulls the view in: a clip over 4000 units moves toward 4000, the fogged share toward all of it;
+- past a quarter of the fade, (r − 0.25) × 4/3 × intensity is the precipitation, rain or snow by the zone's temperature
+  (`zones.dat [zoneNNN] temperature`, default 40, eased toward at 1° a second): 41–60 rain, 30–40 a mix, below 30 snow,
+  61–69 less rain, 70 or more no weather at all.
+
+Ours (not in the note): intensity is capped at 100, and r at 1 for the precipitation too. Not built: rain stopping under
+roofs (the models' `.nhd` cover grids).
+
 ## Where OpenDAoC and the retail client disagree
 
 Some server packets are written by OpenDAoC differently from how the retail 1.127/1.130 client reads them. The rule

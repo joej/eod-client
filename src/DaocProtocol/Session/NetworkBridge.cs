@@ -184,6 +184,9 @@ public sealed class NetworkBridge(Action<string>? log = null, DelveCache? delves
     /// <summary>The game clock (0x7E): at world entry and every 15 minutes.</summary>
     public event Action<GameTime>? TimeChanged;
 
+    /// <summary>A region's storm front (0x92): when a storm starts or ends, and on entering the region.</summary>
+    public event Action<Weather>? WeatherChanged;
+
     /// <summary>The character's stats or resists (0xFB; <see cref="StatsUpdate.IsResists"/> says which).</summary>
     public event Action<StatsUpdate>? StatsChanged;
 
@@ -486,6 +489,9 @@ public sealed class NetworkBridge(Action<string>? log = null, DelveCache? delves
                     break;
                 case GameTime.Code:
                     TimeChanged?.Invoke(GameTime.Parse(packet.Payload));
+                    break;
+                case Weather.Code:
+                    WeatherChanged?.Invoke(Weather.Parse(packet.Payload));
                     break;
                 case StatsUpdate.Code:
                     StatsChanged?.Invoke(StatsUpdate.Parse(packet.Payload));

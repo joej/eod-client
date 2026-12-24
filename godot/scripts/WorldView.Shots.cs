@@ -235,6 +235,7 @@ public partial class WorldView
                     (new DaocProtocol.Packets.GameTime((uint)((hour * 60 + minutes) * 60_000), 24), _seconds, true, -1, null);
             }
         }
+        WeatherArgs(args);   // --weather, --temperature (WorldView.Weather)
         // --light AMBIENT SUN [noshadow]: the two light strengths ApplySkyTime uses (to fit retail shots), and sun shadows off.
         int lightAt = System.Array.IndexOf(args, "--light");
         if (lightAt >= 0 && lightAt + 2 < args.Length && float.TryParse(args[lightAt + 1], System.Globalization.CultureInfo.InvariantCulture, out float la)

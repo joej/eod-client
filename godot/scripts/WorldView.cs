@@ -496,6 +496,7 @@ public partial class WorldView : Node3D
         _bridge.PlayerMoved += OnPlayerMoved;
         _bridge.PlayerTurned += OnPlayerTurned;
         _bridge.AttackModeChanged += OnAttackModeChanged;
+        _bridge.WeatherChanged += OnWeather;
         _bridge.QuestChanged += (id, quest) =>
         {
             if (_entities.TryGetValue(id, out Entity? e))
@@ -1339,6 +1340,7 @@ public partial class WorldView : Node3D
         UpdateStatsPanel();
         Lap(1);
         UpdateSkyTime();
+        UpdateWeather(delta);
         UpdateLamps(delta);
         Lap(2);
         FireLight.Update(GetTree());   // Modern particles' firelights: shown or hidden, flickering

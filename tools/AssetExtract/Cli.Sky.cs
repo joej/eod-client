@@ -25,6 +25,13 @@ internal static partial class Cli
         return zonesDir;
     }
 
+    // The precipitation keys the client reads (daoc-re's weather note, RE/79): the sky file's [rain] and [snow].
+    private static readonly string[] RainKeys =
+        ["max_drops", "drop_length", "velocity", "ceiling", "floor", "inner_radius", "outer_radius", "top_color", "bot_color"];
+    private static readonly string[] SnowKeys =
+        ["max_flakes", "flake_radius", "velocity", "ceiling", "floor", "inner_radius", "outer_radius", "flake_color",
+         "flake_texture", "drift_chance", "drift_amount", "drift_period"];
+
     private static int SkyCmd(string[] args)
     {
         if (args.Length < 2)
@@ -65,6 +72,7 @@ internal static partial class Cli
             return Usage();
 
         SkyDefinition sky;
+        IniFile skyIni;
         using (MpkArchive skies = MpkArchive.Open(skyMpk))
         {
             MpkEntry? e = skies.Entries.FirstOrDefault(x => x.Name.Equals($"sky_{name}.dat", StringComparison.OrdinalIgnoreCase));
@@ -74,7 +82,9 @@ internal static partial class Cli
                     string.Join(", ", skies.Entries.Select(x => Path.GetFileNameWithoutExtension(x.Name).Replace("sky_", ""))));
                 return 1;
             }
-            sky = SkyDefinition.Parse(System.Text.Encoding.Latin1.GetString(skies.Extract(e)));
+            string skyText = System.Text.Encoding.Latin1.GetString(skies.Extract(e));
+            sky = SkyDefinition.Parse(skyText);
+            skyIni = IniFile.Parse(skyText);
         }
         IniFile sector;
         bool dungeon;
@@ -133,6 +143,17 @@ internal static partial class Cli
                 lines.Add(FormattableString.Invariant($"{k}.sun_amount,{st.SunAmount}"));
                 lines.Add($"{k}.fog,{C3(st.DistanceFog)}");
             }
+        // Weather (daoc-re's weather note, RE/79): the zone's temperature splits a storm into rain or snow (zones.dat
+        // [zoneNNN] temperature, default 40; 70 or more = no weather), and the sky file's [rain] and [snow] say how the
+        // drops and flakes look. Written as found; a sky without [rain] draws no rain.
+        float temperature = zonesDat is not null && float.TryParse(zonesDat.Get($"zone{zoneId:000}", "temperature")?.Trim(),
+            System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float tz) ? tz : 40;
+        lines.Add(FormattableString.Invariant($"temperature,{temperature}"));
+        foreach (var (section, keys) in new[] { ("rain", RainKeys), ("snow", SnowKeys) })
+            if (skyIni.Sections.GetValueOrDefault(section) is { } values)
+                foreach (string key in keys)
+                    if (values.TryGetValue(key, out string? v) && v.Length > 0)
+                        lines.Add($"{section}.{key},{v.Replace(',', ' ')}");
         Directory.CreateDirectory(outDir);
         string csv = Path.Combine(outDir, "sky.csv");
         File.WriteAllLines(csv, lines);
@@ -142,7 +163,10 @@ internal static partial class Cli
         if (indexPath is not null && libDir is not null)
         {
             var library = new AssetLibrary(AssetIndex.Load(indexPath), libDir);
-            foreach (string stem in sky.CloudLayers.Select(l => l.Texture).Append(sky.SunTexture).Where(t => t.Length > 0).Distinct())
+            // The splash texture is the client's fixed name (zones/sky/rainsplash.tga); the flake's comes from [snow].
+            string flake = Path.GetFileNameWithoutExtension(skyIni.Get("snow", "flake_texture") ?? "");
+            foreach (string stem in sky.CloudLayers.Select(l => l.Texture).Append(sky.SunTexture).Append("rainsplash").Append(flake)
+                .Where(t => t.Length > 0).Distinct())
             {
                 bool got = new[] { ".dds", ".tga", ".bmp" }.Any(ext => library.GatherTexture(stem + ext) is not null);
                 Console.WriteLine($"  texture {stem}: {(got ? "gathered" : "MISSING")}");
