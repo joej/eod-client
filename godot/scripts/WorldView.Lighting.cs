@@ -107,6 +107,7 @@ public partial class WorldView
             return;
         RenderingServer.GlobalShaderParameterSet("classic_ambient", new Vector3(ambient.R, ambient.G, ambient.B));
         RenderingServer.GlobalShaderParameterSet("classic_sun", new Vector3(sun.R, sun.G, sun.B));
-        RenderingServer.GlobalShaderParameterSet("classic_sun_dir", towardSun.Normalized());
+        _towardSun = towardSun.Normalized();   // also for the paper doll (reading a global back is editor-only)
+        RenderingServer.GlobalShaderParameterSet("classic_sun_dir", _towardSun);
     }
 }

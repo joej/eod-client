@@ -21,6 +21,7 @@ public partial class WorldView
     private Node3D? _dollRoot;
     private SubViewportContainer? _dollContainer;
     private bool _dollDirty = true;
+    private static Vector3 _towardSun = Vector3.Up;   // set with Classic lighting's classic_sun_dir (WorldView.Lighting)
 
     // The view inside the figure frame (`frame`, page pixels × s); it ignores the mouse, so drops still reach the frame.
     private void BuildPaperDoll(Control frame)
@@ -82,7 +83,7 @@ public partial class WorldView
         if (_dollRoot is null || !IsInstanceValid(_dollRoot) || _dollContainer is null || !_dollContainer.IsVisibleInTree()
             || _body is not { } body)
             return;
-        Vector3 sun = RenderingServer.GlobalShaderParameterGet("classic_sun_dir").AsVector3();
+        Vector3 sun = _towardSun;
         float yaw = new Vector2(sun.X, sun.Z).LengthSquared() > 1e-6f ? Mathf.Atan2(sun.X, sun.Z) : 0;
         _dollRoot.GlobalTransform = new Transform3D(new Basis(Vector3.Up, yaw), body.GlobalPosition);
     }
