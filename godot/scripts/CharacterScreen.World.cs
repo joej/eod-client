@@ -46,13 +46,18 @@ public partial class CharacterScreen
             // The region's loading screen first, drawn before the world is built (building holds the frame: on a busy
             // machine for many seconds, with nothing on screen; owner 2026-12-24), then kept up while the zones
             // around us come in, as on a region change.
+            // The game's window mode and size first: changed while the world builds, the window shows nothing until the
+            // next (slow) frame (owner 2026-12-24: the loading screen came, went, came back).
+            ClientSettings.ApplyWindowMode();
             ShowLoading(world.Position.RegionId, 0.2);
-            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            if (DisplayServer.GetName() != "headless")
-                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            for (int i = 0; i < 2; i++)
+            {
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                if (DisplayServer.GetName() != "headless")
+                    await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            }
             ShowWorld(world);
             Visible = false;
-            ClientSettings.ApplyWindowMode();
             await CoverUntilReady(_world!, 0.3);
             return true;
         }
@@ -174,6 +179,12 @@ public partial class CharacterScreen
             view.BehindLoadingScreen = false;
         _loading?.SetProgress(1);
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        // The world's first frames behind the screen: the first draw of every new material prepares its shader and can
+        // take seconds, with nothing new on screen (owner 2026-12-24: the loading screen, then nothing, then the game).
+        // Up until a few frames have really been drawn (ours).
+        if (DisplayServer.GetName() != "headless")
+            for (int i = 0; i < 3 && IsInstanceValid(view); i++)
+                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         if (hide)
             HideLoading();
     }
