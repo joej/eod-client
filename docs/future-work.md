@@ -247,6 +247,13 @@ Interface additions the classic client doesn't have, off in Classic.
     - **Insomniax (2002):** downloaded from SourceForge (21 MB, SHA-256 checked), its setup program opened as an
       archive, never run; its sounds and tables overlay the classic numbering, so it needs the Classic set.
     - With all of these, the only silent zone sound is 506.
+    - **Music packs (idea):** the same overlay for music, such as a winter or Midwinter set, a set per capital, or new
+      region themes, made from royalty-free tracks (Pixabay's library, e.g. its "camelot" and winter searches). Before bundling,
+      check what Pixabay's licence (pixabay.com/service/license-summary/) says about redistributing tracks; the
+      installer fetching them from the track pages may be the safer route. Each pack would carry a credits file (title, composer, page link,
+      licence) that the client shows in Settings. A pack maps tracks to the music slots the server already sends
+      (0xEF region music), so no server change is needed. Open: whether to fetch tracks or point players to the pages;
+      which slots a pack may replace.
   - **Default sound set:** Classic where the classic set was built (ours plays 51,901 of 51,908 zone sound lines),
     otherwise Current. Insomniax is the default only when the player asked the installer to fetch it. The client offers
     only the sets that exist on the machine.
