@@ -16,6 +16,9 @@ namespace EodClient;
 //   two banners, Jack Frost) with that script's offsets (Midwinter.cs Place(): right/forward turned to the tree's heading, every
 //   piece at the tree's z), REALM alb, mid or hib. Line "object MODEL X Y Z HEADING [NAME]" and "npc MODEL X Y Z HEADING [NAME]"
 //   place one each.
+// --film OPTIONS: a look for recordings only, applied when the path starts (the saved settings and normal play are untouched).
+//   Comma-separated: tonemap=agx|filmic|aces|linear, exposure=E, white=W, ssao[=INTENSITY], glow[=INTENSITY], fog=DENSITY (volumetric
+//   haze per metre), dof=METRES (far blur from there, a soft fall-off), sat=S, contrast=C. All ours: retail has none of these.
 public partial class WorldView
 {
     private readonly record struct CamKey(double T, Vector3 Pos, float Yaw, float Pitch, float Fov);
@@ -91,6 +94,7 @@ public partial class WorldView
             if (_camPathWait > 0)
                 return;
             _camPathAt = 0;
+            ApplyFilmLook();
             Log.Print($"[campath] start frame {Engine.GetFramesDrawn()}");
         }
         else
@@ -111,6 +115,56 @@ public partial class WorldView
             _camPath = null;
             GetTree().Quit();
         }
+    }
+
+    private void ApplyFilmLook()
+    {
+        string[] args = OS.GetCmdlineUserArgs();
+        int f = System.Array.IndexOf(args, "--film");
+        if (f < 0 || f + 1 >= args.Length)
+            return;
+        var ci = System.Globalization.CultureInfo.InvariantCulture;
+        Godot.Environment e = _environment;
+        foreach (string opt in args[f + 1].Split(',', System.StringSplitOptions.RemoveEmptyEntries | System.StringSplitOptions.TrimEntries))
+        {
+            string[] kv = opt.Split('=', 2);
+            string key = kv[0];
+            float v = kv.Length > 1 && float.TryParse(kv[1], ci, out float n) ? n : float.NaN;
+            float Or(float d) => float.IsNaN(v) ? d : v;
+            switch (key)
+            {
+                case "tonemap":
+                    e.TonemapMode = kv.Length > 1 ? kv[1] switch
+                    {
+                        "agx" => Godot.Environment.ToneMapper.Agx,
+                        "filmic" => Godot.Environment.ToneMapper.Filmic,
+                        "aces" => Godot.Environment.ToneMapper.Aces,
+                        _ => Godot.Environment.ToneMapper.Linear,
+                    } : Godot.Environment.ToneMapper.Filmic;
+                    break;
+                case "exposure": e.TonemapExposure = Or(1); break;
+                case "white": e.TonemapWhite = Or(1); e.TonemapAgxWhite = Or(1); break;
+                case "ssao": e.SsaoEnabled = true; e.SsaoRadius = 1.2f; e.SsaoIntensity = Or(1.5f); e.SsaoDetail = 0.5f; break;
+                case "glow":
+                    e.GlowEnabled = true; e.GlowIntensity = Or(0.8f); e.GlowBloom = 0.03f; e.GlowHdrThreshold = 0.85f;
+                    e.GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Softlight;
+                    break;
+                case "fog":
+                    e.VolumetricFogEnabled = true; e.VolumetricFogDensity = Or(0.01f); e.VolumetricFogAlbedo = new Color(0.75f, 0.78f, 0.9f);
+                    e.VolumetricFogLength = 160; e.VolumetricFogGIInject = 0.5f;
+                    break;
+                case "dof":
+                    _camera.Attributes = new CameraAttributesPractical
+                    {
+                        DofBlurFarEnabled = true, DofBlurFarDistance = Or(30), DofBlurFarTransition = Or(30), DofBlurAmount = 0.06f,
+                    };
+                    break;
+                case "sat": e.AdjustmentEnabled = true; e.AdjustmentSaturation = Or(1); break;
+                case "contrast": e.AdjustmentEnabled = true; e.AdjustmentContrast = Or(1); break;
+                default: Log.Print($"[film] unknown option {opt}"); break;
+            }
+        }
+        Log.Print($"[film] {args[f + 1]}");
     }
 
     private void ApplyCamKey(Vector3 pos, float yaw, float pitch, float fov)
