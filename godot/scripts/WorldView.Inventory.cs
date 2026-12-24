@@ -263,6 +263,36 @@ public partial class WorldView
         return false;
     }
 
+    // What the server sends ours in only once is the character list's armour (CharacterScreen); after that, what we wear
+    // is the 0x02 inventory's worn slots and its header (helm hidden, hood, the weapons in use). Redress our own figure
+    // whenever those change: putting on a helm, taking off gloves, switching weapons.
+    private static readonly byte[] WornSlots =
+    [
+        WornSlot.RightHand, WornSlot.LeftHand, WornSlot.TwoHand, WornSlot.Ranged, WornSlot.Helm, WornSlot.Hands,
+        WornSlot.Feet, WornSlot.Torso, WornSlot.Cloak, WornSlot.Legs, WornSlot.Arms,
+    ];
+    private bool _ownHelmHidden;
+
+    private void OnOwnGear(DaocProtocol.Session.Inventory inv)
+    {
+        if (inv.Last is not InventoryUpdate last)
+            return;
+        var worn = WornSlots.Where(sl => inv[sl] is { Model: > 0 })
+            .Select(sl => inv[sl] is { } it ? new WornItem(sl, it.Model, it.Extension, it.Colour, it.Effect) : default).ToList();
+        bool helmHidden = (last.Visibility & 0x02) != 0, hoodUp = (last.HoodAndQuiver & 0x01) != 0;
+        byte weapons = last.VisibleWeapons;
+        if (worn.SequenceEqual(PlayerWorn.OrderBy(w => System.Array.IndexOf(WornSlots, w.Slot)))
+            && helmHidden == _ownHelmHidden && hoodUp == PlayerHoodUp && weapons == PlayerActiveWeapons)
+            return;
+        (PlayerWorn, _ownHelmHidden, PlayerHoodUp, PlayerActiveWeapons) = (worn, helmHidden, hoodUp, weapons);
+        Log.Print($"[world] own gear changed: {worn.Count} items worn" + (helmHidden ? ", helm hidden" : ""));
+        if (_ownFigure is not null && IsInstanceValid(_ownFigure))
+        {
+            Outfit(_ownFigure, PlayerModel, PlayerLook, PlayerWorn, PlayerHoodUp, false, _ownHelmHidden, PlayerActiveWeapons, _attacking);
+            _ownCombatIdle = CombatIdle(PlayerWorn, PlayerActiveWeapons);
+        }
+    }
+
     private void UseInventorySlot(byte slot)
     {
         if (_session is null || _bridge.Inventory[slot] is null || RepeatedUse($"item.{slot}.0"))

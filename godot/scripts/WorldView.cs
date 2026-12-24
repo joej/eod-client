@@ -497,6 +497,7 @@ public partial class WorldView : Node3D
         _bridge.PlayerTurned += OnPlayerTurned;
         _bridge.AttackModeChanged += OnAttackModeChanged;
         _bridge.WeatherChanged += OnWeather;
+        _bridge.InventoryChanged += OnOwnGear;
         _bridge.QuestChanged += (id, quest) =>
         {
             if (_entities.TryGetValue(id, out Entity? e))
@@ -672,7 +673,7 @@ public partial class WorldView : Node3D
         _pivotScale = figure.Scale;   // the chase camera's pivot follows the model's scale
         if (_camPivot is not null)
             _camPivot.Position = PivotHeight + new Vector3(0, _camHeight, 0);
-        string look = Outfit(inst, PlayerModel, PlayerLook, PlayerWorn, PlayerHoodUp, false, false, PlayerActiveWeapons, _attacking);
+        string look = Outfit(inst, PlayerModel, PlayerLook, PlayerWorn, PlayerHoodUp, false, _ownHelmHidden, PlayerActiveWeapons, _attacking);
         _ownFigure = inst;
         _ownCombatIdle = CombatIdle(PlayerWorn, PlayerActiveWeapons);
         // A figure faces +Z (seen live: the chase camera, behind the body, met the face); the body

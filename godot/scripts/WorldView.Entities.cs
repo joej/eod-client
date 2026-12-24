@@ -658,7 +658,7 @@ public partial class WorldView
         WeaponModeSound(on);
         Log.Print($"[world] attack mode {(on ? "on: weapons drawn" : "off: weapons put away")}");
         if (_ownFigure is not null && IsInstanceValid(_ownFigure))
-            Regear(_ownFigure, PlayerModel, PlayerWorn, PlayerActiveWeapons, false, PlayerHoodUp, on);
+            Regear(_ownFigure, PlayerModel, PlayerWorn, PlayerActiveWeapons, _ownHelmHidden, PlayerHoodUp, on);
     }
 
     // Another player moved (S→C 0xA9): its position, facing and attack mode.
