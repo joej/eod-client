@@ -43,9 +43,17 @@ public partial class CharacterScreen
             if (Option(OS.GetCmdlineUserArgs(), "--goto") is int gotoZone)
                 world = await GoTo(world, gotoZone);
 
+            // The region's loading screen first, drawn before the world is built (building holds the frame: on a busy
+            // machine for many seconds, with nothing on screen; owner 2026-12-24), then kept up while the zones
+            // around us come in, as on a region change.
+            ShowLoading(world.Position.RegionId, 0.2);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            if (DisplayServer.GetName() != "headless")
+                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             ShowWorld(world);
             Visible = false;
             ClientSettings.ApplyWindowMode();
+            await CoverUntilReady(_world!, 0.3);
             return true;
         }
         catch (Exception e) when (e is IOException or TimeoutException or InvalidDataException or ArgumentException)
@@ -138,22 +146,7 @@ public partial class CharacterScreen
                 Log.Print($"[loading] screenshot -> {path} ({GetViewport().GetTexture().GetImage().SavePng(path)})");
             }
             ShowWorld(world);
-            // Keep the screen up while the zones around the arrival point build (faster behind it), as retail
-            // shows the bar until the place is ready; at most 30 s.
-            WorldView view = _world!;
-            view.BehindLoadingScreen = true;
-            ulong until = Time.GetTicksMsec() + 30_000;
-            // A few frames first: the new view decides which zones it wants in its own frame loop.
-            for (int frames = 0; IsInstanceValid(view) && (frames < 3 || !view.ZonesReady) && Time.GetTicksMsec() < until; frames++)
-            {
-                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                if (IsInstanceValid(view))
-                    _loading?.SetProgress(0.3 + 0.7 * view.ZoneLoadProgress);
-            }
-            if (IsInstanceValid(view))
-                view.BehindLoadingScreen = false;
-            _loading?.SetProgress(1);
-            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            await CoverUntilReady(_world!, 0.3, hide: false);
         }
         catch (Exception e) when (e is IOException or TimeoutException or InvalidDataException or InvalidOperationException)
         {
@@ -162,6 +155,27 @@ public partial class CharacterScreen
             return;
         }
         HideLoading();
+    }
+
+    // Keep the loading screen up while the zones around the arrival point build (faster behind it), as retail shows the
+    // bar until the place is ready; at most 30 s. Then take it down (unless the caller does).
+    private async Task CoverUntilReady(WorldView view, double from, bool hide = true)
+    {
+        view.BehindLoadingScreen = true;
+        ulong until = Time.GetTicksMsec() + 30_000;
+        // A few frames first: the new view decides which zones it wants in its own frame loop.
+        for (int frames = 0; IsInstanceValid(view) && (frames < 3 || !view.ZonesReady) && Time.GetTicksMsec() < until; frames++)
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            if (IsInstanceValid(view))
+                _loading?.SetProgress(from + (1 - from) * view.ZoneLoadProgress);
+        }
+        if (IsInstanceValid(view))
+            view.BehindLoadingScreen = false;
+        _loading?.SetProgress(1);
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        if (hide)
+            HideLoading();
     }
 
     // A move within the region to where the zones aren't built (a release, a bind recall, a teleport): the region's
