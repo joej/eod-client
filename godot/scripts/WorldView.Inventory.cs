@@ -6,7 +6,7 @@
 //   big slots (32 x 32): torso and helm, arms and hands, legs and feet down the sides; right hand, left hand,
 //     two-handed and ranged in a row under the figure
 //   small slots (14 x 14): neck, mythical, cloak along the top; jewellery and waist, the rings, the wrists down the sides
-//   the figure window in the middle (retail draws the character there; ours names it and shows its weight)
+//   the figure window in the middle: our character, dressed (WorldView.PaperDoll), "Enc: carried/max" along its foot
 //   the backpack: 8 rows (icon and name) and 5 bags on the right, one per 8 of the 40 slots (40–79)
 //   a strip along the bottom: money and encumbrance (0xBD)
 // Items come from 0x02 (DaocProtocol.Session.Inventory); each is drawn by its model's icon (objects.csv → icons.csv).
@@ -66,8 +66,8 @@ public partial class WorldView
         });
         figure.TooltipText = "Drop an item here to wear it";
         p.AddChild(figure);
-        _invFigure = PageLabel(figure, s, new Vector2(4, 70), new Vector2(98, 40), 9, align: HorizontalAlignment.Center, colour: caption);
-        _invFigure.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        BuildPaperDoll(figure);
+        _invFigure = PageLabel(figure, s, new Vector2(4, 160), new Vector2(98, 12), 9, align: HorizontalAlignment.Center);
 
         var labels = new List<(Vector2 At, float Width, string Text, HorizontalAlignment Align)>();
         foreach ((byte slot, int x, int y, bool big, string label) in DollSlots)
@@ -137,11 +137,11 @@ public partial class WorldView
         DaocProtocol.Session.Inventory inv = _bridge.Inventory;
         foreach (InvSlot box in _invSlots.Values.Concat(_backpackRows))
             box.Show(inv[box.Slot] is InventoryItem item ? item : null);
-        _invFigure!.Text = _info is PlayerInfo i ? $"{i.Name}\nLevel {i.Level} {PlayerInfo.Shown(i.ClassName)}" : PlayerName;
+        // Retail's line at the figure's foot; ours adds the reason when over the limit, in the strip below.
+        _invFigure!.Text = _encumbrance is Encumbrance e ? $"Enc: {e.Carried}/{e.Max}" : $"Weight {inv.WeightPounds:0.#} lbs";
         _invMoney!.Text = _money is MoneyUpdate m ? Money(m) : "";
-        _invWeight!.Text = _encumbrance is Encumbrance e
-            ? $"Encumbrance {e.Carried} / {e.Max}" + (e.Carried > e.Max ? "  (over: you move slower)" : "")
-            : $"Weight {inv.WeightPounds:0.#} lbs";
+        _invWeight!.Text = _encumbrance is Encumbrance over && over.Carried > over.Max ? "Over-encumbered: you move slower" : "";
+        UpdatePaperDoll();
         // A bag with something in it shows so, as retail's bags fill.
         for (int b = 0; b < _bagButtons.Count; b++)
         {
@@ -286,6 +286,7 @@ public partial class WorldView
             return;
         (PlayerWorn, _ownHelmHidden, PlayerHoodUp, PlayerActiveWeapons) = (worn, helmHidden, hoodUp, weapons);
         Log.Print($"[world] own gear changed: {worn.Count} items worn" + (helmHidden ? ", helm hidden" : ""));
+        (_dollDirty, _statsDirty) = (true, true);
         if (_ownFigure is not null && IsInstanceValid(_ownFigure))
         {
             Outfit(_ownFigure, PlayerModel, PlayerLook, PlayerWorn, PlayerHoodUp, false, _ownHelmHidden, PlayerActiveWeapons, _attacking);
