@@ -1347,6 +1347,7 @@ public partial class WorldView : Node3D
         Lap(1);
         UpdateSkyTime();
         UpdateWeather(delta);
+        FollowPaperDoll();
         UpdateLamps(delta);
         Lap(2);
         FireLight.Update(GetTree());   // Modern particles' firelights: shown or hidden, flickering
