@@ -11,8 +11,10 @@
 //   a strip along the bottom: money and encumbrance (0xBD)
 // Items come from 0x02 (DaocProtocol.Session.Inventory); each is drawn by its model's icon (objects.csv → icons.csv).
 // Hover: what the item is. Right-click: select it and show the mini_info window (WorldView.MiniInfo; again to close).
-// Double-click: use it (0x71, as retail's use). Drag: onto another slot moves it (0xDD; the server swaps, equips or
-// refuses), onto the figure lets the server choose where it's worn, onto a quickbar slot puts "use this slot" there.
+// Double-click: use it (0x71, as retail's use). Click: the item goes onto the pointer, as retail's; a bag button then
+// shows another bag, and a click on a slot puts it there (0xDD; the server moves, swaps, equips or refuses), on the
+// figure lets the server choose where it's worn, on the world drops or gives it. Esc or a right click puts it back
+// (ours). Drag does the same in one stroke, and onto a quickbar slot puts "use this slot" there.
 
 using System.Collections.Generic;
 using System.Linq;
@@ -107,6 +109,8 @@ public partial class WorldView
             };
             StyleButton(button, s, new Vector2(15, 24));
             button.Pressed += () => ShowBag(bag);
+            // An item dragged over a bag button shows that bag, so a drag can reach another bag's slots (ours).
+            button.MouseEntered += () => { if (button.GetViewport().GuiIsDragging()) ShowBag(bag); };
             p.AddChild(button);
             _bagButtons.Add(button);
         }
@@ -178,7 +182,7 @@ public partial class WorldView
             lines.Add($"Spell: {item.SpellName2}");
         if (item.WeightTenths > 0)
             lines.Add($"Weight {item.WeightTenths / 10.0:0.0} lbs");
-        lines.Add("Right-click for details; double-click to use; drag to move or onto a quickbar.");
+        lines.Add("Click to pick up, then click a slot (any bag) to move; right-click for details; double-click to use.");
         return string.Join("\n", lines);
     }
 
@@ -189,6 +193,74 @@ public partial class WorldView
             return;
         Log.Print($"[world] moving item from slot {from} to {to}");
         _ = _session.MoveItemAsync(to, from);
+    }
+
+    // ----- the item on the pointer (retail's click, carry, click) -----
+
+    private byte? _carried;
+    private CanvasLayer? _carryLayer;
+    private TextureRect? _carryIcon;
+
+    private void CarryItem(byte slot, Texture2D? icon)
+    {
+        _carried = slot;
+        if (_carryLayer is null)
+        {
+            _carryLayer = new CanvasLayer { Layer = 100 };
+            _carryIcon = new TextureRect
+            {
+                Size = new Vector2(32, 32), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = Control.MouseFilterEnum.Ignore,
+            };
+            _carryLayer.AddChild(_carryIcon);
+            AddChild(_carryLayer);
+        }
+        _carryIcon!.Texture = icon;
+        _carryIcon.Position = GetViewport().GetMousePosition();
+        _carryIcon.Visible = true;
+    }
+
+    private void DropCarried()
+    {
+        _carried = null;
+        if (_carryIcon is not null)
+            _carryIcon.Visible = false;
+    }
+
+    // A click on a slot with an item on the pointer: put it there (the same slot puts it back).
+    private void PlaceCarried(byte to)
+    {
+        if (_carried is byte from)
+            MoveItem(from, to);
+        DropCarried();
+    }
+
+    // Before the windows see it: the icon follows the pointer; Esc or a right click puts the item back; a left click on
+    // the world drops or gives it (as a drag let go there). Clicks on windows go on to them (slots, bag buttons).
+    private bool CarryInput(InputEvent e)
+    {
+        if (_carried is not byte slot)
+            return false;
+        if (_statsPanel?.Visible != true || _bridge.Inventory[slot] is null)
+        {
+            DropCarried();
+            return false;
+        }
+        switch (e)
+        {
+            case InputEventMouseMotion m:
+                _carryIcon!.Position = m.Position;
+                return false;
+            case InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape }:
+            case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right }:
+                DropCarried();
+                return true;
+            case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } b when !OverHud(b.Position):
+                DropCarried();
+                DropOnGround(slot, b.Position);
+                return true;
+        }
+        return false;
     }
 
     private void UseInventorySlot(byte slot)
@@ -259,8 +331,16 @@ public partial class WorldView
         {
             if (e is InputEventMouseButton { Pressed: true, DoubleClick: true, ButtonIndex: MouseButton.Left } && _item is not null)
             {
+                _view.DropCarried();   // the first click of the two picked it up
                 _view.UseInventorySlot(Slot);
                 AcceptEvent();
+            }
+            else if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
+            {
+                if (_view._carried is not null)
+                    _view.PlaceCarried(Slot);
+                else if (_item is not null && Slot != InventorySlot.PaperDoll)
+                    _view.CarryItem(Slot, _icon.Texture);
             }
             else if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right } && _item is not null && Slot != InventorySlot.PaperDoll)
             {
@@ -285,6 +365,7 @@ public partial class WorldView
         {
             if (_item is null || Slot == InventorySlot.PaperDoll)
                 return default;
+            _view.DropCarried();   // a drag, not a click: the press that started it lifted the item
             _dragging = true;
             SetDragPreview(new TextureRect
             {

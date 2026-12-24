@@ -809,6 +809,11 @@ public partial class WorldView : Node3D
             GetViewport().SetInputAsHandled();
             return;
         }
+        if (CarryInput(@event))
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         // Enter focuses the chat box so you can type; Escape drops focus back to the game. While the
         // box has focus the LineEdit consumes keys itself, so none of the game hotkeys below fire.
         if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Enter or Key.KpEnter }
