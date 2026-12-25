@@ -245,10 +245,14 @@ public partial class WorldView
             _wasSwimming = _swimming;
             audio.Play(_swimming ? EnterWater : LeaveWater);
         }
-        if (_ownMount is { Steed: 0 } horse)
+        if (_ownMount is { } mount)
         {
-            HorseSteps(audio, horse);
-            return;   // on our horse the rider makes no steps of its own
+            // Our own horse (0x4E), or a server steed we sit on (0xC8: a ticket horse on its route).
+            if (mount.Steed == 0)
+                HorseSteps(audio, mount.HorseAnim, mount.HorseClip, mount.HorseModel, steed: false);
+            else if (_entities.TryGetValue(mount.Steed, out Entity? steed))
+                HorseSteps(audio, steed.Player, steed.Clip, steed.Model, steed: true);
+            return;   // mounted, the rider makes no steps of its own
         }
         string? clip = _bodyAnim is { } anim && anim.IsPlaying() && StepClips.Contains(_bodyClip) && !_airborne && !_dead
             ? _bodyClip : null;
@@ -275,27 +279,28 @@ public partial class WorldView
             audio.Play(step);
     }
 
-    // Our own horse's hooves: its creature row's col 7 (Move on Dirt) once per stride cycle, as the clip crosses its middle
-    // (daoc-re 2026-11-21 sound answers, 1: "your mount"). Retail's other movement-state checks aren't known (ours: walking,
-    // running or backing, not in water).
+    // Our mount's hooves: its creature row's col 7 (Move on Dirt) once per stride cycle, as the clip crosses its middle
+    // (daoc-re 2026-11-21 sound answers, 1: "your mount"). The mount is our own horse or a server steed we ride (a ticket
+    // horse: owner 2026-12-25, no hooves on the route). Retail's other movement-state checks aren't known (ours: walking,
+    // running or backing, not in water; airborne counts only on our own horse, as a steed is moved by the server).
     private string _horseStepClip = "";
     private double _horseStepPhase;
 
     private string _horseStepState = "";
 
-    private void HorseSteps(GameAudio audio, Mount horse)
+    private void HorseSteps(GameAudio audio, AnimationPlayer? player, string clip, ushort model, bool steed)
     {
-        string? off = horse.HorseAnim is not { } anim ? "the horse has no animation player"
+        string? off = player is not { } anim ? "the horse has no animation player"
             : !anim.IsPlaying() ? "the horse's animation isn't playing"
-            : horse.HorseClip is not ("walk" or "run" or "back") ? $"the horse's clip is '{horse.HorseClip}'"
+            : clip is not ("walk" or "run" or "back") ? $"the horse's clip is '{clip}'"
             : anim.CurrentAnimationLength <= 0 ? "the horse's clip has no length"
-            : _swimming ? "swimming" : _wading ? "wading" : _airborne ? "airborne"
-            : _soundSets?.Creature(horse.HorseModel) is not int r ? $"model {horse.HorseModel} has no creature sound row"
+            : _swimming ? "swimming" : _wading ? "wading" : !steed && _airborne ? "airborne"
+            : _soundSets?.Creature(model) is not int r ? $"model {model} has no creature sound row"
             : audio.Tables.Creatures.Get(r, MoveOnDirt) is null ? $"creature row {r} has no Move on Dirt sound"
             : null;
         // One line whenever the reason changes, so a silent ride says why (owner 2026-12-25: no hooves outside Camelot).
-        string state = off is null ? $"on ({horse.HorseClip})" : $"off: {off}";
-        if (state != _horseStepState && (off is null || !off.StartsWith("the horse's clip is 'idle'")))
+        string state = (steed ? "steed " : "") + (off is null ? $"on ({clip})" : $"off: {off}");
+        if (state != _horseStepState && (off is null || !off.Contains("clip is 'idle'")))
         {
             Log.Info($"[sound] own horse hooves {state}");
             _horseStepHeard = false;
@@ -306,13 +311,13 @@ public partial class WorldView
             _horseStepClip = "";
             return;
         }
-        anim = horse.HorseAnim!;
+        anim = player!;
         double phase = anim.CurrentAnimationPosition / anim.CurrentAnimationLength;
-        if (horse.HorseClip != _horseStepClip)
-            (_horseStepClip, _horseStepPhase) = (horse.HorseClip, phase);
+        if (clip != _horseStepClip)
+            (_horseStepClip, _horseStepPhase) = (clip, phase);
         bool middle = _horseStepPhase < 0.5 && phase >= 0.5;
         _horseStepPhase = phase;
-        if (middle && _soundSets?.Creature(horse.HorseModel) is int row && audio.Tables.Creatures.Get(row, MoveOnDirt) is string clop)
+        if (middle && _soundSets?.Creature(model) is int row && audio.Tables.Creatures.Get(row, MoveOnDirt) is string clop)
         {
             bool started = audio.Play(clop) is not null;
             if (!_horseStepHeard)
