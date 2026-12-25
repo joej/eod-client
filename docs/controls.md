@@ -47,7 +47,7 @@ negative speed with no flag. Walking's speed is still to be captured.
 | Pan camera | left-drag |
 | Align camera / mouse-look | right-drag |
 | Save the current camera as this character's home | `/setcamera` |
-| Reset camera to home | Home (classic layout: D); `/resetcamera` sets home to 240 units, height 10, level |
+| Reset camera to home | Num 5, Home or \ (classic layout: D, Home or \); `/resetcamera` sets home to 240 units, height 10, level |
 | Spells, champion and master-level skills | K |
 | Melee combat styles | L |
 | Realm abilities, crafting, other skills | P |
@@ -70,7 +70,7 @@ key. Not in this list: a walk toggle (the 2001 manual's F is now "face target"),
 | Sprint | V |
 | Sit / stand | C (S) |
 | Look up / down | S (PgUp) / X (PgDown) |
-| Reset camera | D (Home) |
+| Reset camera | D (Home, \) |
 | Pan camera | Tilde |
 | Mouselook | hold Ctrl; toggle M |
 | Attack mode | F6 (A) |
@@ -109,7 +109,7 @@ them), saved per character.
 Presets RPG (default), MMO, FPS and classic (the 2001 layout), chosen in Settings → Keyboard (login screen or F10 in game), with your own keys kept over the layout as retail keeps user.dat's (click a key, press the new one; Backspace: no key; a key taken from another action leaves it).
 Every preset's default keys are retail's (2026-11-13; docs/ui-windows.md "Keys"): sprint V / F / G (`/sprint`),
 auto-run NumLock / T or NumLock / Y (forward or back stops it), attack mode backtick / X / C, torch T / Shift+Y /
-Shift+Y, reset camera Num 5 / Z / X, hide the interface Alt+Z, and the arrows (and keypad 4/6) turn in MMO and FPS;
+Shift+Y, reset camera Num 5 / Z / X (RPG and classic also Home and \, ours), hide the interface Alt+Z, and the arrows (and keypad 4/6) turn in MMO and FPS;
 the classic layout takes RPG's. Keys with modifiers need exactly those modifiers; movement keys ignore them.
 
 **Keyboard size** (ours; retail's presets assume a full keyboard). Settings → Keyboard also asks for the keyboard: full
@@ -121,7 +121,6 @@ a key RPG leaves free:
 | Action | Full | Smaller keyboard |
 |---|---|---|
 | Auto-run | Num Lock | Y (FPS's auto-run key) |
-| Reset camera | Num 5 | Home (tenkeyless, 75 %), \ (65 %, 60 %) |
 | Ground target | F5 | Shift+G (65 %, 60 %) |
 | Nearest loot / Target object | F7 / F8 | H / Shift+H (MMO's keys; 65 %, 60 %) |
 | Consider, group members 1-8 | F6, F1-F4, Shift+F1-F4 | no key (65 %, 60 %), as MMO and FPS have them |

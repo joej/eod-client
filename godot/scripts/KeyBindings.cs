@@ -82,7 +82,10 @@ public static class KeyBindings
         Tables["classic"][ControlAction.Forward] = ([Key.Up], [MouseButton.Right]);
         Tables["classic"][ControlAction.Back] = ([Key.Down], [MouseButton.Left]);
         Tables["classic"][ControlAction.Jump] = K(Key.A);
-        Tables["classic"][ControlAction.ResetCamera] = ([Key.D, Key.Home], []);
+        // Reset Camera: retail's Num 5 (RPG) or D (classic), plus Home and \ in both (ours, owner 2026-12-25): a
+        // keyboard without a number pad still has a reset key even when its size is left at "full".
+        Tables["rpg"][ControlAction.ResetCamera] = K(Key.Kp5, Key.Home, Key.Backslash);
+        Tables["classic"][ControlAction.ResetCamera] = K(Key.D, Key.Home, Key.Backslash);
         // Ground Target (slot 44): F5 in RPG (and the classic layout), C in MMO, Alt+A in FPS (keyboard note).
         Tables["rpg"][ControlAction.GroundTarget] = K(Key.F5);
         Tables["classic"][ControlAction.GroundTarget] = K(Key.F5);
@@ -161,14 +164,13 @@ public static class KeyBindings
     private static bool IsMissing(Key k, HashSet<Key> missing) => missing.Contains(k & (Key)KeyModifierMask.CodeMask);
 
     // Substitutes (ours) for an action whose preset keys are all missing, the first one the keyboard has. Only RPG (and
-    // the classic layout, which takes RPG's keys) needs them: its autorun, camera reset and target keys sit on the
-    // number pad and the F row. The keys are ones RPG leaves free: Y is FPS's autorun, H and Shift+H MMO's loot and
-    // object keys, Home the classic layout's second camera reset. Consider and the group keys get none, as MMO and FPS
+    // the classic layout, which takes RPG's keys) needs them: its autorun and target keys sit on the number pad and the
+    // F row (camera reset needs none: Home and \ are bound in every size). The keys are ones RPG leaves free: Y is
+    // FPS's autorun, H and Shift+H MMO's loot and object keys. Consider and the group keys get none, as MMO and FPS
     // leave them unbound.
     private static readonly Dictionary<ControlAction, Key[]> RpgSubstitutes = new()
     {
         [ControlAction.AutoRun] = [Key.Y],
-        [ControlAction.ResetCamera] = [Key.Home, Key.Backslash],
         [ControlAction.GroundTarget] = [Shift(Key.G)],
         [ControlAction.NearestLoot] = [Key.H],
         [ControlAction.TargetObject] = [Shift(Key.H)],
