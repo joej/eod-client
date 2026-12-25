@@ -281,22 +281,47 @@ public partial class WorldView
     private string _horseStepClip = "";
     private double _horseStepPhase;
 
+    private string _horseStepState = "";
+
     private void HorseSteps(GameAudio audio, Mount horse)
     {
-        if (horse.HorseAnim is not { } anim || !anim.IsPlaying() || horse.HorseClip is not ("walk" or "run" or "back")
-            || anim.CurrentAnimationLength <= 0 || _swimming || _wading || _airborne)
+        string? off = horse.HorseAnim is not { } anim ? "the horse has no animation player"
+            : !anim.IsPlaying() ? "the horse's animation isn't playing"
+            : horse.HorseClip is not ("walk" or "run" or "back") ? $"the horse's clip is '{horse.HorseClip}'"
+            : anim.CurrentAnimationLength <= 0 ? "the horse's clip has no length"
+            : _swimming ? "swimming" : _wading ? "wading" : _airborne ? "airborne"
+            : _soundSets?.Creature(horse.HorseModel) is not int r ? $"model {horse.HorseModel} has no creature sound row"
+            : audio.Tables.Creatures.Get(r, MoveOnDirt) is null ? $"creature row {r} has no Move on Dirt sound"
+            : null;
+        // One line whenever the reason changes, so a silent ride says why (owner 2026-12-25: no hooves outside Camelot).
+        string state = off is null ? $"on ({horse.HorseClip})" : $"off: {off}";
+        if (state != _horseStepState && (off is null || !off.StartsWith("the horse's clip is 'idle'")))
+        {
+            Log.Info($"[sound] own horse hooves {state}");
+            _horseStepHeard = false;
+        }
+        _horseStepState = state;
+        if (off is not null)
         {
             _horseStepClip = "";
             return;
         }
+        anim = horse.HorseAnim!;
         double phase = anim.CurrentAnimationPosition / anim.CurrentAnimationLength;
         if (horse.HorseClip != _horseStepClip)
             (_horseStepClip, _horseStepPhase) = (horse.HorseClip, phase);
         bool middle = _horseStepPhase < 0.5 && phase >= 0.5;
         _horseStepPhase = phase;
         if (middle && _soundSets?.Creature(horse.HorseModel) is int row && audio.Tables.Creatures.Get(row, MoveOnDirt) is string clop)
-            audio.Play(clop);
+        {
+            bool started = audio.Play(clop) is not null;
+            if (!_horseStepHeard)
+                Log.Info($"[sound] own horse hoofbeat {clop} (creature row {row}): {(started ? "started" : "nothing started (effects volume 0, or no file)")}");
+            _horseStepHeard = true;
+        }
     }
+
+    private bool _horseStepHeard;
 
     // Each frame: the zone's ambience where the character stands.
     private void UpdateSound(double delta)
