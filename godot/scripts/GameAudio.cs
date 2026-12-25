@@ -428,7 +428,7 @@ public partial class GameAudio : Node
         _music.Play();
         (_musicFade, MusicName) = (fade <= 0 ? 1 : 0, name);
         _musicTarget = 1f;
-        Log.Print($"[sound] music {name} ({file})");
+        Log.Info($"[sound] music {name} ({file}){(_musicOld is null ? "" : ", fading out the last")}");
     }
 
     /// <summary>Fades the music out.</summary>
@@ -436,6 +436,7 @@ public partial class GameAudio : Node
     {
         if (_music is null)
             return;
+        Log.Info($"[sound] music {MusicName} fading out over {fade:F1} s");
         if (_musicOld is not null && IsInstanceValid(_musicOld))
             _musicOld.QueueFree();
         (_musicOld, _musicOldFade, _music, MusicName) = (_music, fade <= 0 ? 0 : _musicFade, null, null);
@@ -457,7 +458,7 @@ public partial class GameAudio : Node
             _music.VolumeDb = Mathf.LinearToDb(Math.Max(1e-4f, _musicFade));
             if (!_music.Playing)
             {
-                Log.Print($"[sound] music {MusicName} ended");
+                Log.Info($"[sound] music {MusicName} ended");
                 _music.QueueFree();
                 (_music, MusicName) = (null, null);
             }

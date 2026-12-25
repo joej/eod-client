@@ -32,10 +32,19 @@ public partial class CharacterScreen
             // says), both before the server is asked: its answers take seconds on a busy machine, and a window changed
             // while the world builds shows nothing until the next (slow) frame (owner 2026-12-24/25: the window went
             // blank after Play, and the loading screen came, went, came back).
+            // Where the time goes between Play and the game, one line per entry (owner 2026-12-25: 2 s before the
+            // loading screen showed).
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            var marks = new List<string>();
+            void Mark(string what) => marks.Add($"{what} {clock.Elapsed.TotalSeconds:F2}");
             ClientSettings.ApplyWindowMode();
+            Mark("window");
             ShowLoading(entered?.Region ?? 1, 0.05);
+            Mark("screen built");
             await DrawnFrames(2);
+            Mark("screen drawn");
             WorldPosition world = await _session.EnterWorldAsync(_listedRealm, slot);
+            Mark("server");
             _playerModel = entered is null ? (ushort)0 : PlayerModel.Id(entered.Model);
             (_playerLevel, _playerRealm, _playerName) = (entered?.Level ?? 1, _listedRealm, entered?.Name ?? "");
             _playerLook = entered?.Look ?? default;
@@ -57,8 +66,11 @@ public partial class CharacterScreen
             ShowLoading(world.Position.RegionId, 0.2);
             await DrawnFrames(2);
             ShowWorld(world);
+            Mark("world built");
             Visible = false;
             await CoverUntilReady(_world!, 0.3);
+            Mark("ready");
+            Log.Info($"[entry] seconds after Play: {string.Join(", ", marks)}");
             return true;
         }
         catch (Exception e) when (e is IOException or TimeoutException or InvalidDataException or ArgumentException)
