@@ -552,6 +552,15 @@ public partial class SettingsDialog : AcceptDialog
         };
         grid.AddChild(invert);
         grid.AddChild(new Control());
+        grid.AddChild(new Label { Text = "Remember camera", CustomMinimumSize = new Vector2(160, 0) });
+        var remember = new CheckBox
+        {
+            ButtonPressed = ClientSettings.RememberCamera,
+            TooltipText = "Enter the world with the camera where you left it, instead of at the camera home (/setcamera).",
+        };
+        remember.Toggled += on => ClientSettings.RememberCamera = on;
+        grid.AddChild(remember);
+        grid.AddChild(new Control());
         return grid;
     }
 

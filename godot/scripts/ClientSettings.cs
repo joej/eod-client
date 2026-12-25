@@ -528,6 +528,37 @@ public static class ClientSettings
         return null;
     }
 
+    /// <summary>
+    /// Ours (owner 2026-12-25): the camera as it was when the character last left the world, used on entering instead of
+    /// the home while <see cref="RememberCamera"/> is on. Retail always enters at the home. Kept beside the home, as last_*.
+    /// </summary>
+    public static bool RememberCamera
+    {
+        get => Load().GetValue("mouse", "remember_camera", false).AsBool();
+        set => SaveIn("mouse", "remember_camera", value);
+    }
+
+    public static CameraHome? LastCameraOf(string character)
+    {
+        ConfigFile cfg = Load();
+        string section = CameraSection(character);
+        if (!cfg.HasSectionKey(section, "last_distance"))
+            return null;
+        return new CameraHome((float)cfg.GetValue(section, "last_distance").AsDouble(), (float)cfg.GetValue(section, "last_height", 0.0).AsDouble(),
+            (float)cfg.GetValue(section, "last_angle", 0.0).AsDouble(), (float)cfg.GetValue(section, "last_tilt", 0.0).AsDouble());
+    }
+
+    public static void SaveLastCamera(string character, CameraHome camera)
+    {
+        ConfigFile cfg = Load();
+        string section = CameraSection(character);
+        cfg.SetValue(section, "last_distance", camera.Distance);
+        cfg.SetValue(section, "last_height", camera.Height);
+        cfg.SetValue(section, "last_angle", camera.Angle);
+        cfg.SetValue(section, "last_tilt", camera.Tilt);
+        cfg.Save(Path);
+    }
+
     public static void SaveCameraHome(string character, CameraHome home)
     {
         ConfigFile cfg = Load();

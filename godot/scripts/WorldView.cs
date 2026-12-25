@@ -450,8 +450,9 @@ public partial class WorldView : Node3D
         // thing the old fixed-offset camera got wrong. F9 detaches it to a free-fly debug camera
         // (handy: the spawn is often inside a large structure — Eodarms starts at Prydwen Keep).
         // A zone or region change keeps the camera as it was (owner 2026-12-24: zoning reset it each time); entering the
-        // world puts it at the character's home.
-        ApplyCameraHome(KeptCamera ?? CameraHomeNow);
+        // world puts it at the character's home, or where it was when the character last left, with Remember camera on
+        // (ours; owner 2026-12-25).
+        ApplyCameraHome(KeptCamera ?? (ClientSettings.RememberCamera ? ClientSettings.LastCameraOf(PlayerName) : null) ?? CameraHomeNow);
         _camPivot = new Node3D { Position = PivotHeight };
         _body.AddChild(_camPivot);
         _camArm = new SpringArm3D
@@ -1138,6 +1139,7 @@ public partial class WorldView : Node3D
 
     public override void _ExitTree()
     {
+        SaveLastCamera();
         ClientSettings.Changed -= OnSettingsChanged;
         UiScalePreview -= OnUiScalePreview;
         // Mouse capture is global: a view left mid-drag (a region change while mouse-looking or dragging a window

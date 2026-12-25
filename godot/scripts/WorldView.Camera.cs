@@ -17,6 +17,8 @@
 // for 5 s, looks down at 70° from a fixed world direction (heading 0: the camera on our +y side, inferred), while its
 // distance grows from 20 to 212 units over the first 2 s and then holds at 192 (both as the note gives them). After that
 // it is a normal orbit (left-drag pans). Revival (release or a resurrection) returns to third person at home.
+// Remember camera (Settings → Mouse; ours, off by default): the camera is saved per character whenever the view closes and
+// entering the world starts there instead of at home. A zone or region change always keeps the camera (KeptCamera).
 // Not yet: retail's Camera Toggle key (first → third → frozen view, inferred) and the eye under water (diving, W51).
 
 using Godot;
@@ -92,6 +94,15 @@ public partial class WorldView
         _camOrbit = Mathf.Wrap(Mathf.DegToRad(home.Angle), -Mathf.Pi, Mathf.Pi);
         _camPitch = -Mathf.DegToRad(home.Tilt);   // our pitch is negative above
         Log.Print($"[camera] home: distance {home.Distance:0}, height {home.Height:0}, angle {home.Angle:0}, tilt {home.Tilt:0}");
+    }
+
+    // Leaving the view (quit, a region change, closing the client): the camera as it is, for Remember camera. Not the
+    // free-fly camera's or the death camera's, and never offline (shots).
+    private void SaveLastCamera()
+    {
+        if (_session is null || PlayerName.Length == 0 || !_chase || _deathCameraAt >= 0 || _camPivot is null)
+            return;
+        ClientSettings.SaveLastCamera(PlayerName, CurrentCameraHome());
     }
 
     private void SetCameraHome()
