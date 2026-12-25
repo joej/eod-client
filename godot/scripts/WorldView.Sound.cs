@@ -245,6 +245,11 @@ public partial class WorldView
             _wasSwimming = _swimming;
             audio.Play(_swimming ? EnterWater : LeaveWater);
         }
+        if (_ownMount is { Steed: 0 } horse)
+        {
+            HorseSteps(audio, horse);
+            return;   // on our horse the rider makes no steps of its own
+        }
         string? clip = _bodyAnim is { } anim && anim.IsPlaying() && StepClips.Contains(_bodyClip) && !_airborne && !_dead
             ? _bodyClip : null;
         if (clip is null || _bodyAnim!.CurrentAnimationLength <= 0)
@@ -268,6 +273,29 @@ public partial class WorldView
             audio.Play(WadeStep + Random.Shared.Next(4));
         else if (CreatureSound(SelfId, MoveOnDirt) is string step)
             audio.Play(step);
+    }
+
+    // Our own horse's hooves: its creature row's col 7 (Move on Dirt) once per stride cycle, as the clip crosses its middle
+    // (daoc-re 2026-11-21 sound answers, 1: "your mount"). Retail's other movement-state checks aren't known (ours: walking,
+    // running or backing, not in water).
+    private string _horseStepClip = "";
+    private double _horseStepPhase;
+
+    private void HorseSteps(GameAudio audio, Mount horse)
+    {
+        if (horse.HorseAnim is not { } anim || !anim.IsPlaying() || horse.HorseClip is not ("walk" or "run" or "back")
+            || anim.CurrentAnimationLength <= 0 || _swimming || _wading || _airborne)
+        {
+            _horseStepClip = "";
+            return;
+        }
+        double phase = anim.CurrentAnimationPosition / anim.CurrentAnimationLength;
+        if (horse.HorseClip != _horseStepClip)
+            (_horseStepClip, _horseStepPhase) = (horse.HorseClip, phase);
+        bool middle = _horseStepPhase < 0.5 && phase >= 0.5;
+        _horseStepPhase = phase;
+        if (middle && _soundSets?.Creature(horse.HorseModel) is int row && audio.Tables.Creatures.Get(row, MoveOnDirt) is string clop)
+            audio.Play(clop);
     }
 
     // Each frame: the zone's ambience where the character stands.
