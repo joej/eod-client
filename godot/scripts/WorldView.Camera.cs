@@ -66,6 +66,16 @@ public partial class WorldView
         return true;
     }
 
+    /// <summary>The camera from the view this one replaces (a zone or region change), instead of the home.</summary>
+    public ClientSettings.CameraHome? KeptCamera { get; set; }
+
+    /// <summary>Where the camera is now, for the next view.</summary>
+    public ClientSettings.CameraHome CameraNow => CurrentCameraHome();
+
+    /// <summary>Our own gear as last sent (0x02), for the next view: the character list's is older.</summary>
+    public (System.Collections.Generic.IReadOnlyList<DaocProtocol.Packets.WornItem> Worn, bool HelmHidden, bool HoodUp, byte Weapons) GearNow =>
+        (PlayerWorn, _ownHelmHidden, PlayerHoodUp, PlayerActiveWeapons);
+
     // Where the camera is now, as a home.
     private ClientSettings.CameraHome CurrentCameraHome() => new ClientSettings.CameraHome(
         _firstPerson ? 0 : Round(_camDistance / RegionMetresPerUnit), Round(_camHeight / RegionMetresPerUnit),

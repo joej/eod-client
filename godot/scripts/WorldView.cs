@@ -449,7 +449,9 @@ public partial class WorldView : Node3D
         // camera in off terrain/walls/scenery (mask below) so it never clips into the ground — the
         // thing the old fixed-offset camera got wrong. F9 detaches it to a free-fly debug camera
         // (handy: the spawn is often inside a large structure — Eodarms starts at Prydwen Keep).
-        ApplyCameraHome(CameraHomeNow);
+        // A zone or region change keeps the camera as it was (owner 2026-12-24: zoning reset it each time); entering the
+        // world puts it at the character's home.
+        ApplyCameraHome(KeptCamera ?? CameraHomeNow);
         _camPivot = new Node3D { Position = PivotHeight };
         _body.AddChild(_camPivot);
         _camArm = new SpringArm3D

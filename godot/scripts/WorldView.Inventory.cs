@@ -272,6 +272,7 @@ public partial class WorldView
         WornSlot.Feet, WornSlot.Torso, WornSlot.Cloak, WornSlot.Legs, WornSlot.Arms,
     ];
     private bool _ownHelmHidden;
+    public bool KeptHelmHidden { set => _ownHelmHidden = value; }
 
     private void OnOwnGear(DaocProtocol.Session.Inventory inv)
     {

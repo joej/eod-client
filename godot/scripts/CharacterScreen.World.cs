@@ -106,6 +106,13 @@ public partial class CharacterScreen
     {
         WorldView? old = _world;
         _world = NewWorldView(world, offline: false);
+        if (old is not null && IsInstanceValid(old))
+        {
+            _world.KeptCamera = old.CameraNow;
+            (_playerWorn, bool helmHidden, _playerHoodUp, _playerActiveWeapons) = old.GearNow;
+            (_world.PlayerWorn, _world.PlayerHoodUp, _world.PlayerActiveWeapons) = (_playerWorn, _playerHoodUp, _playerActiveWeapons);
+            _world.KeptHelmHidden = helmHidden;
+        }
         _world.QuitPressed += () => Fire(() => LeaveWorld());
         _world.BackToLoginPressed += () => Fire(() => BackToLogin("Disconnected."));
         _world.Relocated += moved => CallDeferred(MethodName.ShowWorldDeferred, moved.Zone.Id);
