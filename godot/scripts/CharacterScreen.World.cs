@@ -27,8 +27,15 @@ public partial class CharacterScreen
         try
         {
             _status.Text = "Entering the world…";
-            WorldPosition world = await _session.EnterWorldAsync(_listedRealm, slot);
             CharacterSummary? entered = _listed.FirstOrDefault(c => c.Slot == slot);
+            // The game's window mode and size, then the loading screen (the character list's region until the server
+            // says), both before the server is asked: its answers take seconds on a busy machine, and a window changed
+            // while the world builds shows nothing until the next (slow) frame (owner 2026-12-24/25: the window went
+            // blank after Play, and the loading screen came, went, came back).
+            ClientSettings.ApplyWindowMode();
+            ShowLoading(entered?.Region ?? 1, 0.05);
+            await DrawnFrames(2);
+            WorldPosition world = await _session.EnterWorldAsync(_listedRealm, slot);
             _playerModel = entered is null ? (ushort)0 : PlayerModel.Id(entered.Model);
             (_playerLevel, _playerRealm, _playerName) = (entered?.Level ?? 1, _listedRealm, entered?.Name ?? "");
             _playerLook = entered?.Look ?? default;
@@ -43,19 +50,12 @@ public partial class CharacterScreen
             if (Option(OS.GetCmdlineUserArgs(), "--goto") is int gotoZone)
                 world = await GoTo(world, gotoZone);
 
-            // The region's loading screen first, drawn before the world is built (building holds the frame: on a busy
-            // machine for many seconds, with nothing on screen; owner 2026-12-24), then kept up while the zones
-            // around us come in, as on a region change.
-            // The game's window mode and size first: changed while the world builds, the window shows nothing until the
-            // next (slow) frame (owner 2026-12-24: the loading screen came, went, came back).
-            ClientSettings.ApplyWindowMode();
+            // The region's loading screen, drawn before the world is built (building holds the frame: on a busy
+            // machine for many seconds, with nothing on screen), then kept up while the zones around us come in.
+            if (world.Position.RegionId != (entered?.Region ?? 1))
+                _loading?.SetRegion(world.Position.RegionId);
             ShowLoading(world.Position.RegionId, 0.2);
-            for (int i = 0; i < 2; i++)
-            {
-                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                if (DisplayServer.GetName() != "headless")
-                    await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-            }
+            await DrawnFrames(2);
             ShowWorld(world);
             Visible = false;
             await CoverUntilReady(_world!, 0.3);
@@ -64,6 +64,8 @@ public partial class CharacterScreen
         catch (Exception e) when (e is IOException or TimeoutException or InvalidDataException or ArgumentException)
         {
             _status.Text = $"Failed to enter the world: {e.Message}";
+            HideLoading();
+            ClientSettings.ApplyLoginWindow();
             _connect.Disabled = false;
             return false;
         }
@@ -224,6 +226,17 @@ public partial class CharacterScreen
 
     // The loading screen shown while the server moves the character to another region (LoadingScreen).
     private LoadingScreen? _loading;
+
+    /// <summary>Waits until <paramref name="count"/> frames have been drawn (processed only, when headless).</summary>
+    private async Task DrawnFrames(int count)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            if (DisplayServer.GetName() != "headless")
+                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        }
+    }
 
     private void ShowLoading(ushort region, double progress)
     {
